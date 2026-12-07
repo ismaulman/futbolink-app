@@ -1420,5 +1420,8 @@
   "pp.countries_other": "countries",
   "pp.professionalCareer": "Professional career",
   "pp.careerEmpty": "No career added yet.",
-  "pp.careerEmptyOwn": "Add the clubs you played for from Edit profile."
+  "pp.careerEmptyOwn": "Add the clubs you played for from Edit profile.",
+  "pp.photos": "Photos",
+  "pp.physical": "Physical",
+  "pp.body": "Build"
 }

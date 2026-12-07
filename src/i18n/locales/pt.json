@@ -1420,5 +1420,8 @@
   "pp.countries_other": "países",
   "pp.professionalCareer": "Trajetória profissional",
   "pp.careerEmpty": "Nenhuma trajetória ainda.",
-  "pp.careerEmptyOwn": "Adicione os clubes em que jogou em Editar perfil."
+  "pp.careerEmptyOwn": "Adicione os clubes em que jogou em Editar perfil.",
+  "pp.photos": "Fotos",
+  "pp.physical": "Físico",
+  "pp.body": "Estrutura física"
 }

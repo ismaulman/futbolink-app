@@ -31,6 +31,8 @@ export type PlayerView = Player & {
   league: string;
   hasCv: boolean;
   photoUri: string;
+  photos: string[];
+  bodyStructure: string;
   items: CareerItem[];
   seasons: Season[];
   isGoalkeeper: boolean;
@@ -100,6 +102,8 @@ export function viewOfPlayer(p: Player): PlayerView {
     league: items[0]?.league ?? "",
     hasCv: h % 2 === 0,
     photoUri: "",
+    photos: [],
+    bodyStructure: "",
     items,
     seasons: mockSeasons(p, items),
     isGoalkeeper: p.position === "Portero",
@@ -148,6 +152,8 @@ export function viewOfProfile(user: User, profile: Profile, verified: boolean, p
     league: current?.league ?? "",
     hasCv: !!profile.cvName,
     photoUri: profile.photoUri,
+    photos: profile.extraPhotos,
+    bodyStructure: profile.bodyStructure,
     items,
     seasons: [],
     isGoalkeeper: profile.position === "Portero",

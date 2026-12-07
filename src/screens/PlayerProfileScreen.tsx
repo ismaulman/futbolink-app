@@ -1,6 +1,6 @@
 import { Ionicons } from "@expo/vector-icons";
 import { useMemo, useState } from "react";
-import { Pressable, ScrollView, StyleSheet, View } from "react-native";
+import { Image, Pressable, ScrollView, StyleSheet, View } from "react-native";
 import Animated, { FadeIn, FadeInDown } from "react-native-reanimated";
 import { useTranslation } from "react-i18next";
 import Text from "../components/AppText";
@@ -196,27 +196,37 @@ export default function PlayerProfileScreen({
             </View>
           </View>
 
-          {!!v.club && (
-            <View style={styles.clubRow}>
-              <Crest name={v.club} size={36} />
+          {/* Lo más importante de un vistazo: club actual y números */}
+          <View style={styles.summary}>
+            <Pressable onPress={() => setTab("career")} style={styles.summaryClub}>
+              {v.club ? <Crest name={v.club} size={44} /> : <View style={styles.noClub}><Ionicons name="shield-outline" size={20} color={COLORS.subtle} /></View>}
               <View style={styles.flex}>
-                <Text style={styles.clubName}>{v.club}</Text>
-                <Text style={styles.meta}>{[v.league, tc(v.category)].filter(Boolean).join(" · ")}</Text>
+                <Text style={styles.rowLabel}>{t("profile.currentClub")}</Text>
+                <Text style={styles.summaryClubName} numberOfLines={1}>{v.club || t("profile.noClub")}</Text>
+                {!!v.club && <Text style={styles.metaTight} numberOfLines={1}>{[v.league, tc(v.category)].filter(Boolean).join(" · ")}</Text>}
               </View>
+              <Ionicons name="chevron-forward" size={18} color={COLORS.subtle} />
+            </Pressable>
+            <View style={styles.summaryNums}>
+              {([
+                [sum(v.seasons, "matches"), t("pp.matches"), "stats"],
+                v.isGoalkeeper ? [sum(v.seasons, "cleanSheets"), t("pp.cleanSheets"), "stats"] : [sum(v.seasons, "goals"), t("pp.goals"), "stats"],
+                [v.videoUrls?.length ?? 0, t("profile.videos"), "info"],
+                [v.photos.length, t("pp.photos"), "info"],
+              ] as [number, string, Tab][]).map(([n, l, to], i) => (
+                <Pressable
+                  key={l}
+                  onPress={() => {
+                    haptic.select();
+                    setTab(to);
+                  }}
+                  style={[styles.summaryNum, i > 0 && styles.factDivider]}
+                >
+                  <Text style={styles.factValue}>{n}</Text>
+                  <Text style={styles.factLabel} numberOfLines={1}>{l}</Text>
+                </Pressable>
+              ))}
             </View>
-          )}
-
-          <View style={styles.facts}>
-            {[
-              [t("profile.height"), v.height || dash],
-              [t("profile.weight"), v.weightKg ? `${v.weightKg} kg` : dash],
-              [t("profile.foot"), v.foot ? tc(v.foot) : dash],
-            ].map(([k, val], i) => (
-              <View key={k} style={[styles.fact, i > 0 && styles.factDivider]}>
-                <Text style={styles.factValue}>{val}</Text>
-                <Text style={styles.factLabel}>{k}</Text>
-              </View>
-            ))}
           </View>
 
           <View style={styles.repRow}>
@@ -267,6 +277,13 @@ export default function PlayerProfileScreen({
               <Row label={t("pp.residence")} value={v.residence ? `${flagOf(v.residence)} ${tc(v.residence)}` : dash} last />
             </Card>
 
+            <Card title={t("pp.physical")}>
+              <Row label={t("profile.height")} value={v.height || dash} />
+              <Row label={t("profile.weight")} value={v.weightKg ? `${v.weightKg} kg` : dash} />
+              <Row label={t("profile.foot")} value={v.foot ? tc(v.foot) : dash} last={!v.bodyStructure} />
+              {!!v.bodyStructure && <Row label={t("pp.body")} value={tc(v.bodyStructure)} last />}
+            </Card>
+
             <Card title={t("profile.position")}>
               <View style={styles.pitchRow}>
                 <View style={styles.pitchBox}>
@@ -294,7 +311,15 @@ export default function PlayerProfileScreen({
             </Card>
 
             <Card title={t("pp.multimedia")}>
-              {v.videoUrls && v.videoUrls.length > 0 ? <VideoList urls={v.videoUrls} /> : <Text style={styles.empty}>{t("pp.noMedia")}</Text>}
+              {(v.videoUrls?.length ?? 0) === 0 && v.photos.length === 0 && <Text style={styles.empty}>{t("pp.noMedia")}</Text>}
+              {v.videoUrls && v.videoUrls.length > 0 && <VideoList urls={v.videoUrls} />}
+              {v.photos.length > 0 && (
+                <View style={styles.photos}>
+                  {v.photos.map((uri) => (
+                    <Image key={uri} source={{ uri }} style={styles.photo} />
+                  ))}
+                </View>
+              )}
             </Card>
 
             {canPropose && (
@@ -502,10 +527,16 @@ const styles = StyleSheet.create({
   posAbbr2: { fontSize: 11, fontWeight: "700", color: COLORS.primaryDark, backgroundColor: COLORS.primarySoft, paddingHorizontal: 6, paddingVertical: 2, borderRadius: 9, overflow: "hidden" },
   posName: { fontSize: 13, fontWeight: "500", color: COLORS.ink },
   meta: { fontSize: 13, color: COLORS.muted, marginTop: 3 },
-  clubRow: { flexDirection: "row", alignItems: "center", gap: 12, marginHorizontal: 16, marginTop: 16 },
+  summary: { marginHorizontal: 16, marginTop: 16, borderRadius: RADIUS.md, backgroundColor: COLORS.white, ...SHADOW.card, overflow: "hidden" },
+  summaryClub: { flexDirection: "row", alignItems: "center", gap: 12, padding: 14, borderBottomWidth: StyleSheet.hairlineWidth, borderBottomColor: COLORS.border },
+  summaryClubName: { fontSize: 16, fontWeight: "700", color: COLORS.ink, marginTop: 1 },
+  metaTight: { fontSize: 13, color: COLORS.muted, marginTop: 1 },
+  noClub: { width: 44, height: 44, borderRadius: 22, backgroundColor: COLORS.surface, alignItems: "center", justifyContent: "center" },
+  summaryNums: { flexDirection: "row", paddingVertical: 12 },
+  summaryNum: { flex: 1, alignItems: "center", paddingHorizontal: 4 },
+  photos: { flexDirection: "row", flexWrap: "wrap", gap: 8, marginTop: 10 },
+  photo: { width: "31.5%", aspectRatio: 1, borderRadius: RADIUS.sm, backgroundColor: COLORS.surface },
   clubName: { fontSize: 15, fontWeight: "600", color: COLORS.ink },
-  facts: { flexDirection: "row", marginHorizontal: 16, marginTop: 16, paddingVertical: 12, borderRadius: RADIUS.md, backgroundColor: COLORS.white, ...SHADOW.card },
-  fact: { flex: 1, alignItems: "center" },
   factDivider: { borderLeftWidth: StyleSheet.hairlineWidth, borderLeftColor: COLORS.border },
   factValue: { fontSize: 16, fontWeight: "700", color: COLORS.ink },
   factLabel: { fontSize: 12, color: COLORS.muted, marginTop: 2 },
