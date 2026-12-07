@@ -1423,5 +1423,7 @@
   "pp.careerEmptyOwn": "Aggiungi i club in cui hai giocato da Modifica profilo.",
   "pp.photos": "Foto",
   "pp.physical": "Fisico",
-  "pp.body": "Struttura fisica"
+  "pp.body": "Struttura fisica",
+  "auth.signedAt": "Ha firmato con {{club}}",
+  "auth.trustClubs": "Club in Italia, Spagna ed Europa già tesserano su FutboLink"
 }

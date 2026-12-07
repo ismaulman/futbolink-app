@@ -1423,5 +1423,7 @@
   "pp.careerEmptyOwn": "Add the clubs you played for from Edit profile.",
   "pp.photos": "Photos",
   "pp.physical": "Physical",
-  "pp.body": "Build"
+  "pp.body": "Build",
+  "auth.signedAt": "Signed with {{club}}",
+  "auth.trustClubs": "Clubs across Italy, Spain and Europe already sign on FutboLink"
 }

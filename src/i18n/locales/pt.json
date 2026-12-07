@@ -1423,5 +1423,7 @@
   "pp.careerEmptyOwn": "Adicione os clubes em que jogou em Editar perfil.",
   "pp.photos": "Fotos",
   "pp.physical": "Físico",
-  "pp.body": "Estrutura física"
+  "pp.body": "Estrutura física",
+  "auth.signedAt": "Assinou com {{club}}",
+  "auth.trustClubs": "Clubes da Itália, Espanha e Europa já contratam no FutboLink"
 }

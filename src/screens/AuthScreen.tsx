@@ -19,7 +19,7 @@ import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { useTranslation } from "react-i18next";
 import Text from "../components/AppText";
 import { AGENCY_PUESTOS, ROLE_KEYS, Role, STAFF_PUESTOS, User } from "../data";
-import { SUCCESS_CASES } from "../successCases";
+import { WELCOME_CLUB_LOGOS, WELCOME_PHOTOS, WELCOME_SIGNINGS } from "../welcomeShowcase";
 import { COLORS, RADIUS, SHADOW } from "../theme";
 import Button from "../ui/Button";
 import CountryField from "../ui/CountryField";
@@ -86,6 +86,26 @@ function Chip({ icon, text, style, delay }: { icon: keyof typeof Ionicons.glyphM
         <Ionicons name={icon} size={12} color={COLORS.white} />
       </View>
       <Text style={styles.chipText}>{text}</Text>
+    </Animated.View>
+  );
+}
+
+// Fichaje real: escudo del club, jugador y liga.
+function SignedChip({ item, style, delay }: { item: (typeof WELCOME_SIGNINGS)[number]; style: object; delay: number }) {
+  const { t } = useTranslation();
+  return (
+    <Animated.View entering={FadeInDown.delay(delay).springify().damping(16)} style={[styles.signed, style]}>
+      <View style={styles.signedLogo}>
+        <Image source={{ uri: item.logo }} style={styles.signedLogoImg} resizeMode="contain" />
+      </View>
+      <View>
+        <Text style={styles.signedTitle} numberOfLines={1}>
+          {t("auth.signedAt", { club: item.club })}
+        </Text>
+        <Text style={styles.signedSub} numberOfLines={1}>
+          {item.player} · {item.flag} {item.league}
+        </Text>
+      </View>
     </Animated.View>
   );
 }
@@ -219,7 +239,7 @@ export default function AuthScreen({ onSubmit }: Props) {
 
   // ---------------------------------------------------------------- portada
   if (stage === "welcome") {
-    const photos = SUCCESS_CASES.slice(0, 4).map((c) => c.image);
+    const photos = WELCOME_PHOTOS;
     return (
       <View style={[styles.screen, { paddingTop: insets.top, paddingBottom: Math.max(insets.bottom, 16) }]}>
         <Animated.View entering={FadeIn.duration(500)} style={styles.brandRow}>
@@ -234,14 +254,24 @@ export default function AuthScreen({ onSubmit }: Props) {
           {photos[1] && <FloatingPhoto source={photos[1]} delay={500} style={styles.p2} />}
           {photos[2] && <FloatingPhoto source={photos[2]} delay={900} style={styles.p3} />}
           {photos[3] && <FloatingPhoto source={photos[3]} delay={1300} style={styles.p4} />}
-          <Chip icon="checkmark" text={t("auth.chipSigned")} style={styles.c1} delay={700} />
-          <Chip icon="eye" text={t("auth.chipViews")} style={styles.c2} delay={1000} />
-          <Chip icon="paper-plane" text={t("auth.chipProposal")} style={styles.c3} delay={1300} />
+          <SignedChip item={WELCOME_SIGNINGS[0]} style={styles.c1} delay={700} />
+          <SignedChip item={WELCOME_SIGNINGS[1]} style={styles.c2} delay={1000} />
+          <SignedChip item={WELCOME_SIGNINGS[2]} style={styles.c3} delay={1300} />
         </View>
 
         <View style={styles.welcomeBottom}>
           <Animated.View entering={FadeInDown.delay(200).duration(500)}>
             <Text style={styles.headline}>{t("auth.welcomeTitle")}</Text>
+          </Animated.View>
+          <Animated.View entering={FadeIn.delay(450).duration(500)} style={styles.trust}>
+            <View style={styles.trustLogos}>
+              {WELCOME_CLUB_LOGOS.map((uri, i) => (
+                <View key={uri} style={[styles.trustLogo, i > 0 && styles.trustOverlap]}>
+                  <Image source={{ uri }} style={styles.trustLogoImg} resizeMode="contain" />
+                </View>
+              ))}
+            </View>
+            <Text style={styles.trustText}>{t("auth.trustClubs")}</Text>
           </Animated.View>
           <Animated.View entering={FadeInDown.delay(350).duration(500)} style={styles.actions}>
             {SocialButtons}
@@ -525,9 +555,32 @@ const styles = StyleSheet.create({
   },
   chipIcon: { width: 20, height: 20, borderRadius: 10, backgroundColor: COLORS.primary, alignItems: "center", justifyContent: "center" },
   chipText: { fontSize: 12, fontWeight: "600", color: COLORS.ink },
-  c1: { left: "4%", top: "60%" },
-  c2: { right: "4%", top: "40%" },
-  c3: { left: "10%", top: "4%" },
+  c1: { left: "4%", top: "58%" },
+  c2: { right: "4%", top: "38%" },
+  c3: { left: "6%", top: "7%" },
+  signed: {
+    position: "absolute",
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 8,
+    paddingVertical: 7,
+    paddingLeft: 7,
+    paddingRight: 12,
+    borderRadius: 14,
+    backgroundColor: COLORS.white,
+    maxWidth: "72%",
+    ...SHADOW.float,
+  },
+  signedLogo: { width: 30, height: 30, borderRadius: 8, backgroundColor: COLORS.white, borderWidth: StyleSheet.hairlineWidth, borderColor: COLORS.border, alignItems: "center", justifyContent: "center" },
+  signedLogoImg: { width: 24, height: 24 },
+  signedTitle: { fontSize: 12, fontWeight: "700", color: COLORS.ink },
+  signedSub: { fontSize: 11, color: COLORS.muted, marginTop: 1 },
+  trust: { flexDirection: "row", alignItems: "center", gap: 10, marginTop: 14 },
+  trustLogos: { flexDirection: "row" },
+  trustLogo: { width: 30, height: 30, borderRadius: 15, backgroundColor: COLORS.white, borderWidth: 1.5, borderColor: COLORS.white, alignItems: "center", justifyContent: "center", ...SHADOW.card },
+  trustOverlap: { marginLeft: -8 },
+  trustLogoImg: { width: 22, height: 22 },
+  trustText: { flex: 1, fontSize: 13, fontWeight: "500", color: COLORS.muted },
   welcomeBottom: { paddingHorizontal: 24 },
   headline: { fontSize: 30, lineHeight: 36, fontWeight: "700", color: COLORS.ink, letterSpacing: -0.8 },
   actions: { marginTop: 22, gap: 10 },
