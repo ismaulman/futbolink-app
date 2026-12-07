@@ -96,6 +96,7 @@ import { ClubNeeds, INITIAL_REPORTS, MAX_COMPARE, ScoutReport } from "./src/scou
 import { INITIAL_SENT_PROPOSALS } from "./src/proposals";
 import OfertaScreen from "./src/screens/OfertaScreen";
 import PlayerProfileScreen from "./src/screens/PlayerProfileScreen";
+import { viewOfProfile } from "./src/playerView";
 import PerfilScreen from "./src/screens/PerfilScreen";
 import SettingsScreen from "./src/screens/SettingsScreen";
 import { COLORS } from "./src/theme";
@@ -445,6 +446,12 @@ export default function App() {
     content = (
       <PlayerProfileScreen
         player={selectedPlayer}
+        isOwn={selectedPlayer.id === "me"}
+        view={selectedPlayer.id === "me" ? viewOfProfile(user, profile, verification === "verified", t("career.present")) : undefined}
+        onEdit={() => {
+          setSelectedPlayer(null);
+          setOverlay("edit");
+        }}
         viewerRole={user.role}
         saved={savedPlayerIds.includes(selectedPlayer.id)}
         proposalSent={proposalIds.includes(selectedPlayer.id)}
@@ -1019,6 +1026,9 @@ export default function App() {
         onOpenCV={user.role !== "agency" ? () => setOverlay("cv") : undefined}
         onOpenRepresentation={user.role === "player" ? () => setOverlay("representation") : undefined}
         extraTools={[
+          ...(user.role === "player"
+            ? [{ key: "public", icon: "eye-outline" as const, title: t("pp.viewPublic"), meta: t("pp.viewPublicDesc"), onPress: () => setSelectedPlayer(viewOfProfile(user, profile, verification === "verified", t("career.present"))) }]
+            : []),
           { key: "review", icon: "stats-chart-outline", title: t("review.open"), meta: t("review.openDesc"), onPress: () => setOverlay("review") },
           { key: "invite", icon: "gift-outline", title: t("invite.open"), meta: t("invite.openDesc"), onPress: () => setOverlay("invite") },
         ]}

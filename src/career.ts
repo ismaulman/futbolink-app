@@ -1,4 +1,6 @@
 // Trayectoria del perfil (mismos campos que la web: club, país, liga, fechas, categoría).
+const MONTH_YEAR = /^(0[1-9]|1[0-2])\/(\d{4})$/;
+
 export type CareerEntry = {
   id: string;
   club: string;
@@ -7,7 +9,11 @@ export type CareerEntry = {
   start: string; // "MM/AAAA"
   end: string; // "MM/AAAA"; vacío = actualidad
   category: string;
+  level?: string; // nivel de competencia: Profesional / Semiprofesional / Amateur
+  achievements?: string; // logros (opcional)
 };
+
+export const LEVELS = ["Profesional", "Semiprofesional", "Amateur"];
 
 export const CATEGORIES = [
   "Primera",
@@ -23,6 +29,8 @@ export const CATEGORIES = [
   "U16",
   "U15",
   "U14",
+  "Juvenil",
+  "Fútbol base",
 ];
 
 export const EMPTY_CAREER: Omit<CareerEntry, "id"> = {
@@ -32,9 +40,29 @@ export const EMPTY_CAREER: Omit<CareerEntry, "id"> = {
   start: "",
   end: "",
   category: "Primera",
+  level: "",
+  achievements: "",
 };
 
-const MONTH_YEAR = /^(0[1-9]|1[0-2])\/(\d{4})$/;
+// "MM/AAAA" → { month: 1-12, year } o null.
+export function parseMonth(value: string): { month: number; year: number } | null {
+  const m = MONTH_YEAR.exec((value ?? "").trim());
+  return m ? { month: Number(m[1]), year: Number(m[2]) } : null;
+}
+
+// Duración legible entre dos "MM/AAAA" (vacío = hoy): "2 años 3 meses".
+export function durationOf(start: string, end: string, t: (k: string, o?: object) => string): string {
+  const s = monthValue(start);
+  const now = new Date();
+  const e = end.trim() ? monthValue(end) : now.getFullYear() * 12 + now.getMonth() + 1;
+  if (s === null || e === null || e < s) return "";
+  const months = e - s + 1;
+  const y = Math.floor(months / 12);
+  const m = months % 12;
+  return [y ? t("career.years", { count: y }) : "", m ? t("career.months", { count: m }) : ""].filter(Boolean).join(" ");
+}
+
+
 
 // Convierte "MM/AAAA" en un número comparable (año*12+mes) o null si no es válido.
 export function monthValue(value: string): number | null {

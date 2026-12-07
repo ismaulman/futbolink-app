@@ -1,16 +1,27 @@
 import { Ionicons } from "@expo/vector-icons";
+import { useMemo, useState } from "react";
 import { Pressable, ScrollView, StyleSheet, View } from "react-native";
+import Animated, { FadeIn, FadeInDown } from "react-native-reanimated";
 import { useTranslation } from "react-i18next";
 import Text from "../components/AppText";
-import VideoList from "../components/VideoList";
-import PositionPitch from "../components/PositionPitch";
+import Avatar from "../components/Avatar";
+import Crest from "../components/Crest";
+import { MiniPitch, abbrOf } from "../components/PositionField";
 import ScreenHeader from "../components/ScreenHeader";
+import VideoList from "../components/VideoList";
 import { Folder, Player, Role } from "../data";
 import { tc } from "../i18n";
-import { COLORS, RADIUS } from "../theme";
+import { flagOf } from "../playerProfile";
+import { PlayerView, Season, viewOfPlayer } from "../playerView";
+import { COLORS, RADIUS, SHADOW } from "../theme";
+import PressableScale from "../ui/PressableScale";
+import { haptic } from "../ui/feedback";
 
 type Props = {
   player: Player;
+  // Vista ya armada (perfil propio). Si no viene, se arma desde el jugador.
+  view?: PlayerView;
+  isOwn?: boolean;
   viewerRole: Role;
   saved: boolean;
   proposalSent: boolean;
@@ -19,32 +30,42 @@ type Props = {
   folders: Folder[];
   onToggleFolder: (folderId: string) => void;
   onBack: () => void;
+  onEdit?: () => void;
   // Herramientas de scouting (ofertantes): comparar y escribir un informe.
   inCompare?: boolean;
   onToggleCompare?: () => void;
   onWriteReport?: () => void;
 };
 
-function InfoRow({ label, value }: { label: string; value: string }) {
+type Tab = "info" | "stats" | "career";
+
+function Row({ label, value, last }: { label: string; value: string; last?: boolean }) {
   return (
-    <View style={styles.infoRow}>
-      <Text style={styles.infoLabel}>{label}</Text>
-      <Text style={styles.infoValue}>{value}</Text>
+    <View style={[styles.row, !last && styles.rowDivider]}>
+      <Text style={styles.rowLabel}>{label}</Text>
+      <Text style={styles.rowValue}>{value}</Text>
     </View>
   );
 }
 
-function initials(name: string) {
-  return name
-    .split(" ")
-    .map((part) => part[0])
-    .slice(0, 2)
-    .join("")
-    .toUpperCase();
+function Card({ title, children, action }: { title: string; children: React.ReactNode; action?: React.ReactNode }) {
+  return (
+    <Animated.View entering={FadeInDown.duration(260)} style={styles.card}>
+      <View style={styles.cardHead}>
+        <Text style={styles.cardTitle}>{title}</Text>
+        {action}
+      </View>
+      {children}
+    </Animated.View>
+  );
 }
+
+const sum = (rows: Season[], k: keyof Season) => rows.reduce((a, r) => a + (Number(r[k]) || 0), 0);
 
 export default function PlayerProfileScreen({
   player,
+  view,
+  isOwn,
   viewerRole,
   saved,
   proposalSent,
@@ -53,147 +74,375 @@ export default function PlayerProfileScreen({
   folders,
   onToggleFolder,
   onBack,
+  onEdit,
   inCompare,
   onToggleCompare,
   onWriteReport,
 }: Props) {
   const { t } = useTranslation();
+  const v = useMemo(() => view ?? viewOfPlayer(player), [view, player]);
+  const [tab, setTab] = useState<Tab>("info");
+  const [sel, setSel] = useState<number | "ALL">("ALL");
   // El Futbolista no recluta: solo los ofertantes envían propuestas.
-  const canPropose = viewerRole !== "player";
+  const canPropose = !isOwn && viewerRole !== "player";
+  const dash = "—";
+
+  const nationality = [v.country && `${v.flag} ${tc(v.country)}`, v.secondNationality && `${flagOf(v.secondNationality)} ${tc(v.secondNationality)}`]
+    .filter(Boolean)
+    .join("  ·  ");
+
+  const rows = sel === "ALL" ? v.seasons : v.seasons[sel] ? [v.seasons[sel]] : v.seasons;
+  const M = sum(rows, "matches");
+  const MIN = sum(rows, "minutes");
+  const G = sum(rows, "goals");
+  const A = sum(rows, "assists");
+  const ST = sum(rows, "starts");
+  const CS = sum(rows, "cleanSheets");
+  const GC = sum(rows, "goalsConceded");
+  const per90 = (x: number) => (MIN ? ((x / MIN) * 90).toFixed(2).replace(".", ",") : dash);
+  const kpis = v.isGoalkeeper
+    ? [
+        [t("pp.matches"), M],
+        [t("pp.cleanSheets"), CS],
+        [t("pp.conceded"), GC],
+        [t("pp.minutes"), MIN],
+      ]
+    : [
+        [t("pp.matches"), M],
+        [t("pp.goals"), G],
+        [t("pp.assists"), A],
+        [t("pp.minutes"), MIN],
+      ];
+  const metrics: [string, string, number][] = v.isGoalkeeper
+    ? [
+        [t("pp.csPct"), M ? `${Math.round((CS / M) * 100)}%` : dash, M ? CS / M : 0],
+        [t("pp.conceded90"), per90(GC), MIN ? Math.max(0, 1 - ((GC / MIN) * 90) / 3) : 0],
+        [t("pp.startsPct"), M ? `${Math.round((ST / M) * 100)}%` : dash, M ? ST / M : 0],
+        [t("pp.minMatch"), M ? `${Math.round(MIN / M)}'` : dash, M ? MIN / M / 90 : 0],
+      ]
+    : [
+        [t("pp.goals90"), per90(G), MIN ? Math.min(1, (G / MIN) * 90) : 0],
+        [t("pp.ga90"), per90(G + A), MIN ? Math.min(1, ((G + A) / MIN) * 90 / 1.2) : 0],
+        [t("pp.startsPct"), M ? `${Math.round((ST / M) * 100)}%` : dash, M ? ST / M : 0],
+        [t("pp.minMatch"), M ? `${Math.round(MIN / M)}'` : dash, M ? MIN / M / 90 : 0],
+      ];
+
+  const competed = {
+    clubs: new Set(v.items.map((i) => i.club)).size,
+    leagues: new Set(v.items.map((i) => i.league).filter(Boolean)).size,
+    countries: new Set(v.items.map((i) => i.country).filter(Boolean)).size,
+  };
+
+  const TABS: [Tab, string][] = [
+    ["info", t("pp.tabInfo")],
+    ["stats", t("pp.tabStats")],
+    ["career", t("pp.tabCareer")],
+  ];
 
   return (
     <View style={styles.screen}>
       <ScreenHeader
-        title={t("player.profile")}
+        title={isOwn ? t("pp.publicTitle") : t("player.profile")}
         onBack={onBack}
         right={
-          <Pressable
-            onPress={onToggleSave}
-            hitSlop={10}
-            accessibilityLabel={saved ? t("player.unsave") : t("player.save")}
-          >
-            <Ionicons
-              name={saved ? "bookmark" : "bookmark-outline"}
-              size={22}
-              color={saved ? COLORS.primary : COLORS.ink}
-            />
-          </Pressable>
+          isOwn ? (
+            onEdit ? (
+              <Pressable onPress={onEdit} hitSlop={10}>
+                <Text style={styles.editLink}>{t("profile.edit")}</Text>
+              </Pressable>
+            ) : undefined
+          ) : (
+            <Pressable onPress={onToggleSave} hitSlop={10} accessibilityLabel={saved ? t("player.unsave") : t("player.save")}>
+              <Ionicons name={saved ? "bookmark" : "bookmark-outline"} size={22} color={saved ? COLORS.primary : COLORS.ink} />
+            </Pressable>
+          )
         }
       />
 
-      <ScrollView contentContainerStyle={styles.content} showsVerticalScrollIndicator={false}>
-        <View style={styles.hero}>
-          <View style={styles.avatar}>
-            <Text style={styles.avatarText}>{initials(player.name)}</Text>
-          </View>
-          <View style={styles.heroBody}>
-            <View style={styles.nameRow}>
-              <Text style={styles.name}>{player.name}</Text>
-              {player.verified && (
-                <Ionicons name="checkmark-circle" size={18} color={COLORS.primaryDark} />
-              )}
+      <ScrollView contentContainerStyle={styles.content} showsVerticalScrollIndicator={false} stickyHeaderIndices={[1]}>
+        {/* Cabecera */}
+        <View>
+          {isOwn && (
+            <View style={styles.ownNote}>
+              <Ionicons name="eye-outline" size={16} color={COLORS.primaryDark} />
+              <Text style={styles.ownNoteText}>{t("pp.ownNote")}</Text>
             </View>
-            <Text style={styles.sub}>
-              {tc(player.position)} · {t("player.age", { count: player.age })}
-            </Text>
-            <Text style={styles.meta}>
-              {player.flag} {tc(player.country)} · {player.club}
-            </Text>
-          </View>
-        </View>
-
-        <View style={styles.stats}>
-          <View style={styles.stat}>
-            <Text style={styles.statValue}>{player.views}</Text>
-            <Text style={styles.statLabel}>{t("profile.views")}</Text>
-          </View>
-          <View style={styles.stat}>
-            <Text style={styles.statValue}>{player.videos}</Text>
-            <Text style={styles.statLabel}>{t("profile.videos")}</Text>
-          </View>
-          <View style={styles.stat}>
-            <Text style={styles.statValue}>{tc(player.category)}</Text>
-            <Text style={styles.statLabel}>{t("offer.category")}</Text>
-          </View>
-        </View>
-
-        <Text style={styles.section}>{t("profile.position")}</Text>
-        <View style={styles.positionRow}>
-          <PositionPitch position={player.position} secondary={player.secondaryPosition} />
-          <View style={styles.positionText}>
-            <Text style={styles.positionLabel}>{t("profile.position")}</Text>
-            <Text style={styles.positionMain}>{tc(player.position)}</Text>
-            {player.secondaryPosition && (
-              <>
-                <Text style={[styles.positionLabel, styles.positionGap]}>
-                  {t("profile.secondaryPosition")}
+          )}
+          <View style={styles.hero}>
+            <Avatar name={v.name} uri={v.photoUri || undefined} size={84} />
+            <View style={styles.heroBody}>
+              <View style={styles.nameRow}>
+                <Text style={styles.name} numberOfLines={2}>
+                  {v.name}
                 </Text>
-                <Text style={styles.positionSecondary}>{tc(player.secondaryPosition)}</Text>
+                {v.verified && <Ionicons name="checkmark-circle" size={19} color={COLORS.primary} />}
+              </View>
+              <View style={styles.posRow}>
+                {!!v.position && (
+                  <View style={styles.posPill}>
+                    <Text style={styles.posAbbr}>{abbrOf(v.position)}</Text>
+                    <Text style={styles.posName}>{tc(v.position)}</Text>
+                  </View>
+                )}
+                {!!v.secondaryPosition && (
+                  <View style={[styles.posPill, styles.posPill2]}>
+                    <Text style={styles.posAbbr2}>{abbrOf(v.secondaryPosition)}</Text>
+                  </View>
+                )}
+              </View>
+              <Text style={styles.meta}>
+                {[v.age ? t("player.age", { count: v.age }) : "", v.country ? `${v.flag} ${tc(v.country)}` : ""].filter(Boolean).join(" · ")}
+              </Text>
+            </View>
+          </View>
+
+          {!!v.club && (
+            <View style={styles.clubRow}>
+              <Crest name={v.club} size={36} />
+              <View style={styles.flex}>
+                <Text style={styles.clubName}>{v.club}</Text>
+                <Text style={styles.meta}>{[v.league, tc(v.category)].filter(Boolean).join(" · ")}</Text>
+              </View>
+            </View>
+          )}
+
+          <View style={styles.facts}>
+            {[
+              [t("profile.height"), v.height || dash],
+              [t("profile.weight"), v.weightKg ? `${v.weightKg} kg` : dash],
+              [t("profile.foot"), v.foot ? tc(v.foot) : dash],
+            ].map(([k, val], i) => (
+              <View key={k} style={[styles.fact, i > 0 && styles.factDivider]}>
+                <Text style={styles.factValue}>{val}</Text>
+                <Text style={styles.factLabel}>{k}</Text>
+              </View>
+            ))}
+          </View>
+
+          <View style={styles.repRow}>
+            <View style={styles.repIcon}>
+              <Ionicons name="briefcase-outline" size={16} color={COLORS.ink} />
+            </View>
+            <View style={styles.flex}>
+              <Text style={styles.rowLabel}>{t("pp.agent")}</Text>
+              <Text style={styles.repText}>{v.agent || t("pp.noAgent")}</Text>
+            </View>
+            {v.hasCv && (
+              <PressableScale onPress={() => haptic.select()} style={styles.cvBtn}>
+                <Ionicons name="document-text-outline" size={15} color={COLORS.ink} />
+                <Text style={styles.cvText}>{t("pp.cv")}</Text>
+              </PressableScale>
+            )}
+          </View>
+        </View>
+
+        {/* Pestañas (quedan fijas arriba al bajar) */}
+        <View style={styles.tabsWrap}>
+          <View style={styles.tabs}>
+            {TABS.map(([key, label]) => {
+              const on = tab === key;
+              return (
+                <Pressable
+                  key={key}
+                  onPress={() => {
+                    haptic.select();
+                    setTab(key);
+                  }}
+                  style={styles.tab}
+                >
+                  <Text style={[styles.tabText, on && styles.tabTextOn]}>{label}</Text>
+                  {on && <Animated.View entering={FadeIn.duration(150)} style={styles.tabBar} />}
+                </Pressable>
+              );
+            })}
+          </View>
+        </View>
+
+        {tab === "info" && (
+          <View key="info">
+            <Card title={t("pp.personal")}>
+              <Row label={t("pp.birthdate")} value={v.birthday ? `${v.birthday}${v.age ? ` (${t("player.age", { count: v.age })})` : ""}` : dash} />
+              <Row label={t("profile.nationality")} value={nationality || dash} />
+              <Row label={t("profile.euPassport")} value={v.euPassport === null ? dash : v.euPassport ? t("pp.yes") : t("pp.no")} />
+              <Row label={t("pp.residence")} value={v.residence ? `${flagOf(v.residence)} ${tc(v.residence)}` : dash} last />
+            </Card>
+
+            <Card title={t("profile.position")}>
+              <View style={styles.pitchRow}>
+                <View style={styles.pitchBox}>
+                  <MiniPitch primary={v.position} secondary={v.secondaryPosition} />
+                </View>
+                <View style={styles.flex}>
+                  <Text style={styles.rowLabel}>{t("pp.primary")}</Text>
+                  <Text style={styles.posBig}>{v.position ? tc(v.position) : dash}</Text>
+                  {!!v.secondaryPosition && (
+                    <>
+                      <Text style={[styles.rowLabel, styles.mt12]}>{t("pp.secondary")}</Text>
+                      <Text style={styles.posSmall}>{tc(v.secondaryPosition)}</Text>
+                    </>
+                  )}
+                </View>
+              </View>
+            </Card>
+
+            <Card title={t("pp.languages")}>
+              {v.languages.length === 0 ? (
+                <Text style={styles.empty}>{t("pp.notSpecified")}</Text>
+              ) : (
+                v.languages.map((l, i) => <Row key={l.language} label={tc(l.language)} value={tc(l.level)} last={i === v.languages.length - 1} />)
+              )}
+            </Card>
+
+            <Card title={t("pp.multimedia")}>
+              {v.videoUrls && v.videoUrls.length > 0 ? <VideoList urls={v.videoUrls} /> : <Text style={styles.empty}>{t("pp.noMedia")}</Text>}
+            </Card>
+
+            {canPropose && (
+              <Card title={t("folders.inProfile")}>
+                {folders.length === 0 ? (
+                  <Text style={styles.empty}>{t("folders.noneYet")}</Text>
+                ) : (
+                  <View style={styles.folderChips}>
+                    {folders.map((folder) => {
+                      const active = folder.playerIds.includes(player.id);
+                      return (
+                        <Pressable key={folder.id} onPress={() => onToggleFolder(folder.id)} style={[styles.folderChip, active && styles.folderChipActive]}>
+                          <Ionicons name={active ? "folder" : "folder-outline"} size={15} color={active ? COLORS.primaryDark : COLORS.muted} />
+                          <Text style={[styles.folderText, active && styles.folderTextActive]}>{folder.name}</Text>
+                        </Pressable>
+                      );
+                    })}
+                  </View>
+                )}
+              </Card>
+            )}
+          </View>
+        )}
+
+        {tab === "stats" && (
+          <View key="stats">
+            {v.seasons.length === 0 ? (
+              <Card title={t("pp.tabStats")}>
+                <View style={styles.emptyBox}>
+                  <Ionicons name="stats-chart-outline" size={26} color={COLORS.subtle} />
+                  <Text style={styles.emptyTitle}>{isOwn ? t("pp.statsEmptyOwn") : t("pp.statsEmpty")}</Text>
+                  {isOwn && <Text style={styles.empty}>{t("pp.statsEmptyOwnSub")}</Text>}
+                </View>
+              </Card>
+            ) : (
+              <>
+                {v.seasons.length > 1 && (
+                  <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.seasonChips}>
+                    {(["ALL", ...v.seasons.map((_, i) => i)] as ("ALL" | number)[]).map((k) => {
+                      const on = sel === k;
+                      return (
+                        <Pressable
+                          key={String(k)}
+                          onPress={() => {
+                            haptic.select();
+                            setSel(k);
+                          }}
+                          style={[styles.seasonChip, on && styles.seasonChipOn]}
+                        >
+                          <Text style={[styles.seasonChipText, on && styles.seasonChipTextOn]}>{k === "ALL" ? t("pp.total") : v.seasons[k].season}</Text>
+                        </Pressable>
+                      );
+                    })}
+                  </ScrollView>
+                )}
+                <View style={styles.kpis}>
+                  {kpis.map(([k, val]) => (
+                    <View key={String(k)} style={styles.kpi}>
+                      <Text style={styles.kpiValue}>{Number(val).toLocaleString()}</Text>
+                      <Text style={styles.kpiLabel}>{k}</Text>
+                    </View>
+                  ))}
+                </View>
+
+                <Card title={t("pp.performance")}>
+                  {metrics.map(([k, val, pct]) => (
+                    <View key={k} style={styles.metric}>
+                      <View style={styles.metricHead}>
+                        <Text style={styles.metricLabel}>{k}</Text>
+                        <Text style={styles.metricValue}>{val}</Text>
+                      </View>
+                      <View style={styles.track}>
+                        <View style={[styles.fill, { width: `${Math.round(Math.min(1, Math.max(0, pct)) * 100)}%` }]} />
+                      </View>
+                    </View>
+                  ))}
+                </Card>
+
+                <Card title={t("pp.seasons")}>
+                  {v.seasons.map((s, i) => (
+                    <View key={s.season + s.club} style={[styles.seasonRow, i < v.seasons.length - 1 && styles.rowDivider]}>
+                      <Crest name={s.club} size={34} />
+                      <View style={styles.flex}>
+                        <Text style={styles.clubName}>{s.club}</Text>
+                        <Text style={styles.meta}>{[s.season, s.league].filter(Boolean).join(" · ")}</Text>
+                      </View>
+                      <View style={styles.seasonNums}>
+                        <Num v={s.matches} l={t("pp.pj")} />
+                        {v.isGoalkeeper ? <Num v={s.cleanSheets} l={t("pp.vi")} /> : <Num v={s.goals} l={t("pp.g")} />}
+                        {v.isGoalkeeper ? <Num v={s.goalsConceded} l={t("pp.gc")} /> : <Num v={s.assists} l={t("pp.a")} />}
+                      </View>
+                    </View>
+                  ))}
+                  <Text style={styles.note}>{t("pp.declared")}</Text>
+                </Card>
               </>
             )}
           </View>
-        </View>
-
-        <Text style={styles.section}>{t("profile.info")}</Text>
-        <View style={styles.list}>
-          <InfoRow label={t("profile.height")} value={player.height} />
-          <InfoRow label={t("profile.weight")} value={`${player.weightKg} kg`} />
-          <InfoRow label={t("profile.foot")} value={tc(player.foot)} />
-          <InfoRow label={t("profile.nationality")} value={tc(player.country)} />
-          <InfoRow label={t("profile.currentClub")} value={player.club} />
-        </View>
-
-        <Text style={styles.section}>{t("video.title")}</Text>
-        {player.videoUrls && player.videoUrls.length > 0 ? (
-          <VideoList urls={player.videoUrls} />
-        ) : (
-          <Text style={styles.positionLabel}>{t("video.none")}</Text>
         )}
 
-        <Text style={styles.section}>{t("profile.career")}</Text>
-        <View style={styles.list}>
-          {player.career.map((item) => (
-            <View key={item.years + item.club} style={styles.careerRow}>
-              <View style={styles.careerDot} />
-              <View style={styles.careerBody}>
-                <Text style={styles.careerClub}>{item.club}</Text>
-                <Text style={styles.careerDetail}>
-                  {item.detail} · {item.years}
-                </Text>
-              </View>
-            </View>
-          ))}
-        </View>
-
-        {canPropose && (
-          <>
-            <Text style={styles.section}>{t("folders.inProfile")}</Text>
-            {folders.length === 0 ? (
-              <Text style={styles.positionLabel}>{t("folders.noneYet")}</Text>
-            ) : (
-              <View style={styles.folderChips}>
-                {folders.map((folder) => {
-                  const active = folder.playerIds.includes(player.id);
-                  return (
-                    <Pressable
-                      key={folder.id}
-                      onPress={() => onToggleFolder(folder.id)}
-                      style={[styles.folderChip, active && styles.folderChipActive]}
-                    >
-                      <Ionicons
-                        name={active ? "folder" : "folder-outline"}
-                        size={15}
-                        color={active ? COLORS.primaryDark : COLORS.muted}
-                      />
-                      <Text style={[styles.folderText, active && styles.folderTextActive]}>
-                        {folder.name}
-                      </Text>
-                    </Pressable>
-                  );
-                })}
-              </View>
+        {tab === "career" && (
+          <View key="career">
+            {v.items.length > 0 && (
+              <Card title={t("pp.competedIn")}>
+                <View style={styles.kpisInner}>
+                  {[
+                    [competed.clubs, t("pp.clubs", { count: competed.clubs })],
+                    [competed.leagues, t("pp.leagues", { count: competed.leagues })],
+                    [competed.countries, t("pp.countries", { count: competed.countries })],
+                  ].map(([n, l]) => (
+                    <View key={String(l)} style={styles.kpiInner}>
+                      <Text style={styles.kpiValue}>{n}</Text>
+                      <Text style={styles.kpiLabel}>{l}</Text>
+                    </View>
+                  ))}
+                </View>
+              </Card>
             )}
-          </>
+            <Card title={t("pp.professionalCareer")}>
+              {v.items.length === 0 ? (
+                <Text style={styles.empty}>{isOwn ? t("pp.careerEmptyOwn") : t("pp.careerEmpty")}</Text>
+              ) : (
+                v.items.map((it, i) => (
+                  <View key={it.club + it.period} style={styles.tlRow}>
+                    <View style={styles.tlRail}>
+                      <Crest name={it.club} size={40} />
+                      {i < v.items.length - 1 && <View style={styles.tlLine} />}
+                    </View>
+                    <View style={[styles.flex, styles.tlBody]}>
+                      <View style={styles.nameRow}>
+                        <Text style={styles.clubName}>{it.club}</Text>
+                        {it.current && (
+                          <View style={styles.currentPill}>
+                            <Text style={styles.currentText}>{t("career.present")}</Text>
+                          </View>
+                        )}
+                      </View>
+                      <Text style={styles.meta}>{[it.league, it.category ? tc(it.category) : ""].filter(Boolean).join(" · ")}</Text>
+                      <Text style={styles.meta}>
+                        {it.period}
+                        {it.country ? `  ·  ${flagOf(it.country)} ${tc(it.country)}` : ""}
+                      </Text>
+                    </View>
+                  </View>
+                ))
+              )}
+            </Card>
+          </View>
         )}
       </ScrollView>
 
@@ -202,31 +451,21 @@ export default function PlayerProfileScreen({
           {(onToggleCompare || onWriteReport) && (
             <View style={styles.scoutRow}>
               {onToggleCompare && (
-                <Pressable onPress={onToggleCompare} style={({ pressed }) => [styles.scoutBtn, inCompare && styles.scoutBtnOn, pressed && { opacity: 0.85 }]}>
+                <Pressable onPress={onToggleCompare} style={({ pressed }) => [styles.scoutBtn, inCompare && styles.scoutBtnOn, pressed && styles.pressed]}>
                   <Ionicons name={inCompare ? "checkmark" : "git-compare-outline"} size={15} color={inCompare ? COLORS.primaryDark : COLORS.ink} />
                   <Text style={[styles.scoutText, inCompare && styles.scoutTextOn]}>{inCompare ? t("scout.inCompare") : t("scout.compare")}</Text>
                 </Pressable>
               )}
               {onWriteReport && (
-                <Pressable onPress={onWriteReport} style={({ pressed }) => [styles.scoutBtn, pressed && { opacity: 0.85 }]}>
+                <Pressable onPress={onWriteReport} style={({ pressed }) => [styles.scoutBtn, pressed && styles.pressed]}>
                   <Ionicons name="create-outline" size={15} color={COLORS.ink} />
                   <Text style={styles.scoutText}>{t("scout.writeReport")}</Text>
                 </Pressable>
               )}
             </View>
           )}
-          <Pressable
-            onPress={onSendProposal}
-            disabled={proposalSent}
-            style={({ pressed }) => [
-              styles.button,
-              proposalSent && styles.buttonDone,
-              pressed && { opacity: 0.85 },
-            ]}
-          >
-            <Text style={[styles.buttonText, proposalSent && styles.buttonTextDone]}>
-              {proposalSent ? t("player.proposalSent") : t("player.sendProposal")}
-            </Text>
+          <Pressable onPress={onSendProposal} disabled={proposalSent} style={({ pressed }) => [styles.button, proposalSent && styles.buttonDone, pressed && styles.pressed]}>
+            <Text style={[styles.buttonText, proposalSent && styles.buttonTextDone]}>{proposalSent ? t("player.proposalSent") : t("player.sendProposal")}</Text>
           </Pressable>
         </View>
       )}
@@ -234,120 +473,109 @@ export default function PlayerProfileScreen({
   );
 }
 
+function Num({ v, l }: { v: number; l: string }) {
+  return (
+    <View style={styles.num}>
+      <Text style={styles.numV}>{v}</Text>
+      <Text style={styles.numL}>{l}</Text>
+    </View>
+  );
+}
+
 const styles = StyleSheet.create({
-  screen: { flex: 1 },
-  scoutRow: { flexDirection: "row", gap: 8, marginBottom: 8 },
-  scoutBtn: {
-    flex: 1,
-    height: 38,
-    borderRadius: RADIUS.sm,
-    borderWidth: 1,
-    borderColor: COLORS.border,
-    flexDirection: "row",
-    alignItems: "center",
-    justifyContent: "center",
-    gap: 6,
-  },
-  scoutBtnOn: { backgroundColor: COLORS.primarySoft, borderColor: COLORS.primaryBorder },
-  scoutText: { fontSize: 13, fontWeight: "500", color: COLORS.ink },
-  scoutTextOn: { color: COLORS.primaryDark },
-  content: { padding: 16, paddingBottom: 24 },
-  hero: { flexDirection: "row", alignItems: "center", gap: 14 },
-  avatar: {
-    width: 72,
-    height: 72,
-    borderRadius: 36,
-    backgroundColor: COLORS.primarySoft,
-    borderWidth: 1,
-    borderColor: COLORS.primaryBorder,
-    alignItems: "center",
-    justifyContent: "center",
-  },
-  avatarText: { fontSize: 26, color: COLORS.primaryDark },
-  heroBody: { flex: 1 },
-  nameRow: { flexDirection: "row", alignItems: "center", gap: 6 },
-  name: { fontSize: 18, fontWeight: "500", color: COLORS.ink, flexShrink: 1 },
-  sub: { fontSize: 14, color: COLORS.ink, marginTop: 2 },
-  meta: { fontSize: 13, color: COLORS.muted, marginTop: 2 },
-  stats: {
-    flexDirection: "row",
-    marginTop: 18,
-    paddingVertical: 12,
-    borderTopWidth: 1,
-    borderBottomWidth: 1,
-    borderColor: COLORS.divider,
-  },
-  stat: { flex: 1, alignItems: "center" },
-  statValue: { fontSize: 15, fontWeight: "500", color: COLORS.ink },
-  statLabel: { fontSize: 12, color: COLORS.muted, marginTop: 2 },
-  section: { fontSize: 16, fontWeight: "500", color: COLORS.ink, marginTop: 24, marginBottom: 8 },
-  positionRow: { flexDirection: "row", alignItems: "center", gap: 20 },
-  positionText: { flex: 1 },
-  positionLabel: { fontSize: 12, color: COLORS.muted },
-  positionGap: { marginTop: 12 },
-  positionMain: { fontSize: 17, fontWeight: "500", color: COLORS.primaryDark, marginTop: 2 },
-  positionSecondary: { fontSize: 14, color: COLORS.ink, marginTop: 2 },
-  list: { borderTopWidth: 1, borderTopColor: COLORS.divider },
-  infoRow: {
-    flexDirection: "row",
-    justifyContent: "space-between",
-    gap: 16,
-    paddingVertical: 12,
-    borderBottomWidth: 1,
-    borderBottomColor: COLORS.divider,
-  },
-  infoLabel: { fontSize: 14, color: COLORS.muted },
-  infoValue: { flex: 1, fontSize: 14, color: COLORS.ink, textAlign: "right" },
-  careerRow: {
-    flexDirection: "row",
-    gap: 12,
-    paddingVertical: 12,
-    borderBottomWidth: 1,
-    borderBottomColor: COLORS.divider,
-  },
-  careerDot: {
-    width: 8,
-    height: 8,
-    borderRadius: 4,
-    backgroundColor: COLORS.primary,
-    marginTop: 6,
-  },
-  careerBody: { flex: 1 },
-  careerClub: { fontSize: 15, fontWeight: "500", color: COLORS.ink },
-  careerDetail: { fontSize: 13, color: COLORS.muted, marginTop: 2 },
-  folderChips: { flexDirection: "row", flexWrap: "wrap", gap: 8 },
-  folderChip: {
-    flexDirection: "row",
-    alignItems: "center",
-    gap: 6,
-    paddingHorizontal: 12,
-    paddingVertical: 8,
-    borderRadius: RADIUS.pill,
-    borderWidth: 1,
-    borderColor: COLORS.border,
-    backgroundColor: COLORS.white,
-  },
+  screen: { flex: 1, backgroundColor: COLORS.surface },
+  flex: { flex: 1, minWidth: 0 },
+  mt12: { marginTop: 12 },
+  pressed: { opacity: 0.85 },
+  content: { paddingBottom: 32 },
+  editLink: { fontSize: 15, fontWeight: "600", color: COLORS.primaryDark },
+  ownNote: { flexDirection: "row", alignItems: "center", gap: 8, marginHorizontal: 16, marginTop: 12, padding: 10, borderRadius: RADIUS.sm, backgroundColor: COLORS.primarySoft },
+  ownNoteText: { flex: 1, fontSize: 13, color: COLORS.primaryDark },
+  hero: { flexDirection: "row", alignItems: "center", gap: 16, paddingHorizontal: 16, paddingTop: 18 },
+  heroBody: { flex: 1, minWidth: 0 },
+  nameRow: { flexDirection: "row", alignItems: "center", gap: 6, flexWrap: "wrap" },
+  name: { fontSize: 22, fontWeight: "700", color: COLORS.ink, flexShrink: 1 },
+  posRow: { flexDirection: "row", gap: 6, marginTop: 8, flexWrap: "wrap" },
+  posPill: { flexDirection: "row", alignItems: "center", gap: 6, paddingLeft: 4, paddingRight: 10, height: 26, borderRadius: RADIUS.pill, backgroundColor: COLORS.white, borderWidth: 1, borderColor: COLORS.border },
+  posPill2: { paddingRight: 4 },
+  posAbbr: { fontSize: 11, fontWeight: "700", color: COLORS.white, backgroundColor: COLORS.primary, paddingHorizontal: 6, paddingVertical: 2, borderRadius: 9, overflow: "hidden" },
+  posAbbr2: { fontSize: 11, fontWeight: "700", color: COLORS.primaryDark, backgroundColor: COLORS.primarySoft, paddingHorizontal: 6, paddingVertical: 2, borderRadius: 9, overflow: "hidden" },
+  posName: { fontSize: 13, fontWeight: "500", color: COLORS.ink },
+  meta: { fontSize: 13, color: COLORS.muted, marginTop: 3 },
+  clubRow: { flexDirection: "row", alignItems: "center", gap: 12, marginHorizontal: 16, marginTop: 16 },
+  clubName: { fontSize: 15, fontWeight: "600", color: COLORS.ink },
+  facts: { flexDirection: "row", marginHorizontal: 16, marginTop: 16, paddingVertical: 12, borderRadius: RADIUS.md, backgroundColor: COLORS.white, ...SHADOW.card },
+  fact: { flex: 1, alignItems: "center" },
+  factDivider: { borderLeftWidth: StyleSheet.hairlineWidth, borderLeftColor: COLORS.border },
+  factValue: { fontSize: 16, fontWeight: "700", color: COLORS.ink },
+  factLabel: { fontSize: 12, color: COLORS.muted, marginTop: 2 },
+  repRow: { flexDirection: "row", alignItems: "center", gap: 12, marginHorizontal: 16, marginTop: 12 },
+  repIcon: { width: 34, height: 34, borderRadius: 17, backgroundColor: COLORS.white, borderWidth: 1, borderColor: COLORS.border, alignItems: "center", justifyContent: "center" },
+  repText: { fontSize: 14, fontWeight: "500", color: COLORS.ink, marginTop: 1 },
+  cvBtn: { flexDirection: "row", alignItems: "center", gap: 6, height: 34, paddingHorizontal: 12, borderRadius: RADIUS.pill, borderWidth: 1, borderColor: COLORS.border, backgroundColor: COLORS.white },
+  cvText: { fontSize: 13, fontWeight: "600", color: COLORS.ink },
+  tabsWrap: { backgroundColor: COLORS.surface, paddingTop: 14 },
+  tabs: { flexDirection: "row", borderBottomWidth: StyleSheet.hairlineWidth, borderBottomColor: COLORS.border, marginHorizontal: 16 },
+  tab: { flex: 1, alignItems: "center", paddingVertical: 12 },
+  tabText: { fontSize: 14, fontWeight: "500", color: COLORS.muted },
+  tabTextOn: { color: COLORS.ink, fontWeight: "700" },
+  tabBar: { position: "absolute", bottom: -1, left: "18%", right: "18%", height: 2.5, borderRadius: 2, backgroundColor: COLORS.primary },
+  card: { marginHorizontal: 16, marginTop: 14, padding: 16, borderRadius: RADIUS.md, backgroundColor: COLORS.white, ...SHADOW.card },
+  cardHead: { flexDirection: "row", alignItems: "center", justifyContent: "space-between", marginBottom: 6 },
+  cardTitle: { fontSize: 16, fontWeight: "700", color: COLORS.ink },
+  row: { flexDirection: "row", justifyContent: "space-between", gap: 16, paddingVertical: 11 },
+  rowDivider: { borderBottomWidth: StyleSheet.hairlineWidth, borderBottomColor: COLORS.border },
+  rowLabel: { fontSize: 13, color: COLORS.muted },
+  rowValue: { flex: 1, fontSize: 14, fontWeight: "500", color: COLORS.ink, textAlign: "right" },
+  pitchRow: { flexDirection: "row", gap: 16, alignItems: "center", marginTop: 6 },
+  pitchBox: { width: 130 },
+  posBig: { fontSize: 16, fontWeight: "700", color: COLORS.primaryDark, marginTop: 2 },
+  posSmall: { fontSize: 14, fontWeight: "500", color: COLORS.ink, marginTop: 2 },
+  empty: { fontSize: 14, color: COLORS.muted, marginTop: 4 },
+  emptyBox: { alignItems: "center", paddingVertical: 18, gap: 6 },
+  emptyTitle: { fontSize: 15, fontWeight: "600", color: COLORS.ink, textAlign: "center" },
+  seasonChips: { gap: 8, paddingHorizontal: 16, paddingTop: 14 },
+  seasonChip: { height: 34, paddingHorizontal: 14, borderRadius: RADIUS.pill, borderWidth: 1, borderColor: COLORS.border, backgroundColor: COLORS.white, justifyContent: "center" },
+  seasonChipOn: { backgroundColor: COLORS.ink, borderColor: COLORS.ink },
+  seasonChipText: { fontSize: 13, fontWeight: "500", color: COLORS.ink },
+  seasonChipTextOn: { color: COLORS.white, fontWeight: "600" },
+  kpis: { flexDirection: "row", gap: 8, marginHorizontal: 16, marginTop: 14 },
+  kpi: { flex: 1, alignItems: "center", paddingVertical: 14, borderRadius: RADIUS.md, backgroundColor: COLORS.white, ...SHADOW.card },
+  kpisInner: { flexDirection: "row", marginTop: 6 },
+  kpiInner: { flex: 1, alignItems: "center" },
+  kpiValue: { fontSize: 22, fontWeight: "700", color: COLORS.ink },
+  kpiLabel: { fontSize: 12, color: COLORS.muted, marginTop: 2, textAlign: "center" },
+  metric: { marginTop: 12 },
+  metricHead: { flexDirection: "row", justifyContent: "space-between" },
+  metricLabel: { fontSize: 13, color: COLORS.muted },
+  metricValue: { fontSize: 14, fontWeight: "700", color: COLORS.ink },
+  track: { height: 6, borderRadius: 3, backgroundColor: COLORS.surface, marginTop: 6, overflow: "hidden" },
+  fill: { height: 6, borderRadius: 3, backgroundColor: COLORS.primary },
+  seasonRow: { flexDirection: "row", alignItems: "center", gap: 12, paddingVertical: 12 },
+  seasonNums: { flexDirection: "row", gap: 10 },
+  num: { alignItems: "center", minWidth: 26 },
+  numV: { fontSize: 15, fontWeight: "700", color: COLORS.ink },
+  numL: { fontSize: 10, color: COLORS.muted, marginTop: 1 },
+  note: { fontSize: 12, color: COLORS.subtle, marginTop: 10 },
+  tlRow: { flexDirection: "row", gap: 12 },
+  tlRail: { alignItems: "center", width: 40 },
+  tlLine: { flex: 1, width: 2, backgroundColor: COLORS.border, marginVertical: 4, minHeight: 14 },
+  tlBody: { paddingTop: 2, paddingBottom: 18 },
+  currentPill: { paddingHorizontal: 8, paddingVertical: 2, borderRadius: RADIUS.pill, backgroundColor: COLORS.primarySoft },
+  currentText: { fontSize: 11, fontWeight: "600", color: COLORS.primaryDark },
+  folderChips: { flexDirection: "row", flexWrap: "wrap", gap: 8, marginTop: 6 },
+  folderChip: { flexDirection: "row", alignItems: "center", gap: 6, paddingHorizontal: 12, paddingVertical: 8, borderRadius: RADIUS.pill, borderWidth: 1, borderColor: COLORS.border, backgroundColor: COLORS.white },
   folderChipActive: { backgroundColor: COLORS.primarySoft, borderColor: COLORS.primaryBorder },
   folderText: { fontSize: 13, color: COLORS.muted },
   folderTextActive: { color: COLORS.primaryDark },
-  footer: {
-    padding: 16,
-    borderTopWidth: 1,
-    borderTopColor: COLORS.border,
-    backgroundColor: COLORS.white,
-  },
-  button: {
-    height: 44,
-    borderRadius: RADIUS.sm,
-    backgroundColor: COLORS.primary,
-    alignItems: "center",
-    justifyContent: "center",
-  },
-  buttonDone: {
-    backgroundColor: COLORS.primarySoft,
-    borderWidth: 1,
-    borderColor: COLORS.primary,
-  },
-  buttonText: { fontSize: 15, fontWeight: "500", color: COLORS.white },
+  scoutRow: { flexDirection: "row", gap: 8, marginBottom: 8 },
+  scoutBtn: { flex: 1, height: 40, borderRadius: RADIUS.sm, borderWidth: 1, borderColor: COLORS.border, flexDirection: "row", alignItems: "center", justifyContent: "center", gap: 6 },
+  scoutBtnOn: { backgroundColor: COLORS.primarySoft, borderColor: COLORS.primaryBorder },
+  scoutText: { fontSize: 13, fontWeight: "500", color: COLORS.ink },
+  scoutTextOn: { color: COLORS.primaryDark },
+  footer: { padding: 16, borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: COLORS.border, backgroundColor: COLORS.white },
+  button: { height: 48, borderRadius: RADIUS.sm, backgroundColor: COLORS.primary, alignItems: "center", justifyContent: "center" },
+  buttonDone: { backgroundColor: COLORS.primarySoft, borderWidth: 1, borderColor: COLORS.primary },
+  buttonText: { fontSize: 15, fontWeight: "600", color: COLORS.white },
   buttonTextDone: { color: COLORS.primaryDark },
 });

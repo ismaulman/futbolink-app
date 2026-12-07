@@ -1,164 +1,340 @@
-import { useState } from "react";
-import { Pressable, StyleSheet, View } from "react-native";
+import { Ionicons } from "@expo/vector-icons";
+import { useMemo, useState } from "react";
+import { KeyboardAvoidingView, Modal, Platform, Pressable, ScrollView, StyleSheet, Switch, TextInput, View } from "react-native";
+import Animated, { FadeIn, FadeInDown } from "react-native-reanimated";
+import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { useTranslation } from "react-i18next";
+import { CATEGORIES, CareerEntry, EMPTY_CAREER, LEVELS, durationOf, parseMonth, sortCareer, validateCareer } from "../career";
+import { tc } from "../i18n";
+import { CLUBS, LEAGUES, leagueById } from "../orgs";
+import { flagOf } from "../playerProfile";
+import { COLORS, FONT, RADIUS, SHADOW } from "../theme";
+import Button from "../ui/Button";
+import Chips from "../ui/Chips";
+import CountryField from "../ui/CountryField";
+import Input from "../ui/Input";
+import MonthYearField from "../ui/MonthYearField";
+import PressableScale from "../ui/PressableScale";
+import { feedback, haptic } from "../ui/feedback";
 import Text from "./AppText";
-import ChipGroup from "./ChipGroup";
-import Field from "./Field";
-import { CATEGORIES, CareerEntry, CareerError, EMPTY_CAREER, sortCareer, validateCareer } from "../career";
-import { COLORS, RADIUS } from "../theme";
+import Crest from "./Crest";
 
-type Props = { value: CareerEntry[]; onChange: (next: CareerEntry[]) => void };
+type Props = { value: CareerEntry[]; onChange: (next: CareerEntry[]) => void; staff?: boolean };
 
-// Trayectoria: agregar, editar y eliminar experiencias (como "Trayectoria" en Editar perfil de la web).
-export default function CareerEditor({ value, onChange }: Props) {
-  const { t } = useTranslation();
+const norm = (s: string) =>
+  s
+    .toLowerCase()
+    .normalize("NFD")
+    .replace(/[̀-ͯ]/g, "");
+
+// Trayectoria estilo LinkedIn: lista de clubes con escudo, liga y duración; cada club
+// se carga en una hoja con buscador de clubes, liga, categoría, nivel y fechas sin teclado.
+export default function CareerEditor({ value, onChange, staff }: Props) {
+  const { t, i18n } = useTranslation();
+  const insets = useSafeAreaInsets();
   const [editing, setEditing] = useState<string | null>(null); // id, o "new"
   const [draft, setDraft] = useState<Omit<CareerEntry, "id">>(EMPTY_CAREER);
-  const [error, setError] = useState<CareerError | null>(null);
-  const [toDelete, setToDelete] = useState<string | null>(null);
+  const [current, setCurrent] = useState(false);
+  const [clubQuery, setClubQuery] = useState("");
+  const [error, setError] = useState("");
+
+  const set = (patch: Partial<Omit<CareerEntry, "id">>) => setDraft((d) => ({ ...d, ...patch }));
 
   const open = (entry?: CareerEntry) => {
-    setDraft(entry ? { ...entry } : EMPTY_CAREER);
+    setDraft(entry ? { ...EMPTY_CAREER, ...entry } : EMPTY_CAREER);
+    setCurrent(entry ? !entry.end : value.length === 0);
+    setClubQuery("");
+    setError("");
     setEditing(entry ? entry.id : "new");
-    setError(null);
-    setToDelete(null);
   };
 
-  const save = () => {
-    const err = validateCareer(draft);
-    if (err) return setError(err);
-    const clean = { ...draft, club: draft.club.trim(), country: draft.country.trim(), league: draft.league.trim(), start: draft.start.trim(), end: draft.end.trim() };
-    if (editing === "new") {
-      onChange([...value, { ...clean, id: `c${Date.now()}` }]);
-    } else {
-      onChange(value.map((c) => (c.id === editing ? { ...clean, id: c.id } : c)));
+  const suggestions = useMemo(() => {
+    const q = norm(clubQuery.trim());
+    if (q.length < 2) return [];
+    return CLUBS.filter((c) => norm(c.name).includes(q) || norm(c.city).includes(q)).slice(0, 5);
+  }, [clubQuery]);
+
+  const countryLeagues = LEAGUES.filter((l) => l.country === draft.country);
+
+  const monthLabel = (v: string) => {
+    const p = parseMonth(v);
+    if (!p) return "";
+    try {
+      const m = new Date(p.year, p.month - 1, 1).toLocaleString(i18n.language, { month: "short" }).replace(".", "");
+      return `${m} ${p.year}`;
+    } catch {
+      return v;
     }
-    setEditing(null);
   };
 
-  const range = (c: CareerEntry) => `${c.start} – ${c.end || t("career.present")}`;
-  const sub = (c: CareerEntry) => [c.country, c.league, c.category].filter(Boolean).join(" · ");
-  const errText: Record<CareerError, string> = {
-    club: t("career.errClub"),
-    start: t("career.errDate"),
-    end: t("career.errDate"),
-    order: t("career.errOrder"),
+  const dur = (c: CareerEntry) => durationOf(c.start, c.end, (k: string, o?: object) => String(t(k, o as never)));
+
+  const save = (again: boolean) => {
+    const entry = { ...draft, club: draft.club.trim(), league: draft.league.trim(), end: current ? "" : draft.end };
+    const err = validateCareer(entry);
+    if (err) {
+      haptic.error();
+      setError(err === "club" ? t("career.errClub") : err === "order" ? t("career.errOrder") : t("career.errDate"));
+      return;
+    }
+    feedback.toggled();
+    let next = value;
+    if (editing === "new") next = [...value, { ...entry, id: `c${Date.now()}` }];
+    else next = value.map((c) => (c.id === editing ? { ...entry, id: c.id } : c));
+    // Si este es el club actual, el anterior "actual" se cierra en la fecha de inicio de este.
+    if (current) next = next.map((c) => (c.club !== entry.club && !c.end ? { ...c, end: entry.start } : c));
+    onChange(next);
+    if (again) open();
+    else setEditing(null);
+  };
+
+  const remove = () => {
+    haptic.warning();
+    onChange(value.filter((c) => c.id !== editing));
+    setEditing(null);
   };
 
   return (
     <View>
-      {value.length === 0 && editing === null && <Text style={styles.empty}>{t("career.empty")}</Text>}
+      {value.length === 0 && <Text style={styles.empty}>{t("career.empty")}</Text>}
 
-      {sortCareer(value).map((c) => (
-        <View key={c.id} style={styles.item}>
-          <View style={styles.itemTop}>
-            <View style={styles.itemBody}>
-              <Text style={styles.club}>{c.club}</Text>
-              {!!sub(c) && <Text style={styles.sub}>{sub(c)}</Text>}
-              <Text style={styles.sub}>{range(c)}</Text>
-            </View>
-            <Pressable onPress={() => open(c)} hitSlop={8}>
-              <Text style={styles.action}>{t("career.edit")}</Text>
-            </Pressable>
-            <Pressable onPress={() => setToDelete(toDelete === c.id ? null : c.id)} hitSlop={8}>
-              <Text style={[styles.action, { color: COLORS.danger }]}>{t("career.delete")}</Text>
-            </Pressable>
-          </View>
-          {toDelete === c.id && (
-            <View style={styles.confirm}>
-              <Text style={styles.confirmText}>{t("career.cannotUndo")}</Text>
-              <View style={styles.confirmRow}>
-                <Pressable onPress={() => setToDelete(null)} style={styles.btnGhost}>
-                  <Text style={styles.btnGhostText}>{t("career.cancel")}</Text>
-                </Pressable>
-                <Pressable
-                  onPress={() => {
-                    onChange(value.filter((x) => x.id !== c.id));
-                    setToDelete(null);
-                  }}
-                  style={styles.btnDanger}
-                >
-                  <Text style={styles.btnDangerText}>{t("career.delete")}</Text>
-                </Pressable>
-              </View>
-            </View>
-          )}
+      {value.length > 0 && (
+        <View style={styles.list}>
+          {sortCareer(value).map((c, i, arr) => (
+            <Animated.View key={c.id} entering={FadeInDown.delay(30 * i).duration(250)}>
+              <PressableScale onPress={() => open(c)} scaleTo={0.99} style={[styles.item, i < arr.length - 1 && styles.divider]}>
+                <Crest name={c.club} size={44} />
+                <View style={styles.flex}>
+                  <Text style={styles.club} numberOfLines={1}>
+                    {c.club}
+                  </Text>
+                  <Text style={styles.sub} numberOfLines={1}>
+                    {[c.league, tc(c.category), c.level ? tc(c.level) : ""].filter(Boolean).join(" · ")}
+                  </Text>
+                  <Text style={styles.sub}>
+                    {monthLabel(c.start)} – {c.end ? monthLabel(c.end) : t("career.present")}
+                    {dur(c) ? ` · ${dur(c)}` : ""}
+                  </Text>
+                  {!!c.country && (
+                    <Text style={styles.sub}>
+                      {flagOf(c.country)} {tc(c.country)}
+                    </Text>
+                  )}
+                </View>
+                <Ionicons name="pencil-outline" size={18} color={COLORS.subtle} />
+              </PressableScale>
+            </Animated.View>
+          ))}
         </View>
-      ))}
-
-      {editing !== null ? (
-        <View style={styles.form}>
-          <Field label={t("career.country")} value={draft.country} onChangeText={(v) => setDraft({ ...draft, country: v })} />
-          <Field label={t("career.club")} value={draft.club} onChangeText={(v) => setDraft({ ...draft, club: v })} />
-          <Field label={t("career.league")} value={draft.league} onChangeText={(v) => setDraft({ ...draft, league: v })} />
-          <View style={styles.dates}>
-            <View style={styles.col}>
-              <Field
-                label={t("career.startDate")}
-                value={draft.start}
-                placeholder="MM/AAAA"
-                keyboardType="numbers-and-punctuation"
-                onChangeText={(v) => setDraft({ ...draft, start: v })}
-              />
-            </View>
-            <View style={styles.col}>
-              <Field
-                label={t("career.endDate")}
-                value={draft.end}
-                placeholder={t("career.present")}
-                keyboardType="numbers-and-punctuation"
-                onChangeText={(v) => setDraft({ ...draft, end: v })}
-              />
-            </View>
-          </View>
-          <Text style={styles.hint}>{t("career.endHint")}</Text>
-          <ChipGroup
-            label={t("career.category")}
-            options={CATEGORIES.map((c) => ({ value: c, label: c }))}
-            value={draft.category}
-            onChange={(v) => setDraft({ ...draft, category: v })}
-          />
-          {error && <Text style={styles.error}>{errText[error]}</Text>}
-          <View style={styles.confirmRow}>
-            <Pressable onPress={() => setEditing(null)} style={styles.btnGhost}>
-              <Text style={styles.btnGhostText}>{t("career.cancel")}</Text>
-            </Pressable>
-            <Pressable onPress={save} style={styles.btnSolid}>
-              <Text style={styles.btnSolidText}>{t("career.saveExperience")}</Text>
-            </Pressable>
-          </View>
-        </View>
-      ) : (
-        <Pressable onPress={() => open()} style={styles.add}>
-          <Text style={styles.addText}>+ {t("career.add")}</Text>
-        </Pressable>
       )}
+
+      <Button title={t("career.addClub")} icon="add" variant="outline" size="md" onPress={() => open()} style={styles.addBtn} />
+
+      <Modal visible={editing !== null} animationType="slide" presentationStyle="pageSheet" onRequestClose={() => setEditing(null)}>
+        <View style={styles.sheet}>
+          <View style={styles.sheetHead}>
+            <Pressable onPress={() => setEditing(null)} hitSlop={10}>
+              <Text style={styles.cancel}>{t("career.cancel")}</Text>
+            </Pressable>
+            <Text style={styles.sheetTitle}>{editing === "new" ? t("career.addClub") : t("career.editClub")}</Text>
+            <Pressable onPress={() => save(false)} hitSlop={10}>
+              <Text style={styles.saveLink}>{t("career.save")}</Text>
+            </Pressable>
+          </View>
+
+          <KeyboardAvoidingView style={styles.flex} behavior={Platform.OS === "ios" ? "padding" : undefined}>
+            <ScrollView contentContainerStyle={styles.sheetBody} keyboardShouldPersistTaps="handled" showsVerticalScrollIndicator={false}>
+              {/* Club */}
+              <Text style={styles.label}>{t("career.club")}</Text>
+              {draft.club ? (
+                <Animated.View entering={FadeIn.duration(150)} style={styles.chosen}>
+                  <Crest name={draft.club} size={40} />
+                  <View style={styles.flex}>
+                    <Text style={styles.club}>{draft.club}</Text>
+                    {!!draft.league && <Text style={styles.sub}>{draft.league}</Text>}
+                  </View>
+                  <Pressable onPress={() => set({ club: "" })} hitSlop={8}>
+                    <Text style={styles.change}>{t("career.change")}</Text>
+                  </Pressable>
+                </Animated.View>
+              ) : (
+                <>
+                  <View style={styles.search}>
+                    <Ionicons name="search" size={17} color={COLORS.subtle} />
+                    <TextInput
+                      value={clubQuery}
+                      onChangeText={setClubQuery}
+                      placeholder={t("career.searchClub")}
+                      placeholderTextColor={COLORS.subtle}
+                      style={styles.searchInput}
+                      autoCorrect={false}
+                      autoFocus={editing === "new"}
+                    />
+                  </View>
+                  {clubQuery.trim().length >= 2 && (
+                    <View style={styles.results}>
+                      {suggestions.map((c) => {
+                        const lg = leagueById(c.leagueId);
+                        return (
+                          <Pressable
+                            key={c.id}
+                            onPress={() => {
+                              haptic.select();
+                              set({ club: c.name, league: lg?.name ?? draft.league, country: lg?.country ?? draft.country, level: lg?.level ?? draft.level });
+                            }}
+                            style={({ pressed }) => [styles.result, pressed && styles.pressed]}
+                          >
+                            <Crest name={c.name} size={34} />
+                            <View style={styles.flex}>
+                              <Text style={styles.resultTitle}>{c.name}</Text>
+                              <Text style={styles.sub}>
+                                {c.city} · {lg?.name}
+                              </Text>
+                            </View>
+                          </Pressable>
+                        );
+                      })}
+                      <Pressable
+                        onPress={() => set({ club: clubQuery.trim() })}
+                        style={({ pressed }) => [styles.result, pressed && styles.pressed]}
+                      >
+                        <View style={styles.plus}>
+                          <Ionicons name="add" size={18} color={COLORS.primaryDark} />
+                        </View>
+                        <Text style={styles.resultTitle}>{t("career.useTyped", { name: clubQuery.trim() })}</Text>
+                      </Pressable>
+                    </View>
+                  )}
+                </>
+              )}
+
+              {/* País y liga */}
+              <View style={styles.mtLg}>
+                <CountryField label={t("career.country")} value={draft.country} onChange={(v: string) => set({ country: v })} />
+              </View>
+              <Text style={styles.label}>{t("career.league")}</Text>
+              {countryLeagues.length > 0 && (
+                <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.hScroll}>
+                  <Chips
+                    options={countryLeagues.map((l) => ({ value: l.name, label: l.name }))}
+                    value={draft.league}
+                    onChange={(v: string) => {
+                      const lg = LEAGUES.find((l) => l.name === v);
+                      set({ league: v, level: v ? lg?.level ?? draft.level : draft.level });
+                    }}
+                  />
+                </ScrollView>
+              )}
+              <Input
+                label={countryLeagues.length ? t("career.leagueOther") : t("career.league")}
+                value={countryLeagues.some((l) => l.name === draft.league) ? "" : draft.league}
+                onChangeText={(v) => set({ league: v })}
+              />
+
+              {/* Categoría y nivel */}
+              <Text style={styles.label}>{t("career.category")}</Text>
+              <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.hScroll}>
+                <Chips options={CATEGORIES.map((c) => ({ value: c, label: tc(c) }))} value={draft.category} onChange={(v: string) => set({ category: v || "Primera" })} />
+              </ScrollView>
+              <Text style={styles.label}>{t("career.level")}</Text>
+              <View style={styles.segment}>
+                {LEVELS.map((l) => {
+                  const on = draft.level === l;
+                  return (
+                    <Pressable
+                      key={l}
+                      onPress={() => {
+                        haptic.select();
+                        set({ level: on ? "" : l });
+                      }}
+                      style={[styles.seg, on && styles.segOn]}
+                    >
+                      <Text style={[styles.segText, on && styles.segTextOn]}>{tc(l)}</Text>
+                    </Pressable>
+                  );
+                })}
+              </View>
+
+              {/* Fechas */}
+              <View style={styles.currentRow}>
+                <Text style={styles.currentText}>{staff ? t("career.currentStaff") : t("career.current")}</Text>
+                <Switch
+                  value={current}
+                  onValueChange={(v) => {
+                    haptic.select();
+                    setCurrent(v);
+                  }}
+                  trackColor={{ true: COLORS.primary, false: COLORS.border }}
+                  thumbColor={COLORS.white}
+                />
+              </View>
+              <View style={styles.dates}>
+                <MonthYearField label={t("career.from")} value={draft.start} onChange={(v) => set({ start: v })} />
+                {!current && <MonthYearField label={t("career.to")} value={draft.end} onChange={(v) => set({ end: v })} />}
+              </View>
+
+              <View style={styles.mtLg}>
+                <Input label={t("career.achievements")} value={draft.achievements ?? ""} onChangeText={(v) => set({ achievements: v })} multiline style={styles.multi} />
+              </View>
+
+              {!!error && <Text style={styles.error}>{error}</Text>}
+
+              <Button title={t("career.save")} onPress={() => save(false)} style={styles.mtLg} />
+              {editing === "new" && <Button title={t("career.saveAndAdd")} variant="outline" onPress={() => save(true)} style={styles.mt} />}
+              {editing !== "new" && <Button title={t("career.delete")} variant="ghost" onPress={remove} style={styles.mt} />}
+              <View style={{ height: insets.bottom + 20 }} />
+            </ScrollView>
+          </KeyboardAvoidingView>
+        </View>
+      </Modal>
     </View>
   );
 }
 
 const styles = StyleSheet.create({
-  empty: { fontSize: 13, color: COLORS.muted, marginBottom: 10 },
-  item: { paddingVertical: 12, borderBottomWidth: 1, borderBottomColor: COLORS.divider },
-  itemTop: { flexDirection: "row", alignItems: "flex-start", gap: 14 },
-  itemBody: { flex: 1 },
-  club: { fontSize: 15, fontWeight: "500", color: COLORS.ink },
-  sub: { fontSize: 12, color: COLORS.muted, marginTop: 2 },
-  action: { fontSize: 13, color: COLORS.primaryDark, fontWeight: "500" },
-  confirm: { marginTop: 10, padding: 12, borderRadius: RADIUS.md, borderWidth: 1, borderColor: COLORS.border },
-  confirmText: { fontSize: 13, color: COLORS.muted },
-  confirmRow: { flexDirection: "row", justifyContent: "flex-end", gap: 8, marginTop: 10 },
-  btnGhost: { paddingHorizontal: 14, paddingVertical: 9, borderRadius: RADIUS.md, borderWidth: 1, borderColor: COLORS.border },
-  btnGhostText: { fontSize: 13, color: COLORS.ink },
-  btnDanger: { paddingHorizontal: 14, paddingVertical: 9, borderRadius: RADIUS.md, borderWidth: 1, borderColor: COLORS.danger },
-  btnDangerText: { fontSize: 13, color: COLORS.danger, fontWeight: "500" },
-  btnSolid: { paddingHorizontal: 16, paddingVertical: 9, borderRadius: RADIUS.md, backgroundColor: COLORS.primary },
-  btnSolidText: { fontSize: 13, color: "#fff", fontWeight: "500" },
-  form: { marginTop: 14, padding: 14, borderRadius: RADIUS.md, borderWidth: 1, borderColor: COLORS.border },
-  dates: { flexDirection: "row", gap: 10 },
-  col: { flex: 1 },
-  hint: { fontSize: 11, color: COLORS.subtle, marginTop: -6, marginBottom: 12 },
-  error: { fontSize: 12, color: COLORS.danger, marginBottom: 4 },
-  add: { marginTop: 12, paddingVertical: 11, alignItems: "center", borderRadius: RADIUS.md, borderWidth: 1, borderColor: COLORS.border },
-  addText: { fontSize: 14, fontWeight: "500", color: COLORS.ink },
+  flex: { flex: 1, minWidth: 0 },
+  mt: { marginTop: 10 },
+  mtLg: { marginTop: 18 },
+  empty: { fontSize: 15, color: COLORS.muted, marginBottom: 14 },
+  list: { borderRadius: RADIUS.md, borderWidth: 1, borderColor: COLORS.border, overflow: "hidden", backgroundColor: COLORS.white, ...SHADOW.card },
+  item: { flexDirection: "row", alignItems: "flex-start", gap: 12, padding: 14, backgroundColor: COLORS.white },
+  divider: { borderBottomWidth: StyleSheet.hairlineWidth, borderBottomColor: COLORS.border },
+  club: { fontSize: 16, fontWeight: "600", color: COLORS.ink },
+  sub: { fontSize: 13, color: COLORS.muted, marginTop: 2 },
+  addBtn: { marginTop: 14 },
+  sheet: { flex: 1, backgroundColor: COLORS.white },
+  sheetHead: {
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "space-between",
+    paddingHorizontal: 20,
+    height: 56,
+    borderBottomWidth: StyleSheet.hairlineWidth,
+    borderBottomColor: COLORS.border,
+  },
+  sheetTitle: { fontSize: 17, fontWeight: "600", color: COLORS.ink },
+  cancel: { fontSize: 16, color: COLORS.muted },
+  saveLink: { fontSize: 16, fontWeight: "600", color: COLORS.primaryDark },
+  sheetBody: { padding: 20 },
+  label: { fontSize: 13, fontWeight: "600", color: COLORS.muted, textTransform: "uppercase", letterSpacing: 0.5, marginBottom: 8, marginTop: 6 },
+  search: { height: 48, borderRadius: RADIUS.sm, backgroundColor: COLORS.surface, flexDirection: "row", alignItems: "center", gap: 8, paddingHorizontal: 14 },
+  searchInput: { flex: 1, fontSize: 16, color: COLORS.ink, fontFamily: FONT.regular },
+  results: { marginTop: 8, borderRadius: RADIUS.md, borderWidth: 1, borderColor: COLORS.border, overflow: "hidden" },
+  result: { flexDirection: "row", alignItems: "center", gap: 12, paddingVertical: 10, paddingHorizontal: 12, backgroundColor: COLORS.white },
+  pressed: { backgroundColor: COLORS.surface },
+  resultTitle: { fontSize: 15, fontWeight: "500", color: COLORS.ink },
+  plus: { width: 34, height: 34, borderRadius: 10, backgroundColor: COLORS.primarySoft, alignItems: "center", justifyContent: "center" },
+  chosen: { flexDirection: "row", alignItems: "center", gap: 12, padding: 12, borderRadius: RADIUS.md, borderWidth: 1.5, borderColor: COLORS.primary, backgroundColor: COLORS.primarySoft },
+  change: { fontSize: 14, fontWeight: "600", color: COLORS.primaryDark },
+  hScroll: { paddingBottom: 10 },
+  segment: { flexDirection: "row", backgroundColor: COLORS.surface, borderRadius: RADIUS.sm, padding: 3 },
+  seg: { flex: 1, height: 40, borderRadius: RADIUS.sm - 2, alignItems: "center", justifyContent: "center" },
+  segOn: { backgroundColor: COLORS.white, ...SHADOW.card },
+  segText: { fontSize: 14, fontWeight: "500", color: COLORS.muted },
+  segTextOn: { color: COLORS.ink, fontWeight: "600" },
+  currentRow: { flexDirection: "row", alignItems: "center", justifyContent: "space-between", marginTop: 22, marginBottom: 12 },
+  currentText: { fontSize: 16, fontWeight: "500", color: COLORS.ink },
+  dates: { gap: 10 },
+  multi: { minHeight: 70, textAlignVertical: "top" },
+  error: { fontSize: 14, color: COLORS.danger, marginTop: 12 },
 });
