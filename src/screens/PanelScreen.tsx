@@ -2,6 +2,7 @@ import { Ionicons } from "@expo/vector-icons";
 import { Pressable, ScrollView, StyleSheet, View } from "react-native";
 import { useTranslation } from "react-i18next";
 import Text from "../components/AppText";
+import { ToolList, Tool } from "../components/ToolRow";
 import { Folder, MyOffer } from "../data";
 import { timeAgo } from "../i18n/format";
 import { COLORS, RADIUS } from "../theme";
@@ -16,6 +17,8 @@ type Props = {
   portfolioCount?: number;
   onOpenPortfolio?: () => void;
   onOpenMatch: () => void;
+  // Herramientas que se suman al final (propuestas, scouting…).
+  extraTools?: Tool[];
 };
 
 function Stat({ value, label }: { value: number; label: string }) {
@@ -36,6 +39,7 @@ export default function PanelScreen({
   portfolioCount,
   onOpenPortfolio,
   onOpenMatch,
+  extraTools = [],
 }: Props) {
   const { t } = useTranslation();
   const allCandidates = offers.flatMap((o) => o.candidates);
@@ -92,43 +96,17 @@ export default function PanelScreen({
         </View>
       )}
 
-      <Pressable
-        onPress={onOpenMatch}
-        style={({ pressed }) => [styles.folderRow, pressed && styles.rowPressed]}
-      >
-        <Ionicons name="sparkles-outline" size={22} color={COLORS.ink} />
-        <View style={styles.rowBody}>
-          <Text style={styles.rowTitle}>{t("match.open")}</Text>
-          <Text style={styles.rowMeta}>{t("match.openHint")}</Text>
-        </View>
-        <Ionicons name="chevron-forward" size={18} color={COLORS.subtle} />
-      </Pressable>
-
-      {onOpenPortfolio && (
-        <Pressable
-          onPress={onOpenPortfolio}
-          style={({ pressed }) => [styles.folderRow, pressed && styles.rowPressed]}
-        >
-          <Ionicons name="people-outline" size={22} color={COLORS.ink} />
-          <View style={styles.rowBody}>
-            <Text style={styles.rowTitle}>{t("portfolio.title")}</Text>
-            <Text style={styles.rowMeta}>{t("portfolio.count", { count: portfolioCount ?? 0 })}</Text>
-          </View>
-          <Ionicons name="chevron-forward" size={18} color={COLORS.subtle} />
-        </Pressable>
-      )}
-
-      <Pressable
-        onPress={onOpenFolders}
-        style={({ pressed }) => [styles.folderRow, pressed && styles.rowPressed]}
-      >
-        <Ionicons name="folder-outline" size={22} color={COLORS.ink} />
-        <View style={styles.rowBody}>
-          <Text style={styles.rowTitle}>{t("folders.title")}</Text>
-          <Text style={styles.rowMeta}>{t("panel.foldersCount", { count: folders.length })}</Text>
-        </View>
-        <Ionicons name="chevron-forward" size={18} color={COLORS.subtle} />
-      </Pressable>
+      <Text style={styles.section}>{t("panel.tools")}</Text>
+      <ToolList
+        tools={[
+          { key: "match", icon: "sparkles-outline", title: t("match.open"), meta: t("match.openHint"), onPress: onOpenMatch },
+          ...(onOpenPortfolio
+            ? [{ key: "portfolio", icon: "people-outline" as const, title: t("portfolio.title"), meta: t("portfolio.count", { count: portfolioCount ?? 0 }), onPress: onOpenPortfolio }]
+            : []),
+          { key: "folders", icon: "folder-outline", title: t("folders.title"), meta: t("panel.foldersCount", { count: folders.length }), onPress: onOpenFolders },
+          ...extraTools,
+        ]}
+      />
     </ScrollView>
   );
 }
@@ -174,14 +152,4 @@ const styles = StyleSheet.create({
   rowBody: { flex: 1 },
   rowTitle: { fontSize: 15, color: COLORS.ink },
   rowMeta: { fontSize: 13, color: COLORS.muted, marginTop: 2 },
-  folderRow: {
-    flexDirection: "row",
-    alignItems: "center",
-    gap: 12,
-    marginTop: 20,
-    paddingVertical: 14,
-    borderTopWidth: 1,
-    borderBottomWidth: 1,
-    borderColor: COLORS.divider,
-  },
 });

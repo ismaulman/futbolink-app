@@ -15,6 +15,9 @@ export const COLORS = {
   background: "#ffffff",
   white: "#ffffff",
   warning: "#f59e0b",
+  amber: "#b45309", // texto "en discusión"
+  amberDark: "#92400e",
+  amberSoft: "#fffbeb",
   danger: "#dc2626",
 };
 

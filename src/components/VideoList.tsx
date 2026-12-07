@@ -54,7 +54,7 @@ const styles = StyleSheet.create({
     alignItems: "center",
     justifyContent: "center",
   },
-  thumb: { ...StyleSheet.absoluteFillObject },
+  thumb: { ...StyleSheet.absoluteFill },
   play: {
     width: 48,
     height: 48,

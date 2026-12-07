@@ -5,6 +5,7 @@ import {
   useFonts,
 } from "@expo-google-fonts/inter";
 import { StatusBar } from "expo-status-bar";
+import { useTranslation } from "react-i18next";
 import { useState } from "react";
 import { StyleSheet, View } from "react-native";
 import { SafeAreaProvider, SafeAreaView } from "react-native-safe-area-context";
@@ -69,6 +70,8 @@ import VerificationScreen from "./src/screens/VerificationScreen";
 import PortfolioScreen from "./src/screens/PortfolioScreen";
 import PanelScreen from "./src/screens/PanelScreen";
 import PublishOfferScreen from "./src/screens/PublishOfferScreen";
+import ProposalsScreen from "./src/screens/ProposalsScreen";
+import { INITIAL_SENT_PROPOSALS } from "./src/proposals";
 import ExploreScreen from "./src/screens/ExploreScreen";
 import OfertaScreen from "./src/screens/OfertaScreen";
 import PlayerProfileScreen from "./src/screens/PlayerProfileScreen";
@@ -82,6 +85,7 @@ export default function App() {
     Inter_500Medium,
     Inter_600SemiBold,
   });
+  const { t } = useTranslation();
   const [user, setUser] = useState<User | null>(null);
   const [tab, setTab] = useState<TabKey>("inicio");
   const [selectedOffer, setSelectedOffer] = useState<Offer | null>(null);
@@ -97,7 +101,7 @@ export default function App() {
   const [savedPlayerIds, setSavedPlayerIds] = useState<string[]>([]);
   const [proposalIds, setProposalIds] = useState<string[]>([]);
   const [overlay, setOverlay] = useState<
-    "edit" | "settings" | "messages" | "publish" | "candidates" | "folders" | "portfolio" | "match" | "plan" | "verification" | "pages" | "pageForm" | "pageDetail" | "notifications" | "applications" | "help" | "success" | "cv" | "representation" | null
+    "edit" | "settings" | "messages" | "publish" | "candidates" | "folders" | "portfolio" | "match" | "plan" | "verification" | "pages" | "pageForm" | "pageDetail" | "notifications" | "applications" | "help" | "success" | "cv" | "representation" | "proposals" | null
   >(null);
   const [myOffers, setMyOffers] = useState<MyOffer[]>(INITIAL_MY_OFFERS);
   const [activeOfferId, setActiveOfferId] = useState<string | null>(null);
@@ -115,6 +119,7 @@ export default function App() {
   const [openThreadId, setOpenThreadId] = useState<string | null>(null);
   const [profile, setProfile] = useState<Profile>(INITIAL_PROFILE);
   const [prefs, setPrefs] = useState<NotificationPrefs>(INITIAL_PREFS);
+  const [sentProposals] = useState(INITIAL_SENT_PROPOSALS);
 
   const apply = (offerId: string) => {
     setAppliedIds((current) =>
@@ -542,6 +547,18 @@ export default function App() {
     );
   } else if (overlay === "cv") {
     content = <CVScreen user={user} profile={profile} verified={verification === "verified"} onBack={() => setOverlay(null)} />;
+  } else if (overlay === "proposals") {
+    content = (
+      <ProposalsScreen
+        proposals={sentProposals}
+        onOpenThread={() => setOverlay("messages")}
+        onNew={() => {
+          setOverlay(null);
+          changeTab("buscar");
+        }}
+        onBack={() => setOverlay(null)}
+      />
+    );
   } else if (overlay === "success") {
     content = <SuccessCasesScreen onBack={() => setOverlay(null)} />;
   } else if (overlay === "help") {
@@ -709,6 +726,15 @@ export default function App() {
         onOpenMatch={() => setOverlay("match")}
         portfolioCount={user.role === "agency" ? portfolio.filter((e) => e.status === "active").length : undefined}
         onOpenPortfolio={user.role === "agency" ? () => setOverlay("portfolio") : undefined}
+        extraTools={[
+          {
+            key: "proposals",
+            icon: "paper-plane-outline",
+            title: t("proposals.title"),
+            meta: t("proposals.toolHint", { count: sentProposals.filter((p) => p.status === "OPEN" && p.turn === "SENDER").length }),
+            onPress: () => setOverlay("proposals"),
+          },
+        ]}
       />
     );
   } else if (tab === "buscar") {
