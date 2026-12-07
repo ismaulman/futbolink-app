@@ -77,6 +77,7 @@ import ReportsScreen from "./src/screens/ReportsScreen";
 import CompareScreen from "./src/screens/CompareScreen";
 import MyClubScreen from "./src/screens/MyClubScreen";
 import TryoutsScreen from "./src/screens/TryoutsScreen";
+import GuidesScreen from "./src/screens/GuidesScreen";
 import { ClubNeeds, INITIAL_REPORTS, MAX_COMPARE, ScoutReport } from "./src/scouting";
 import { INITIAL_SENT_PROPOSALS } from "./src/proposals";
 import ExploreScreen from "./src/screens/ExploreScreen";
@@ -108,7 +109,7 @@ export default function App() {
   const [savedPlayerIds, setSavedPlayerIds] = useState<string[]>([]);
   const [proposalIds, setProposalIds] = useState<string[]>([]);
   const [overlay, setOverlay] = useState<
-    "edit" | "settings" | "messages" | "publish" | "candidates" | "folders" | "portfolio" | "match" | "plan" | "verification" | "pages" | "pageForm" | "pageDetail" | "notifications" | "applications" | "help" | "success" | "cv" | "representation" | "proposals" | "invite" | "review" | "reports" | "compare" | "myClub" | "tryouts" | null
+    "edit" | "settings" | "messages" | "publish" | "candidates" | "folders" | "portfolio" | "match" | "plan" | "verification" | "pages" | "pageForm" | "pageDetail" | "notifications" | "applications" | "help" | "success" | "cv" | "representation" | "proposals" | "invite" | "review" | "reports" | "compare" | "myClub" | "tryouts" | "guides" | null
   >(null);
   const [myOffers, setMyOffers] = useState<MyOffer[]>(INITIAL_MY_OFFERS);
   const [activeOfferId, setActiveOfferId] = useState<string | null>(null);
@@ -616,6 +617,8 @@ export default function App() {
     );
   } else if (overlay === "myClub") {
     content = <MyClubScreen needs={clubNeeds} onSave={setClubNeeds} onOpenPlayer={setSelectedPlayer} onBack={() => setOverlay(null)} />;
+  } else if (overlay === "guides") {
+    content = <GuidesScreen onBack={() => setOverlay(null)} />;
   } else if (overlay === "tryouts") {
     content = <TryoutsScreen onBack={() => setOverlay(null)} />;
   } else if (overlay === "success") {
@@ -812,6 +815,7 @@ export default function App() {
           ...(user.role === "staff"
             ? [{ key: "myClub", icon: "shield-outline" as const, title: t("scout.clubTitle"), meta: t("scout.clubHint"), onPress: () => setOverlay("myClub") }]
             : []),
+          { key: "guides", icon: "play-circle-outline", title: t("guides.kicker"), meta: t("guides.title"), onPress: () => setOverlay("guides") },
         ]}
       />
     );
