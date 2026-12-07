@@ -371,6 +371,23 @@ export type Profile = {
   agencyName: string; // solo agencias
   hasPhoto: boolean;
   photoUri: string; // foto de perfil elegida en el teléfono ("" = sin foto)
+  // --- Igual que el perfil de la web ---
+  username: string;
+  birthday: string; // dd/mm/aaaa
+  gender: string; // Masculino / Femenino / Otro
+  secondNationality: string; // "" = no tiene
+  euPassport: boolean | null; // null = sin responder
+  languages: { language: string; level: string }[];
+  agent: string; // agente o representante ("" = sin agente)
+  socials: Partial<Record<"transfermarkt" | "besoccer" | "instagram" | "tiktok" | "youtube" | "x" | "facebook", string>>;
+  extraPhotos: string[]; // hasta 3
+  bodyStructure: string;
+  cvName: string; // nombre del PDF subido ("" = sin CV)
+  // Compatibilidad (Recruit Match): no suma al porcentaje
+  markets: string[]; // países donde quiere jugar
+  availability: "" | "IMMEDIATE" | "OPEN_TO_OFFERS" | "FROM_DATE" | "UNDER_CONTRACT_UNTIL";
+  availabilityDate: string; // dd/mm/aaaa
+  salary: string; // tramo; "" = sin especificar
 };
 
 export const INITIAL_PROFILE: Profile = {
@@ -380,7 +397,7 @@ export const INITIAL_PROFILE: Profile = {
     { id: "c3", club: "Academia FutboLink", country: "Argentina", league: "Formativas", start: "01/2020", end: "06/2022", category: "U20" },
   ],
   nationality: "Argentina",
-  location: "Roma, Italia",
+  location: "Italia",
   position: "Mediocampista Central",
   secondaryPosition: "Mediocampista Defensivo",
   foot: "Derecho",
@@ -392,6 +409,21 @@ export const INITIAL_PROFILE: Profile = {
   agencyName: "",
   hasPhoto: false,
   photoUri: "",
+  username: "",
+  birthday: "",
+  gender: "",
+  secondNationality: "",
+  euPassport: null,
+  languages: [{ language: "Español", level: "Nativo" }],
+  agent: "",
+  socials: {},
+  extraPhotos: [],
+  bodyStructure: "",
+  cvName: "",
+  markets: ["Italia"],
+  availability: "",
+  availabilityDate: "",
+  salary: "",
 };
 
 // Preferencias de notificación (PATCH /user/:id/notification-preferences).

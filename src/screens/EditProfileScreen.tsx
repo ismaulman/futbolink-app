@@ -1,7 +1,8 @@
 import { Ionicons } from "@expo/vector-icons";
 import * as ImagePicker from "expo-image-picker";
 import { ReactNode, useState } from "react";
-import { KeyboardAvoidingView, Platform, ScrollView, StyleSheet, View } from "react-native";
+import * as DocumentPicker from "expo-document-picker";
+import { Image, KeyboardAvoidingView, Platform, ScrollView, StyleSheet, View } from "react-native";
 import Animated, { FadeIn, FadeInLeft, FadeInRight } from "react-native-reanimated";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { useTranslation } from "react-i18next";
@@ -14,7 +15,23 @@ import ScreenHeader from "../components/ScreenHeader";
 import VideoList from "../components/VideoList";
 import { Profile, Role } from "../data";
 import { tc } from "../i18n";
-import { completeness } from "../profileProgress";
+import { completeness, isFieldDone } from "../profileProgress";
+import {
+  AVAILABILITIES,
+  BODY_STRUCTURES,
+  FEET,
+  GENDERS,
+  LANGUAGE_LEVELS,
+  LANGUAGES,
+  MAX_EXTRA_PHOTOS,
+  MAX_VIDEOS,
+  SALARY_RANGES,
+  SOCIAL_NETWORKS,
+  ageFrom,
+  maskDate,
+} from "../playerProfile";
+import Chips from "../ui/Chips";
+import CountryField from "../ui/CountryField";
 import { COLORS, RADIUS, SHADOW } from "../theme";
 import Button from "../ui/Button";
 import Input from "../ui/Input";
@@ -32,22 +49,60 @@ type Props = {
   startAt?: StepKey;
 };
 
-type StepKey = "photo" | "name" | "place" | "position" | "body" | "video" | "career" | "contact" | "agency";
+type StepKey =
+  | "photo"
+  | "name"
+  | "birth"
+  | "nationality"
+  | "residence"
+  | "position"
+  | "body"
+  | "career"
+  | "media"
+  | "cv"
+  | "languages"
+  | "contact"
+  | "socials"
+  | "compat"
+  | "agency";
 
 const STEP_ICON: Record<StepKey, keyof typeof Ionicons.glyphMap> = {
   photo: "camera",
   name: "person",
-  place: "location",
+  birth: "calendar",
+  nationality: "flag",
+  residence: "location",
   position: "football",
   body: "body",
-  video: "videocam",
   career: "trophy",
+  media: "videocam",
+  cv: "document-text",
+  languages: "language",
   contact: "call",
+  socials: "at",
+  compat: "airplane",
   agency: "briefcase",
 };
 
-const FEET = ["Derecho", "Izquierdo", "Ambos"];
+// Pasos que no suman al porcentaje (igual que en la web).
+const OPTIONAL: StepKey[] = ["languages", "compat"];
 const onlyDigits = (v: string) => v.replace(/[^0-9]/g, "").slice(0, 3);
+
+// Sí / No grandes.
+function YesNo({ value, onChange, yes, no }: { value: boolean | null; onChange: (v: boolean) => void; yes: string; no: string }) {
+  return (
+    <View style={styles.yesno}>
+      {[true, false].map((v) => {
+        const on = value === v;
+        return (
+          <PressableScale key={String(v)} feel="select" onPress={() => onChange(v)} style={[styles.yn, on && styles.ynOn]}>
+            <Text style={[styles.ynText, on && styles.ynTextOn]}>{v ? yes : no}</Text>
+          </PressableScale>
+        );
+      })}
+    </View>
+  );
+}
 
 // Editar perfil por pasos: una cosa por pantalla, con el porcentaje de perfil completo
 // arriba. Se abre en un resumen con lo que falta; "Completar lo que falta" va al primer paso pendiente.
@@ -59,16 +114,11 @@ export default function EditProfileScreen({ name, role, profile, onSave, onBack,
   const [videoInput, setVideoInput] = useState("");
   const [videoError, setVideoError] = useState(false);
   const isPlayer = role === "player";
+  const [secondOpen, setSecondOpen] = useState<boolean | null>(profile.secondNationality ? true : null);
 
-  const steps: StepKey[] = [
-    "photo",
-    "name",
-    "place",
-    ...(isPlayer ? (["position", "body", "video"] as StepKey[]) : []),
-    ...(role === "agency" ? (["agency"] as StepKey[]) : []),
-    "career",
-    "contact",
-  ];
+  const steps: StepKey[] = isPlayer
+    ? ["photo", "name", "birth", "nationality", "residence", "position", "body", "career", "media", "cv", "contact", "socials", "languages", "compat"]
+    : ["photo", "name", "birth", "nationality", "residence", ...(role === "agency" ? (["agency"] as StepKey[]) : []), "career", "contact", "socials", "languages"];
   const [step, setStep] = useState<number | null>(startAt ? Math.max(0, steps.indexOf(startAt)) : null);
   const [dir, setDir] = useState<1 | -1>(1);
 
@@ -78,21 +128,33 @@ export default function EditProfileScreen({ name, role, profile, onSave, onBack,
   const isDone = (k: StepKey) => {
     switch (k) {
       case "photo":
-        return !!draft.photoUri || draft.hasPhoto;
+        return isFieldDone("photo", draft);
       case "name":
         return draftName.trim().length >= 2;
-      case "place":
-        return !!draft.nationality.trim() && !!draft.location.trim();
+      case "birth":
+        return isFieldDone("birthday", draft) && isFieldDone("gender", draft);
+      case "nationality":
+        return isFieldDone("country", draft) && draft.euPassport !== null;
+      case "residence":
+        return isFieldDone("location", draft);
       case "position":
-        return !!draft.position;
+        return isFieldDone("position", draft);
       case "body":
-        return !!draft.heightCm && !!draft.weightKg;
-      case "video":
-        return draft.videoUrls.length > 0;
+        return isFieldDone("foot", draft) && isFieldDone("body", draft);
       case "career":
-        return draft.career.length > 0;
+        return isPlayer ? isFieldDone("career", draft) : isFieldDone("currentClub", draft);
+      case "media":
+        return isFieldDone("video", draft);
+      case "cv":
+        return isFieldDone("cv", draft);
+      case "languages":
+        return draft.languages.length > 0;
       case "contact":
-        return !!draft.phone.trim() && !!draft.social.trim();
+        return isFieldDone("phone", draft);
+      case "socials":
+        return isFieldDone("social", draft);
+      case "compat":
+        return draft.markets.length > 0 && !!draft.availability;
       case "agency":
         return !!draft.agencyName.trim();
     }
@@ -137,6 +199,30 @@ export default function EditProfileScreen({ name, role, profile, onSave, onBack,
     }
   };
 
+  const pickExtra = async () => {
+    try {
+      const res = await ImagePicker.launchImageLibraryAsync({ mediaTypes: ["images"], quality: 0.8 });
+      if (!res.canceled && res.assets?.[0]?.uri) {
+        feedback.toggled();
+        update({ extraPhotos: [...draft.extraPhotos, res.assets[0].uri].slice(0, MAX_EXTRA_PHOTOS) });
+      }
+    } catch {
+      haptic.error();
+    }
+  };
+
+  const pickCv = async () => {
+    try {
+      const res = await DocumentPicker.getDocumentAsync({ type: "application/pdf", copyToCacheDirectory: true });
+      if (!res.canceled && res.assets?.[0]) {
+        feedback.success();
+        update({ cvName: res.assets[0].name || "CV.pdf" });
+      }
+    } catch {
+      haptic.error();
+    }
+  };
+
   // ------------------------------------------------------------ resumen
   if (step === null) {
     const firstPending = steps.findIndex((k) => !isDone(k));
@@ -175,7 +261,10 @@ export default function EditProfileScreen({ name, role, profile, onSave, onBack,
                   <View style={[styles.itemIcon, done && styles.itemIconDone]}>
                     <Ionicons name={STEP_ICON[k]} size={18} color={done ? COLORS.white : COLORS.primaryDark} />
                   </View>
-                  <Text style={styles.itemText}>{t(k === "career" && !isPlayer ? "wiz.s_career" : "wiz.s_" + k)}</Text>
+                  <View style={styles.flex}>
+                    <Text style={styles.itemText}>{t("wiz.s_" + k)}</Text>
+                    {OPTIONAL.includes(k) && <Text style={styles.optional}>{t("wiz.optional")}</Text>}
+                  </View>
                   {done ? (
                     <Ionicons name="checkmark-circle" size={22} color={COLORS.primary} />
                   ) : (
@@ -225,15 +314,62 @@ export default function EditProfileScreen({ name, role, profile, onSave, onBack,
       break;
     case "name":
       canNext = draftName.trim().length >= 2;
-      body = <Input label={t("edit.name")} value={draftName} onChangeText={setDraftName} autoFocus textContentType="name" />;
-      break;
-    case "place":
       body = (
         <>
-          <Input label={t("edit.nationality")} value={draft.nationality} onChangeText={(v) => update({ nationality: v })} />
-          <Input label={t("edit.location")} value={draft.location} onChangeText={(v) => update({ location: v })} />
+          <Input label={t("edit.name")} value={draftName} onChangeText={setDraftName} textContentType="name" />
+          <Input
+            label={t("wiz.username")}
+            value={draft.username}
+            onChangeText={(v) => update({ username: v.toLowerCase().replace(/[^a-z0-9._]/g, "") })}
+            autoCapitalize="none"
+            autoCorrect={false}
+          />
         </>
       );
+      break;
+    case "birth": {
+      const age = ageFrom(draft.birthday);
+      body = (
+        <>
+          <Input
+            label={t("wiz.birthday")}
+            value={draft.birthday}
+            onChangeText={(v) => update({ birthday: maskDate(v) })}
+            keyboardType="number-pad"
+          />
+          {age !== null && <Text style={styles.ageText}>{t("wiz.age", { n: age })}</Text>}
+          <Text style={styles.label}>{t("wiz.gender")}</Text>
+          <Chips size="lg" options={GENDERS.map((g) => ({ value: g, label: tc(g) }))} value={draft.gender} onChange={(v) => update({ gender: v })} />
+        </>
+      );
+      break;
+    }
+    case "nationality":
+      body = (
+        <>
+          <CountryField label={t("edit.nationality")} value={draft.nationality} onChange={(v) => update({ nationality: v })} />
+          <Text style={styles.label}>{t("wiz.secondQ")}</Text>
+          <YesNo
+            value={secondOpen || !!draft.secondNationality ? true : draft.secondNationality === "" && secondOpen === false ? false : null}
+            onChange={(v) => {
+              setSecondOpen(v);
+              if (!v) update({ secondNationality: "" });
+            }}
+            yes={t("wiz.yes")}
+            no={t("wiz.no")}
+          />
+          {(secondOpen || !!draft.secondNationality) && (
+            <View style={styles.mt}>
+              <CountryField label={t("wiz.secondNat")} value={draft.secondNationality} onChange={(v) => update({ secondNationality: v })} />
+            </View>
+          )}
+          <Text style={[styles.label, styles.mt]}>{t("wiz.euQ")}</Text>
+          <YesNo value={draft.euPassport} onChange={(v) => update({ euPassport: v })} yes={t("wiz.yes")} no={t("wiz.no")} />
+        </>
+      );
+      break;
+    case "residence":
+      body = <CountryField label={t("wiz.residence")} value={draft.location} onChange={(v) => update({ location: v })} />;
       break;
     case "position":
       body = (
@@ -248,18 +384,9 @@ export default function EditProfileScreen({ name, role, profile, onSave, onBack,
     case "body":
       body = (
         <>
-          <Text style={styles.label}>{t("profile.foot")}</Text>
-          <View style={styles.feet}>
-            {FEET.map((f) => {
-              const on = draft.foot === f;
-              return (
-                <PressableScale key={f} feel="select" onPress={() => update({ foot: f })} style={[styles.foot, on && styles.footOn]}>
-                  <Text style={[styles.footText, on && styles.footTextOn]}>{tc(f)}</Text>
-                </PressableScale>
-              );
-            })}
-          </View>
-          <View style={styles.row2}>
+          <Text style={styles.label}>{t("wiz.foot")}</Text>
+          <Chips size="lg" options={FEET.map((f) => ({ value: f, label: tc(f) }))} value={draft.foot} onChange={(v) => update({ foot: v })} />
+          <View style={[styles.row2, styles.mt]}>
             <View style={styles.flex}>
               <Input label={t("edit.height")} value={draft.heightCm} keyboardType="number-pad" onChangeText={(v) => update({ heightCm: onlyDigits(v) })} />
             </View>
@@ -267,49 +394,132 @@ export default function EditProfileScreen({ name, role, profile, onSave, onBack,
               <Input label={t("edit.weight")} value={draft.weightKg} keyboardType="number-pad" onChangeText={(v) => update({ weightKg: onlyDigits(v) })} />
             </View>
           </View>
-        </>
-      );
-      break;
-    case "video":
-      body = (
-        <>
-          <Input
-            label={t("video.placeholder")}
-            value={videoInput}
-            onChangeText={(v) => {
-              setVideoInput(v);
-              setVideoError(false);
-            }}
-            autoCapitalize="none"
-            autoCorrect={false}
-            keyboardType="url"
-            error={videoError ? t("video.invalid") : undefined}
-          />
-          <Button
-            title={t("video.add")}
-            icon="add"
-            variant="soft"
-            size="md"
-            onPress={() => {
-              const v = parseVideo(videoInput);
-              if (!v) {
-                haptic.error();
-                return setVideoError(true);
-              }
-              feedback.toggled();
-              setVideoInput("");
-              setDraft((d) => (d.videoUrls.includes(v.url) ? d : { ...d, videoUrls: [...d.videoUrls, v.url] }));
-            }}
-          />
-          <View style={styles.mt}>
-            <VideoList urls={draft.videoUrls} onRemove={(url) => update({ videoUrls: draft.videoUrls.filter((u) => u !== url) })} />
-          </View>
+          <Text style={styles.label}>{t("wiz.bodyStructure")}</Text>
+          <Chips options={BODY_STRUCTURES.map((b) => ({ value: b, label: b }))} value={draft.bodyStructure} onChange={(v) => update({ bodyStructure: v })} />
         </>
       );
       break;
     case "career":
       if (!isPlayer) title = t("wiz.q_careerStaff");
       body = <CareerEditor value={draft.career} onChange={(career) => update({ career })} />;
+      break;
+    case "media":
+      body = (
+        <>
+          <Text style={styles.label}>{t("wiz.videos")}</Text>
+          {draft.videoUrls.length < MAX_VIDEOS && (
+            <>
+              <Input
+                label={t("video.placeholder")}
+                value={videoInput}
+                onChangeText={(v) => {
+                  setVideoInput(v);
+                  setVideoError(false);
+                }}
+                autoCapitalize="none"
+                autoCorrect={false}
+                keyboardType="url"
+                error={videoError ? t("video.invalid") : undefined}
+              />
+              <Button
+                title={t("video.add")}
+                icon="add"
+                variant="soft"
+                size="md"
+                onPress={() => {
+                  const v = parseVideo(videoInput);
+                  if (!v) {
+                    haptic.error();
+                    return setVideoError(true);
+                  }
+                  feedback.toggled();
+                  setVideoInput("");
+                  setDraft((d) => (d.videoUrls.includes(v.url) ? d : { ...d, videoUrls: [...d.videoUrls, v.url].slice(0, MAX_VIDEOS) }));
+                }}
+              />
+            </>
+          )}
+          <View style={styles.mt}>
+            <VideoList urls={draft.videoUrls} onRemove={(url) => update({ videoUrls: draft.videoUrls.filter((u) => u !== url) })} />
+          </View>
+
+          <Text style={[styles.label, styles.mtLg]}>{t("wiz.extraPhotos")}</Text>
+          <View style={styles.photos}>
+            {Array.from({ length: MAX_EXTRA_PHOTOS }, (_, i) => {
+              const uri = draft.extraPhotos[i];
+              return (
+                <PressableScale
+                  key={i}
+                  onPress={() => (uri ? update({ extraPhotos: draft.extraPhotos.filter((_, j) => j !== i) }) : pickExtra())}
+                  style={styles.slot}
+                >
+                  {uri ? (
+                    <>
+                      <Image source={{ uri }} style={styles.slotImg} />
+                      <View style={styles.slotX}>
+                        <Ionicons name="close" size={14} color={COLORS.white} />
+                      </View>
+                    </>
+                  ) : (
+                    <Ionicons name="add" size={28} color={COLORS.primaryDark} />
+                  )}
+                </PressableScale>
+              );
+            })}
+          </View>
+        </>
+      );
+      break;
+    case "cv":
+      body = (
+        <View style={styles.photoWrap}>
+          <View style={[styles.cvIcon, !!draft.cvName && styles.cvIconOn]}>
+            <Ionicons name={draft.cvName ? "checkmark" : "document-text"} size={40} color={draft.cvName ? COLORS.white : COLORS.primaryDark} />
+          </View>
+          {draft.cvName ? <Text style={styles.cvName}>{draft.cvName}</Text> : <Text style={styles.hint}>{t("wiz.cvHint")}</Text>}
+          <View style={styles.photoBtns}>
+            <Button title={t("wiz.cvUpload")} icon="cloud-upload-outline" variant="outline" onPress={pickCv} />
+            {!!draft.cvName && <Button title={t("wiz.removePhoto")} variant="ghost" size="md" onPress={() => update({ cvName: "" })} />}
+          </View>
+        </View>
+      );
+      break;
+    case "languages":
+      body = (
+        <>
+          {draft.languages.map((l, i) => (
+            <View key={l.language} style={styles.langRow}>
+              <Text style={styles.langName}>
+                {LANGUAGES.find((x) => x.name === l.language)?.flag} {l.language}
+              </Text>
+              <View style={styles.levels}>
+                {LANGUAGE_LEVELS.map((lv) => {
+                  const on = l.level === lv;
+                  return (
+                    <PressableScale
+                      key={lv}
+                      feel="select"
+                      onPress={() => update({ languages: draft.languages.map((x, j) => (j === i ? { ...x, level: lv } : x)) })}
+                      style={[styles.lv, on && styles.lvOn]}
+                    >
+                      <Text style={[styles.lvText, on && styles.lvTextOn]}>{lv}</Text>
+                    </PressableScale>
+                  );
+                })}
+                <PressableScale onPress={() => update({ languages: draft.languages.filter((_, j) => j !== i) })} style={styles.lvX}>
+                  <Ionicons name="close" size={16} color={COLORS.muted} />
+                </PressableScale>
+              </View>
+            </View>
+          ))}
+          <Text style={[styles.label, styles.mt]}>{t("wiz.addLanguage")}</Text>
+          <Chips
+            options={LANGUAGES.filter((x) => !draft.languages.some((l) => l.language === x.name)).map((x) => ({ value: x.name, label: `${x.flag} ${x.name}` }))}
+            value=""
+            onChange={(v: string) => v && update({ languages: [...draft.languages, { language: v, level: "Intermedio" }] })}
+          />
+        </>
+      );
       break;
     case "agency":
       body = <Input label={t("edit.agencyName")} value={draft.agencyName} onChangeText={(v) => update({ agencyName: v })} />;
@@ -318,12 +528,64 @@ export default function EditProfileScreen({ name, role, profile, onSave, onBack,
       body = (
         <>
           <Input label={t("edit.phone")} value={draft.phone} keyboardType="phone-pad" onChangeText={(v) => update({ phone: v })} textContentType="telephoneNumber" />
-          <Input
-            label={t("edit.social")}
-            value={draft.social}
-            autoCapitalize="none"
-            autoCorrect={false}
-            onChangeText={(v) => update({ social: v })}
+          {isPlayer && <Input label={t("wiz.agent")} value={draft.agent} onChangeText={(v) => update({ agent: v })} />}
+        </>
+      );
+      break;
+    case "socials":
+      body = (
+        <>
+          {SOCIAL_NETWORKS.map((n) => (
+            <View key={n.key} style={styles.socialRow}>
+              <View style={styles.socialIcon}>
+                <Ionicons name={n.icon as keyof typeof Ionicons.glyphMap} size={20} color={COLORS.ink} />
+              </View>
+              <View style={styles.flex}>
+                <Input
+                  label={n.label}
+                  value={draft.socials[n.key] ?? ""}
+                  onChangeText={(v) => update({ socials: { ...draft.socials, [n.key]: v } })}
+                  autoCapitalize="none"
+                  autoCorrect={false}
+                />
+              </View>
+            </View>
+          ))}
+        </>
+      );
+      break;
+    case "compat":
+      body = (
+        <>
+          <Text style={styles.subHint}>{t("wiz.compatHint")}</Text>
+          <CountryField label={t("wiz.markets")} value={draft.markets} onChange={(v) => update({ markets: v })} />
+          <Text style={[styles.label, styles.mt]}>{t("wiz.availability")}</Text>
+          <View style={styles.stack}>
+            {AVAILABILITIES.map((a) => {
+              const on = draft.availability === a;
+              return (
+                <PressableScale key={a} feel="select" onPress={() => update({ availability: on ? "" : a })} style={[styles.option, on && styles.optionOn]}>
+                  <Text style={[styles.optionText, on && styles.optionTextOn]}>{t("wiz.av_" + a)}</Text>
+                  {on && <Ionicons name="checkmark-circle" size={22} color={COLORS.primary} />}
+                </PressableScale>
+              );
+            })}
+          </View>
+          {(draft.availability === "FROM_DATE" || draft.availability === "UNDER_CONTRACT_UNTIL") && (
+            <View style={styles.mt}>
+              <Input
+                label={t("wiz.date")}
+                value={draft.availabilityDate}
+                onChangeText={(v) => update({ availabilityDate: maskDate(v) })}
+                keyboardType="number-pad"
+              />
+            </View>
+          )}
+          <Text style={[styles.label, styles.mt]}>{t("wiz.salary")}</Text>
+          <Chips
+            options={[{ value: "TALK", label: t("wiz.salaryTalk") }, ...SALARY_RANGES.map((r) => ({ value: r.value, label: r.label }))]}
+            value={draft.salary || "TALK"}
+            onChange={(v: string) => update({ salary: v === "TALK" ? "" : v })}
           />
         </>
       );
@@ -400,6 +662,57 @@ const styles = StyleSheet.create({
   hint: { fontSize: 15, color: COLORS.muted, textAlign: "center", marginTop: 18, lineHeight: 21 },
   label: { fontSize: 14, fontWeight: "500", color: COLORS.muted, marginBottom: 10 },
   photoWrap: { alignItems: "center" },
+  mtLg: { marginTop: 26 },
+  ageText: { fontSize: 15, fontWeight: "600", color: COLORS.primaryDark, marginTop: -4, marginBottom: 16 },
+  subHint: { fontSize: 14, color: COLORS.muted, marginBottom: 16, lineHeight: 20 },
+  optional: { fontSize: 12, color: COLORS.subtle, marginTop: 1 },
+  yesno: { flexDirection: "row", gap: 10 },
+  yn: { flex: 1, height: 52, borderRadius: RADIUS.md, borderWidth: 1.5, borderColor: COLORS.border, alignItems: "center", justifyContent: "center" },
+  ynOn: { backgroundColor: COLORS.primarySoft, borderColor: COLORS.primary },
+  ynText: { fontSize: 16, fontWeight: "500", color: COLORS.ink },
+  ynTextOn: { color: COLORS.primaryDark, fontWeight: "600" },
+  photos: { flexDirection: "row", gap: 10 },
+  slot: {
+    flex: 1,
+    aspectRatio: 1,
+    borderRadius: RADIUS.md,
+    borderWidth: 2,
+    borderStyle: "dashed",
+    borderColor: COLORS.primaryBorder,
+    backgroundColor: COLORS.primarySoft,
+    alignItems: "center",
+    justifyContent: "center",
+    overflow: "hidden",
+  },
+  slotImg: { width: "100%", height: "100%" },
+  slotX: { position: "absolute", top: 6, right: 6, width: 22, height: 22, borderRadius: 11, backgroundColor: COLORS.overlay, alignItems: "center", justifyContent: "center" },
+  cvIcon: { width: 110, height: 110, borderRadius: 30, backgroundColor: COLORS.primarySoft, alignItems: "center", justifyContent: "center" },
+  cvIconOn: { backgroundColor: COLORS.primary },
+  cvName: { fontSize: 16, fontWeight: "600", color: COLORS.ink, marginTop: 16 },
+  langRow: { paddingVertical: 12, borderBottomWidth: StyleSheet.hairlineWidth, borderBottomColor: COLORS.border },
+  langName: { fontSize: 16, fontWeight: "600", color: COLORS.ink, marginBottom: 8 },
+  levels: { flexDirection: "row", gap: 6, alignItems: "center" },
+  lv: { flex: 1, height: 36, borderRadius: RADIUS.pill, borderWidth: 1.5, borderColor: COLORS.border, alignItems: "center", justifyContent: "center" },
+  lvOn: { backgroundColor: COLORS.primarySoft, borderColor: COLORS.primary },
+  lvText: { fontSize: 12, fontWeight: "500", color: COLORS.muted },
+  lvTextOn: { color: COLORS.primaryDark, fontWeight: "600" },
+  lvX: { width: 32, height: 32, alignItems: "center", justifyContent: "center" },
+  socialRow: { flexDirection: "row", alignItems: "flex-start", gap: 10 },
+  socialIcon: { width: 44, height: 58, alignItems: "center", justifyContent: "center" },
+  stack: { gap: 8 },
+  option: {
+    minHeight: 54,
+    paddingHorizontal: 16,
+    borderRadius: RADIUS.md,
+    borderWidth: 1.5,
+    borderColor: COLORS.border,
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "space-between",
+  },
+  optionOn: { borderColor: COLORS.primary, backgroundColor: COLORS.primarySoft },
+  optionText: { flex: 1, fontSize: 15, fontWeight: "500", color: COLORS.ink },
+  optionTextOn: { color: COLORS.primaryDark, fontWeight: "600" },
   photoCircle: { width: 176, height: 176, borderRadius: 88, alignItems: "center", justifyContent: "center", ...SHADOW.float, backgroundColor: COLORS.white },
   photoEmpty: {
     width: 168,
@@ -426,11 +739,6 @@ const styles = StyleSheet.create({
     justifyContent: "center",
   },
   photoBtns: { alignSelf: "stretch", gap: 10, marginTop: 22 },
-  feet: { flexDirection: "row", gap: 8, marginBottom: 18 },
-  foot: { flex: 1, height: 52, borderRadius: RADIUS.md, borderWidth: 1.5, borderColor: COLORS.border, alignItems: "center", justifyContent: "center" },
-  footOn: { backgroundColor: COLORS.primarySoft, borderColor: COLORS.primary },
-  footText: { fontSize: 15, fontWeight: "500", color: COLORS.ink },
-  footTextOn: { color: COLORS.primaryDark, fontWeight: "600" },
   row2: { flexDirection: "row", gap: 10 },
   footer: {
     flexDirection: "row",

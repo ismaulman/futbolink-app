@@ -1,9 +1,10 @@
 import { Ionicons } from "@expo/vector-icons";
-import { Pressable, ScrollView, StyleSheet, View } from "react-native";
+import { Image, Pressable, ScrollView, StyleSheet, View } from "react-native";
 import Text from "../components/AppText";
 import Avatar from "../components/Avatar";
 import PressableScale from "../ui/PressableScale";
-import { ToolList, Tool } from "../components/ToolRow";
+import { Tool } from "../components/ToolRow";
+import { LANGUAGES, SOCIAL_NETWORKS, ageFrom, flagOf } from "../playerProfile";
 import VideoList from "../components/VideoList";
 import { currentClub, sortCareer } from "../career";
 import { MY_PROFILE, Profile, User } from "../data";
@@ -110,63 +111,79 @@ export default function PerfilScreen({ user, profile, appliedCount, onEdit, onSe
         </Pressable>
       </View>
 
-      {onOpenCV && (
-        <Pressable onPress={onOpenCV} style={({ pressed }) => [styles.pagesRow, pressed && styles.pressed]}>
-          <Ionicons name="document-text-outline" size={20} color={COLORS.ink} />
-          <View style={styles.pagesBody}>
-            <Text style={styles.pagesTitle}>{t("cv.open")}</Text>
-            <Text style={styles.pagesSub}>{t("cv.openDesc")}</Text>
-          </View>
-          <Ionicons name="chevron-forward" size={18} color={COLORS.subtle} />
-        </Pressable>
-      )}
-
-      {onOpenRepresentation && (
-        <Pressable onPress={onOpenRepresentation} style={({ pressed }) => [styles.pagesRow, pressed && styles.pressed]}>
-          <Ionicons name="briefcase-outline" size={20} color={COLORS.ink} />
-          <View style={styles.pagesBody}>
-            <Text style={styles.pagesTitle}>{t("rep.open")}</Text>
-            <Text style={styles.pagesSub}>{t("rep.openDesc")}</Text>
-          </View>
-          <Ionicons name="chevron-forward" size={18} color={COLORS.subtle} />
-        </Pressable>
-      )}
-
-      {onOpenPages && (
-        <Pressable onPress={onOpenPages} style={({ pressed }) => [styles.pagesRow, pressed && styles.pressed]}>
-          <Ionicons name="business-outline" size={20} color={COLORS.ink} />
-          <View style={styles.pagesBody}>
-            <Text style={styles.pagesTitle}>{t("org.myPagesTitle")}</Text>
-            <Text style={styles.pagesSub}>{t("org.profileCtaTitle")}</Text>
-          </View>
-          <Ionicons name="chevron-forward" size={18} color={COLORS.subtle} />
-        </Pressable>
-      )}
-
-      {extraTools.length > 0 && (
-        <View style={styles.extraTools}>
-          <ToolList tools={extraTools} />
-        </View>
-      )}
+      <View style={styles.tiles}>
+        {(
+          [
+            onOpenCV && { key: "cv", icon: "document-text-outline", title: t("cv.open"), onPress: onOpenCV },
+            onOpenRepresentation && { key: "rep", icon: "briefcase-outline", title: t("rep.open"), onPress: onOpenRepresentation },
+            onOpenPages && { key: "pages", icon: "business-outline", title: t("org.myPagesTitle"), onPress: onOpenPages },
+            ...extraTools.map((x) => ({ key: x.key, icon: x.icon, title: x.title, onPress: x.onPress })),
+          ].filter(Boolean) as { key: string; icon: keyof typeof Ionicons.glyphMap; title: string; onPress: () => void }[]
+        ).map((tile) => (
+          <PressableScale key={tile.key} onPress={tile.onPress} scaleTo={0.96} style={styles.tile}>
+            <View style={styles.tileIcon}>
+              <Ionicons name={tile.icon} size={20} color={COLORS.primaryDark} />
+            </View>
+            <Text style={styles.tileText} numberOfLines={2}>
+              {tile.title}
+            </Text>
+          </PressableScale>
+        ))}
+      </View>
 
       {isPlayer ? (
         <>
-          <Text style={styles.sectionTitle}>{t("profile.info")}</Text>
-          <View style={styles.list}>
-            <InfoRow label={t("profile.position")} value={tc(profile.position)} />
-            {profile.secondaryPosition !== "" && (
-              <InfoRow
-                label={t("profile.secondaryPosition")}
-                value={tc(profile.secondaryPosition)}
-              />
-            )}
-            <InfoRow label={t("profile.nationality")} value={profile.nationality} />
-            <InfoRow label={t("profile.location")} value={profile.location} />
-            <InfoRow label={t("profile.height")} value={`${profile.heightCm} cm`} />
-            <InfoRow label={t("profile.weight")} value={`${profile.weightKg} kg`} />
-            <InfoRow label={t("profile.foot")} value={tc(profile.foot)} />
-            <InfoRow label={t("profile.currentClub")} value={currentClub(profile.career) || t("profile.noClub")} />
+          <View style={styles.facts}>
+            {(
+              [
+                ["football", tc(profile.position)],
+                ["calendar", ageFrom(profile.birthday) !== null ? t("wiz.age", { n: ageFrom(profile.birthday) }) : ""],
+                ["flag", [profile.nationality, profile.secondNationality].filter(Boolean).map((c) => `${flagOf(c)} ${tc(c)}`).join("  ")],
+                ["location", profile.location ? `${flagOf(profile.location)} ${tc(profile.location)}` : ""],
+                ["resize", profile.heightCm ? `${profile.heightCm} cm${profile.weightKg ? ` · ${profile.weightKg} kg` : ""}` : ""],
+                ["footsteps", profile.foot ? tc(profile.foot) : ""],
+                ["shield", currentClub(profile.career) || t("profile.noClub")],
+                ["airplane", profile.euPassport ? t("profile.euPassport") : ""],
+              ] as [keyof typeof Ionicons.glyphMap, string][]
+            )
+              .filter(([, v]) => !!v)
+              .map(([icon, v]) => (
+                <View key={icon} style={styles.fact}>
+                  <Ionicons name={icon} size={16} color={COLORS.primaryDark} />
+                  <Text style={styles.factText} numberOfLines={1}>
+                    {v}
+                  </Text>
+                </View>
+              ))}
           </View>
+
+          {profile.languages.length > 0 && (
+            <View style={styles.inlineChips}>
+              {profile.languages.map((l) => (
+                <Text key={l.language} style={styles.miniChip}>
+                  {LANGUAGES.find((x) => x.name === l.language)?.flag} {l.language} · {l.level}
+                </Text>
+              ))}
+            </View>
+          )}
+
+          {Object.entries(profile.socials).some(([, v]) => !!v) && (
+            <View style={styles.socials}>
+              {SOCIAL_NETWORKS.filter((n) => !!profile.socials[n.key]).map((n) => (
+                <View key={n.key} style={styles.socialDot}>
+                  <Ionicons name={n.icon as keyof typeof Ionicons.glyphMap} size={18} color={COLORS.ink} />
+                </View>
+              ))}
+            </View>
+          )}
+
+          {profile.extraPhotos.length > 0 && (
+            <View style={styles.extraPhotos}>
+              {profile.extraPhotos.map((uri) => (
+                <Image key={uri} source={{ uri }} style={styles.extraPhoto} />
+              ))}
+            </View>
+          )}
 
           <Text style={styles.sectionTitle}>{t("video.title")}</Text>
           <View style={styles.list}>
@@ -245,6 +262,46 @@ const styles = StyleSheet.create({
     gap: 20,
   },
   avatarWrap: { width: 88, height: 88 },
+  tiles: { flexDirection: "row", flexWrap: "wrap", gap: 10, marginTop: 16 },
+  tile: {
+    width: "48%",
+    flexGrow: 1,
+    minHeight: 92,
+    padding: 14,
+    borderRadius: RADIUS.md,
+    backgroundColor: COLORS.white,
+    borderWidth: 1,
+    borderColor: COLORS.border,
+    justifyContent: "space-between",
+  },
+  tileIcon: { width: 36, height: 36, borderRadius: 11, backgroundColor: COLORS.primarySoft, alignItems: "center", justifyContent: "center" },
+  tileText: { fontSize: 14, fontWeight: "600", color: COLORS.ink, marginTop: 10 },
+  facts: { flexDirection: "row", flexWrap: "wrap", gap: 8, marginTop: 18 },
+  fact: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 6,
+    paddingHorizontal: 12,
+    height: 36,
+    borderRadius: RADIUS.pill,
+    backgroundColor: COLORS.surface,
+    maxWidth: "100%",
+  },
+  factText: { fontSize: 14, fontWeight: "500", color: COLORS.ink, flexShrink: 1 },
+  inlineChips: { flexDirection: "row", flexWrap: "wrap", gap: 6, marginTop: 12 },
+  miniChip: {
+    fontSize: 13,
+    color: COLORS.primaryDark,
+    backgroundColor: COLORS.primarySoft,
+    paddingHorizontal: 10,
+    paddingVertical: 5,
+    borderRadius: RADIUS.pill,
+    overflow: "hidden",
+  },
+  socials: { flexDirection: "row", gap: 8, marginTop: 12 },
+  socialDot: { width: 38, height: 38, borderRadius: 19, backgroundColor: COLORS.surface, alignItems: "center", justifyContent: "center" },
+  extraPhotos: { flexDirection: "row", gap: 6, marginTop: 16 },
+  extraPhoto: { flex: 1, aspectRatio: 1, borderRadius: RADIUS.sm },
   avatarAdd: {
     position: "absolute",
     right: 0,
