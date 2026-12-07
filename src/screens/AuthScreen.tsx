@@ -243,9 +243,7 @@ export default function AuthScreen({ onSubmit }: Props) {
     return (
       <View style={[styles.screen, { paddingTop: insets.top, paddingBottom: Math.max(insets.bottom, 16) }]}>
         <Animated.View entering={FadeIn.duration(500)} style={styles.brandRow}>
-          <View style={styles.logoDot}>
-            <Ionicons name="football" size={16} color={COLORS.white} />
-          </View>
+          <Image source={require("../../assets/futbolink-logo.png")} style={styles.logo} resizeMode="contain" />
           <Text style={styles.brand}>FutboLink</Text>
         </Animated.View>
 
@@ -261,7 +259,11 @@ export default function AuthScreen({ onSubmit }: Props) {
 
         <View style={styles.welcomeBottom}>
           <Animated.View entering={FadeInDown.delay(200).duration(500)}>
-            <Text style={styles.headline}>{t("auth.welcomeTitle")}</Text>
+            <Text style={styles.kicker}>FOOTBALL MARKETPLACE</Text>
+            <Text style={styles.headline}>
+              The football{"\n"}transfer <Text style={styles.headlineAccent}>marketplace</Text>
+            </Text>
+            <Text style={styles.headlineSub}>{t("auth.welcomeSub")}</Text>
           </Animated.View>
           <Animated.View entering={FadeIn.delay(450).duration(500)} style={styles.trust}>
             <View style={styles.trustLogos}>
@@ -302,7 +304,10 @@ export default function AuthScreen({ onSubmit }: Props) {
           <Animated.View style={[styles.progressFill, { width: `${progress * 100}%` }]} />
         </View>
       ) : (
-        <Text style={styles.headerBrand}>FutboLink</Text>
+        <View style={styles.headerBrandRow}>
+          <Image source={require("../../assets/futbolink-logo.png")} style={styles.logoSmall} resizeMode="contain" />
+          <Text style={styles.headerBrand}>FutboLink</Text>
+        </View>
       )}
       <View style={styles.backBtn} />
     </View>
@@ -532,7 +537,9 @@ const styles = StyleSheet.create({
   flex: { flex: 1 },
   // portada
   brandRow: { flexDirection: "row", alignItems: "center", gap: 8, paddingHorizontal: 24, paddingTop: 8 },
-  logoDot: { width: 30, height: 30, borderRadius: 9, backgroundColor: COLORS.brand, alignItems: "center", justifyContent: "center" },
+  logo: { width: 30, height: 32 },
+  logoSmall: { width: 20, height: 22 },
+  headerBrandRow: { flex: 1, flexDirection: "row", alignItems: "center", justifyContent: "center", gap: 6 },
   brand: { fontSize: 22, fontWeight: "700", color: COLORS.brand, letterSpacing: -0.4 },
   hero: { flex: 1, minHeight: 260 },
   photo: { position: "absolute", borderRadius: 22, overflow: "hidden", backgroundColor: COLORS.surface, ...SHADOW.float },
@@ -582,7 +589,10 @@ const styles = StyleSheet.create({
   trustLogoImg: { width: 22, height: 22 },
   trustText: { flex: 1, fontSize: 13, fontWeight: "500", color: COLORS.muted },
   welcomeBottom: { paddingHorizontal: 24 },
-  headline: { fontSize: 30, lineHeight: 36, fontWeight: "700", color: COLORS.ink, letterSpacing: -0.8 },
+  headline: { fontSize: 32, lineHeight: 37, fontWeight: "700", color: COLORS.ink, letterSpacing: -1 },
+  headlineAccent: { color: COLORS.brand, fontWeight: "700" },
+  kicker: { fontSize: 12, fontWeight: "700", color: COLORS.primaryDark, letterSpacing: 1.6, marginBottom: 8 },
+  headlineSub: { fontSize: 15, lineHeight: 21, color: COLORS.muted, marginTop: 8 },
   actions: { marginTop: 22, gap: 10 },
   social: { gap: 10 },
   joinLine: { fontSize: 15, color: COLORS.muted, textAlign: "center", marginTop: 14 },
@@ -593,7 +603,7 @@ const styles = StyleSheet.create({
   // login y registro
   header: { height: 52, flexDirection: "row", alignItems: "center", paddingHorizontal: 12, gap: 8 },
   backBtn: { width: 40, height: 40, borderRadius: 20, alignItems: "center", justifyContent: "center" },
-  headerBrand: { flex: 1, textAlign: "center", fontSize: 17, fontWeight: "700", color: COLORS.brand },
+  headerBrand: { textAlign: "center", fontSize: 17, fontWeight: "700", color: COLORS.brand },
   progressTrack: { flex: 1, height: 5, borderRadius: 3, backgroundColor: COLORS.divider, overflow: "hidden" },
   progressFill: { height: 5, borderRadius: 3, backgroundColor: COLORS.primary },
   form: { paddingHorizontal: 24, paddingTop: 8, maxWidth: 520, width: "100%", alignSelf: "center" },
