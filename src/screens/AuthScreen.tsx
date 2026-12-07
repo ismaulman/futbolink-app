@@ -19,7 +19,8 @@ import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { useTranslation } from "react-i18next";
 import Text from "../components/AppText";
 import { AGENCY_PUESTOS, ROLE_KEYS, Role, STAFF_PUESTOS, User } from "../data";
-import { WELCOME_CLUB_LOGOS, WELCOME_PHOTOS, WELCOME_SIGNINGS } from "../welcomeShowcase";
+import { LinearGradient } from "expo-linear-gradient";
+import { WELCOME_STORIES } from "../welcomeShowcase";
 import { COLORS, RADIUS, SHADOW } from "../theme";
 import Button from "../ui/Button";
 import CountryField from "../ui/CountryField";
@@ -57,56 +58,33 @@ function GoogleMark() {
 }
 
 // Foto que flota suave arriba y abajo, con un leve retraso entre una y otra.
-function FloatingPhoto({ source, delay, style }: { source: any; delay: number; style: object }) {
-  const y = useSharedValue(0);
-  useEffect(() => {
-    y.value = withDelay(
-      delay,
-      withRepeat(
-        withSequence(
-          withTiming(-8, { duration: 2200, easing: Easing.inOut(Easing.quad) }),
-          withTiming(0, { duration: 2200, easing: Easing.inOut(Easing.quad) }),
-        ),
-        -1,
-      ),
-    );
-  }, [delay, y]);
-  const anim = useAnimatedStyle(() => ({ transform: [{ translateY: y.value }] }));
-  return (
-    <Animated.View entering={FadeInDown.delay(delay / 3).duration(600)} style={[styles.photo, style, anim]}>
-      <Image source={source} style={styles.photoImg} />
-    </Animated.View>
-  );
-}
-
-function Chip({ icon, text, style, delay }: { icon: keyof typeof Ionicons.glyphMap; text: string; style: object; delay: number }) {
-  return (
-    <Animated.View entering={FadeInDown.delay(delay).springify().damping(16)} style={[styles.chip, style]}>
-      <View style={styles.chipIcon}>
-        <Ionicons name={icon} size={12} color={COLORS.white} />
-      </View>
-      <Text style={styles.chipText}>{text}</Text>
-    </Animated.View>
-  );
-}
-
-// Fichaje real: escudo del club, jugador y liga.
-function SignedChip({ item, style, delay }: { item: (typeof WELCOME_SIGNINGS)[number]; style: object; delay: number }) {
+// Portada: una sola foto grande que va pasando por los últimos casos de éxito.
+function StoryHero() {
   const { t } = useTranslation();
+  const [i, setI] = useState(0);
+  useEffect(() => {
+    const id = setInterval(() => setI((n) => (n + 1) % WELCOME_STORIES.length), 4500);
+    return () => clearInterval(id);
+  }, []);
+  const s = WELCOME_STORIES[i];
   return (
-    <Animated.View entering={FadeInDown.delay(delay).springify().damping(16)} style={[styles.signed, style]}>
-      <View style={styles.signedLogo}>
-        <Image source={{ uri: item.logo }} style={styles.signedLogoImg} resizeMode="contain" />
-      </View>
-      <View>
-        <Text style={styles.signedTitle} numberOfLines={1}>
-          {t("auth.signedAt", { club: item.club })}
+    <View style={styles.storyCard}>
+      <Animated.View key={s.photo} entering={FadeIn.duration(700)} style={StyleSheet.absoluteFill}>
+        <Image source={{ uri: s.photo }} style={styles.photoImg} resizeMode="cover" />
+      </Animated.View>
+      <LinearGradient colors={["transparent", "rgba(0,0,0,0.72)"]} style={styles.storyShade} />
+      <Animated.View key={s.name} entering={FadeInDown.duration(500)} style={styles.storyText}>
+        <Text style={styles.storyName}>{s.name}</Text>
+        <Text style={styles.storyClub}>
+          {t("auth.signedAt", { club: s.club })} {s.flag}
         </Text>
-        <Text style={styles.signedSub} numberOfLines={1}>
-          {item.player} · {item.flag} {item.league}
-        </Text>
+      </Animated.View>
+      <View style={styles.dots}>
+        {WELCOME_STORIES.map((x, k) => (
+          <View key={x.photo} style={[styles.dot, k === i && styles.dotOn]} />
+        ))}
       </View>
-    </Animated.View>
+    </View>
   );
 }
 
@@ -239,7 +217,6 @@ export default function AuthScreen({ onSubmit }: Props) {
 
   // ---------------------------------------------------------------- portada
   if (stage === "welcome") {
-    const photos = WELCOME_PHOTOS;
     return (
       <View style={[styles.screen, { paddingTop: insets.top, paddingBottom: Math.max(insets.bottom, 16) }]}>
         <Animated.View entering={FadeIn.duration(500)} style={styles.brandRow}>
@@ -247,33 +224,16 @@ export default function AuthScreen({ onSubmit }: Props) {
           <Text style={styles.brand}>FutboLink</Text>
         </Animated.View>
 
-        <View style={styles.hero}>
-          {photos[0] && <FloatingPhoto source={photos[0]} delay={0} style={styles.p1} />}
-          {photos[1] && <FloatingPhoto source={photos[1]} delay={500} style={styles.p2} />}
-          {photos[2] && <FloatingPhoto source={photos[2]} delay={900} style={styles.p3} />}
-          {photos[3] && <FloatingPhoto source={photos[3]} delay={1300} style={styles.p4} />}
-          <SignedChip item={WELCOME_SIGNINGS[0]} style={styles.c1} delay={700} />
-          <SignedChip item={WELCOME_SIGNINGS[1]} style={styles.c2} delay={1000} />
-          <SignedChip item={WELCOME_SIGNINGS[2]} style={styles.c3} delay={1300} />
-        </View>
+        <Animated.View entering={FadeIn.delay(100).duration(600)} style={styles.hero}>
+          <StoryHero />
+        </Animated.View>
 
         <View style={styles.welcomeBottom}>
           <Animated.View entering={FadeInDown.delay(200).duration(500)}>
-            <Text style={styles.kicker}>FOOTBALL MARKETPLACE</Text>
             <Text style={styles.headline}>
               The football{"\n"}transfer <Text style={styles.headlineAccent}>marketplace</Text>
             </Text>
             <Text style={styles.headlineSub}>{t("auth.welcomeSub")}</Text>
-          </Animated.View>
-          <Animated.View entering={FadeIn.delay(450).duration(500)} style={styles.trust}>
-            <View style={styles.trustLogos}>
-              {WELCOME_CLUB_LOGOS.map((uri, i) => (
-                <View key={uri} style={[styles.trustLogo, i > 0 && styles.trustOverlap]}>
-                  <Image source={{ uri }} style={styles.trustLogoImg} resizeMode="contain" />
-                </View>
-              ))}
-            </View>
-            <Text style={styles.trustText}>{t("auth.trustClubs")}</Text>
           </Animated.View>
           <Animated.View entering={FadeInDown.delay(350).duration(500)} style={styles.actions}>
             {SocialButtons}
@@ -541,7 +501,15 @@ const styles = StyleSheet.create({
   logoSmall: { width: 20, height: 22 },
   headerBrandRow: { flex: 1, flexDirection: "row", alignItems: "center", justifyContent: "center", gap: 6 },
   brand: { fontSize: 16, fontWeight: "700", color: COLORS.ink, letterSpacing: -0.2 },
-  hero: { flex: 1, minHeight: 260 },
+  hero: { flex: 1, minHeight: 240, paddingHorizontal: 24, paddingTop: 16, paddingBottom: 24 },
+  storyCard: { flex: 1, borderRadius: RADIUS.lg, overflow: "hidden", backgroundColor: COLORS.surface },
+  storyShade: { position: "absolute", left: 0, right: 0, bottom: 0, height: "45%" },
+  storyText: { position: "absolute", left: 18, right: 18, bottom: 30 },
+  storyName: { fontSize: 18, fontWeight: "700", color: COLORS.white },
+  storyClub: { fontSize: 14, color: "rgba(255,255,255,0.85)", marginTop: 2 },
+  dots: { position: "absolute", bottom: 14, left: 18, flexDirection: "row", gap: 5 },
+  dot: { width: 6, height: 6, borderRadius: 3, backgroundColor: "rgba(255,255,255,0.45)" },
+  dotOn: { width: 16, backgroundColor: COLORS.white },
   photo: { position: "absolute", borderRadius: 22, overflow: "hidden", backgroundColor: COLORS.surface, ...SHADOW.float },
   photoImg: { width: "100%", height: "100%" },
   p1: { width: "44%", height: "58%", left: "6%", top: "10%" },
