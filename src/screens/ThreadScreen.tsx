@@ -8,6 +8,7 @@ import {
   StyleSheet,
   TextInput,
   View,
+  type ScrollViewInstance,
 } from "react-native";
 import { useTranslation } from "react-i18next";
 import Text from "../components/AppText";
@@ -29,7 +30,7 @@ export default function ThreadScreen({ thread, onBack, onSend, onRespond, onCoun
   const { t } = useTranslation();
   const [text, setText] = useState("");
   const [countering, setCountering] = useState(false);
-  const scroll = useRef<ScrollView>(null);
+  const scroll = useRef<ScrollViewInstance>(null);
 
   const canRespond = thread.kind === "PROPOSAL" && thread.status === "OPEN" && thread.iAmRecipient;
   const closed =

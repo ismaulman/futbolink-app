@@ -250,7 +250,7 @@ export default function MercadoScreen({
                 onChange={(next) => onAlertsChange(next.filter((a) => a.kind === "CUSTOM"))}
               />
             </View>
-          ) : null
+          ) : undefined
         }
         contentContainerStyle={styles.list}
         showsVerticalScrollIndicator={false}
