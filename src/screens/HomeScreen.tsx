@@ -7,6 +7,7 @@ import { timeAgo } from "../i18n/format";
 import { COLORS, RADIUS } from "../theme";
 import { StatusPill } from "./MyApplicationsScreen";
 import { NotificationRow } from "./NotificationsScreen";
+import { MONTH_REVIEW } from "../growth";
 
 type Props = {
   offers: Offer[];
@@ -29,6 +30,8 @@ type Props = {
   appStatuses: Record<string, ApplicationStatus>;
   onOpenMyOffer: (offer: MyOffer) => void;
   onPublish: () => void;
+  onOpenTryouts?: () => void;
+  onOpenReview?: () => void;
 };
 
 function Stat({ value, label }: { value: number; label: string }) {
@@ -191,6 +194,35 @@ export default function HomeScreen(props: Props) {
         </View>
       </Pressable>
 
+      {props.onOpenReview && (
+        <Pressable onPress={props.onOpenReview} style={[styles.card, styles.planCard]}>
+          <View style={styles.cardTop}>
+            <View style={styles.teaserBody}>
+              <Text style={styles.cardHint}>{t("month.teaserTitle")}</Text>
+              <Text style={styles.cardTitle}>
+                {props.user.role === "agency"
+                  ? t("month.teaserCandidates", { n: MONTH_REVIEW.recruiter.candidates })
+                  : t("month.teaserVisits", { n: MONTH_REVIEW.player.visits })}
+              </Text>
+              <Text style={styles.teaserCta}>{t("month.teaserCta")} →</Text>
+            </View>
+            <Ionicons name="stats-chart-outline" size={20} color={COLORS.primaryDark} />
+          </View>
+        </Pressable>
+      )}
+
+      {props.onOpenTryouts && (
+        <Pressable onPress={props.onOpenTryouts} style={[styles.card, styles.planCard]}>
+          <View style={styles.cardTop}>
+            <View style={styles.teaserBody}>
+              <Text style={styles.cardHint}>{t("tryouts.kicker")}</Text>
+              <Text style={styles.cardTitle}>{t("tryouts.open")}</Text>
+            </View>
+            <Ionicons name="chevron-forward" size={18} color={COLORS.subtle} />
+          </View>
+        </Pressable>
+      )}
+
       <Pressable onPress={props.onOpenSuccess} style={[styles.card, styles.planCard]}>
         <View style={styles.cardTop}>
           <View>
@@ -205,6 +237,8 @@ export default function HomeScreen(props: Props) {
 }
 
 const styles = StyleSheet.create({
+  teaserBody: { flex: 1, paddingRight: 10 },
+  teaserCta: { fontSize: 13, fontWeight: "500", color: COLORS.primaryDark, marginTop: 6 },
   content: { padding: 16, paddingBottom: 32 },
   hello: { flexDirection: "row", alignItems: "center", gap: 6 },
   heading: { fontSize: 22, fontWeight: "500", color: COLORS.ink },

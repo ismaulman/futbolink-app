@@ -76,6 +76,7 @@ import ReviewScreen from "./src/screens/ReviewScreen";
 import ReportsScreen from "./src/screens/ReportsScreen";
 import CompareScreen from "./src/screens/CompareScreen";
 import MyClubScreen from "./src/screens/MyClubScreen";
+import TryoutsScreen from "./src/screens/TryoutsScreen";
 import { ClubNeeds, INITIAL_REPORTS, MAX_COMPARE, ScoutReport } from "./src/scouting";
 import { INITIAL_SENT_PROPOSALS } from "./src/proposals";
 import ExploreScreen from "./src/screens/ExploreScreen";
@@ -107,7 +108,7 @@ export default function App() {
   const [savedPlayerIds, setSavedPlayerIds] = useState<string[]>([]);
   const [proposalIds, setProposalIds] = useState<string[]>([]);
   const [overlay, setOverlay] = useState<
-    "edit" | "settings" | "messages" | "publish" | "candidates" | "folders" | "portfolio" | "match" | "plan" | "verification" | "pages" | "pageForm" | "pageDetail" | "notifications" | "applications" | "help" | "success" | "cv" | "representation" | "proposals" | "invite" | "review" | "reports" | "compare" | "myClub" | null
+    "edit" | "settings" | "messages" | "publish" | "candidates" | "folders" | "portfolio" | "match" | "plan" | "verification" | "pages" | "pageForm" | "pageDetail" | "notifications" | "applications" | "help" | "success" | "cv" | "representation" | "proposals" | "invite" | "review" | "reports" | "compare" | "myClub" | "tryouts" | null
   >(null);
   const [myOffers, setMyOffers] = useState<MyOffer[]>(INITIAL_MY_OFFERS);
   const [activeOfferId, setActiveOfferId] = useState<string | null>(null);
@@ -615,6 +616,8 @@ export default function App() {
     );
   } else if (overlay === "myClub") {
     content = <MyClubScreen needs={clubNeeds} onSave={setClubNeeds} onOpenPlayer={setSelectedPlayer} onBack={() => setOverlay(null)} />;
+  } else if (overlay === "tryouts") {
+    content = <TryoutsScreen onBack={() => setOverlay(null)} />;
   } else if (overlay === "success") {
     content = <SuccessCasesScreen onBack={() => setOverlay(null)} />;
   } else if (overlay === "help") {
@@ -753,6 +756,8 @@ export default function App() {
         appStatuses={appStatuses}
         onOpenMyOffer={openOfferCandidates}
         onPublish={() => setOverlay("publish")}
+        onOpenTryouts={user.role !== "agency" ? () => setOverlay("tryouts") : undefined}
+        onOpenReview={() => setOverlay("review")}
       />
     );
   } else if (tab === "mercado") {
