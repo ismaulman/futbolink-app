@@ -7,7 +7,8 @@ import {
 } from "@expo-google-fonts/inter";
 import { StatusBar } from "expo-status-bar";
 import { useTranslation } from "react-i18next";
-import { useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
+import Celebration, { CelebrationData } from "./src/components/Celebration";
 import { BackHandler, PanResponder, StyleSheet, View } from "react-native";
 import Animated, { FadeIn, SlideInLeft, SlideInRight } from "react-native-reanimated";
 import { feedback, haptic } from "./src/ui/feedback";
@@ -137,9 +138,14 @@ export default function App() {
   const [compareIds, setCompareIds] = useState<string[]>([]);
   const [clubNeeds, setClubNeeds] = useState<ClubNeeds | null>(null);
   const [editStart, setEditStart] = useState<"photo" | null>(null);
+  const [celebrate, setCelebrate] = useState<CelebrationData | null>(null);
+  const endCelebrate = useCallback(() => setCelebrate(null), []);
 
   const apply = (offerId: string) => {
-    if (!appliedIds.includes(offerId)) feedback.success();
+    if (!appliedIds.includes(offerId)) {
+      feedback.success();
+      setCelebrate({ title: t("celebrate.appliedTitle"), subtitle: t("celebrate.appliedSub") });
+    }
     setAppliedIds((current) =>
       current.includes(offerId) ? current : [...current, offerId],
     );
@@ -949,6 +955,7 @@ export default function App() {
           {depth > 0 && <View style={styles.edge} {...edgeSwipe.panHandlers} />}
         </SafeAreaView>
         {overlay !== "edit" && <TabBar active={tab} onChange={changeTab} showPanel={user.role !== "player"} />}
+        <Celebration data={celebrate} onDone={endCelebrate} />
       </View>
     </SafeAreaProvider>
   );

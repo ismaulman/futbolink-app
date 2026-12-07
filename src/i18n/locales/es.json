@@ -1209,5 +1209,7 @@
   "wiz.s_video": "Videos",
   "wiz.s_career": "Trayectoria",
   "wiz.s_contact": "Contacto",
-  "wiz.s_agency": "Agencia"
+  "wiz.s_agency": "Agencia",
+  "celebrate.appliedTitle": "¡Postulación enviada!",
+  "celebrate.appliedSub": "Te avisamos cuando el club vea tu perfil."
 }

@@ -16,6 +16,7 @@ export const COLORS = {
   black: "#000000", // botón "Continuar con Apple"
   google: "#4285F4", // la "G" de Google
   scrim: "rgba(16,36,26,0.04)",
+  overlay: "rgba(16,36,26,0.35)", // fondo oscuro detrás de avisos
   background: "#ffffff",
   white: "#ffffff",
   warning: "#f59e0b",
