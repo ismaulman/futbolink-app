@@ -259,7 +259,6 @@ export default function AuthScreen({ onSubmit }: Props) {
 
         <View style={styles.welcomeBottom}>
           <Animated.View entering={FadeInDown.delay(200).duration(500)}>
-            <Text style={styles.kicker}>FOOTBALL MARKETPLACE</Text>
             <Text style={styles.headline}>
               The football{"\n"}transfer <Text style={styles.headlineAccent}>marketplace</Text>
             </Text>

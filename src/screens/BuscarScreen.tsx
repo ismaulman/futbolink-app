@@ -71,14 +71,15 @@ function PlayerCard({ player, saved, onOpen, onToggleSave }: CardProps) {
 }
 
 type Props = {
+  initialQuery?: string;
   savedIds: string[];
   onOpenPlayer: (player: Player) => void;
   onToggleSave: (playerId: string) => void;
 };
 
-export default function BuscarScreen({ savedIds, onOpenPlayer, onToggleSave }: Props) {
+export default function BuscarScreen({ initialQuery = "", savedIds, onOpenPlayer, onToggleSave }: Props) {
   const { t } = useTranslation();
-  const [query, setQuery] = useState("");
+  const [query, setQuery] = useState(initialQuery);
   const [onlySaved, setOnlySaved] = useState(false);
   const [position, setPosition] = useState("Todas");
   const [showFilters, setShowFilters] = useState(false);

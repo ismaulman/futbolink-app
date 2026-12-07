@@ -96,6 +96,7 @@ import { ClubNeeds, INITIAL_REPORTS, MAX_COMPARE, ScoutReport } from "./src/scou
 import { INITIAL_SENT_PROPOSALS } from "./src/proposals";
 import OfertaScreen from "./src/screens/OfertaScreen";
 import PlayerProfileScreen from "./src/screens/PlayerProfileScreen";
+import SearchScreen from "./src/screens/SearchScreen";
 import { viewOfProfile } from "./src/playerView";
 import PerfilScreen from "./src/screens/PerfilScreen";
 import SettingsScreen from "./src/screens/SettingsScreen";
@@ -115,6 +116,7 @@ export default function App() {
   const [editingOfferId, setEditingOfferId] = useState<string | null>(null);
   const [repRequests, setRepRequests] = useState<RepRequest[]>(INITIAL_REP_REQUESTS);
   const [repAgentId, setRepAgentId] = useState<string | null>(null);
+  const [buscarQuery, setBuscarQuery] = useState("");
   const [customAlerts, setCustomAlerts] = useState<JobAlert[]>([]);
   const [appliedIds, setAppliedIds] = useState<string[]>([]);
   // Estado de cada postulación (hoy "Postulado"; llega real con la plataforma conectada).
@@ -124,7 +126,7 @@ export default function App() {
   const [savedPlayerIds, setSavedPlayerIds] = useState<string[]>([]);
   const [proposalIds, setProposalIds] = useState<string[]>([]);
   const [overlay, setOverlay] = useState<
-    "edit" | "settings" | "messages" | "publish" | "candidates" | "folders" | "portfolio" | "match" | "plan" | "verification" | "pages" | "pageForm" | "pageDetail" | "notifications" | "applications" | "help" | "success" | "cv" | "representation" | "proposals" | "invite" | "review" | "reports" | "compare" | "myClub" | "tryouts" | "guides" | "leagues" | "clubs" | "signings" | "countries" | "news" | null
+    "edit" | "settings" | "messages" | "publish" | "candidates" | "folders" | "portfolio" | "match" | "plan" | "verification" | "pages" | "pageForm" | "pageDetail" | "notifications" | "applications" | "help" | "success" | "cv" | "representation" | "proposals" | "invite" | "review" | "reports" | "compare" | "myClub" | "tryouts" | "guides" | "leagues" | "clubs" | "signings" | "countries" | "news" | "search" | null
   >(null);
   const [myOffers, setMyOffers] = useState<MyOffer[]>(INITIAL_MY_OFFERS);
   const [activeOfferId, setActiveOfferId] = useState<string | null>(null);
@@ -760,6 +762,24 @@ export default function App() {
     );
   } else if (overlay === "tryouts") {
     content = <TryoutsScreen onBack={() => setOverlay(null)} />;
+  } else if (overlay === "search") {
+    content = (
+      <SearchScreen
+        mode={canRecruit ? "recruit" : user.role === "player" ? "player" : "pro"}
+        repAgentId={repAgentId}
+        repRequests={repRequests}
+        onBack={() => setOverlay(null)}
+        onOpenPlayer={setSelectedPlayer}
+        onOpenClub={setSelectedClub}
+        onOpenLeague={setSelectedLeague}
+        onOpenRepresentation={() => setOverlay("representation")}
+        onAdvanced={(q) => {
+          setBuscarQuery(q);
+          setOverlay(null);
+          changeTab("buscar");
+        }}
+      />
+    );
   } else if (overlay === "success") {
     content = <SuccessCasesScreen onBack={() => setOverlay(null)} />;
   } else if (overlay === "help") {
@@ -1007,6 +1027,8 @@ export default function App() {
   } else if (tab === "buscar") {
     content = (
       <BuscarScreen
+        key={buscarQuery}
+        initialQuery={buscarQuery}
         savedIds={savedPlayerIds}
         onOpenPlayer={setSelectedPlayer}
         onToggleSave={toggleSavePlayer}
@@ -1047,7 +1069,7 @@ export default function App() {
               photoUri={profile.photoUri}
               name={user.name}
               onAvatar={() => changeTab("perfil")}
-              onSearch={() => changeTab(canRecruit ? "buscar" : "explorar")}
+              onSearch={() => setOverlay("search")}
               onMessages={() => {
                 setSelectedOffer(null);
                 setSelectedPlayer(null);
