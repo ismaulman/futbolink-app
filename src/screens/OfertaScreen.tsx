@@ -6,12 +6,16 @@ import { timeAgo } from "../i18n/format";
 import { tc } from "../i18n";
 import { COLORS, RADIUS } from "../theme";
 import { useTranslation } from "react-i18next";
+import Crest from "../components/Crest";
+import PressableScale from "../ui/PressableScale";
 
 type Props = {
   offer: Offer;
   applied: boolean;
   onBack: () => void;
   onApply: () => void;
+  onOpenClub?: (name: string) => void;
+  onOpenLeague?: (name: string, country: string) => void;
 };
 
 function Row({ label, value }: { label: string; value: string }) {
@@ -23,7 +27,7 @@ function Row({ label, value }: { label: string; value: string }) {
   );
 }
 
-export default function OfertaScreen({ offer, applied, onBack, onApply }: Props) {
+export default function OfertaScreen({ offer, applied, onBack, onApply, onOpenClub, onOpenLeague }: Props) {
   const { t } = useTranslation();
   const ageText =
     offer.minAge && offer.maxAge
@@ -50,9 +54,18 @@ export default function OfertaScreen({ offer, applied, onBack, onApply }: Props)
           {offer.flag} {tc(offer.country)} · {offer.region}
         </Text>
         <Text style={styles.title}>{offer.title}</Text>
-        <Text style={styles.club}>
-          {offer.club} · {offer.league}
-        </Text>
+        <View style={styles.orgRow}>
+          <PressableScale onPress={() => onOpenClub?.(offer.club)} style={styles.orgChip} feel="select">
+            <Crest name={offer.club} size={26} />
+            <Text style={styles.orgText}>{offer.club}</Text>
+          </PressableScale>
+          {!!offer.league && (
+            <PressableScale onPress={() => onOpenLeague?.(offer.league, offer.country)} style={styles.orgChip} feel="select">
+              <Ionicons name="trophy" size={14} color={COLORS.primaryDark} />
+              <Text style={styles.orgText}>{offer.league}</Text>
+            </PressableScale>
+          )}
+        </View>
 
         <Text style={styles.salary}>{offer.salary}</Text>
 
@@ -118,6 +131,18 @@ export default function OfertaScreen({ offer, applied, onBack, onApply }: Props)
 }
 
 const styles = StyleSheet.create({
+  orgRow: { flexDirection: "row", flexWrap: "wrap", gap: 8, marginTop: 10 },
+  orgChip: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 8,
+    height: 38,
+    paddingLeft: 6,
+    paddingRight: 14,
+    borderRadius: RADIUS.pill,
+    backgroundColor: COLORS.surface,
+  },
+  orgText: { fontSize: 14, fontWeight: "600", color: COLORS.ink },
   screen: { flex: 1 },
   topBar: {
     flexDirection: "row",

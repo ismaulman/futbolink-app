@@ -82,9 +82,17 @@ import CompareScreen from "./src/screens/CompareScreen";
 import MyClubScreen from "./src/screens/MyClubScreen";
 import TryoutsScreen from "./src/screens/TryoutsScreen";
 import GuidesScreen from "./src/screens/GuidesScreen";
+import ExploreHubScreen, { ExploreSection } from "./src/screens/ExploreHubScreen";
+import LeaguesScreen from "./src/screens/LeaguesScreen";
+import OrgDetailScreen from "./src/screens/OrgDetailScreen";
+import FichajesScreen from "./src/screens/FichajesScreen";
+import NoticiasScreen from "./src/screens/NoticiasScreen";
+import PaisesScreen from "./src/screens/PaisesScreen";
+import MercadoScreen from "./src/screens/MercadoScreen";
+import { Club, League, clubByName, leagueByName } from "./src/orgs";
+import ScreenHeader from "./src/components/ScreenHeader";
 import { ClubNeeds, INITIAL_REPORTS, MAX_COMPARE, ScoutReport } from "./src/scouting";
 import { INITIAL_SENT_PROPOSALS } from "./src/proposals";
-import ExploreScreen from "./src/screens/ExploreScreen";
 import OfertaScreen from "./src/screens/OfertaScreen";
 import PlayerProfileScreen from "./src/screens/PlayerProfileScreen";
 import PerfilScreen from "./src/screens/PerfilScreen";
@@ -114,7 +122,7 @@ export default function App() {
   const [savedPlayerIds, setSavedPlayerIds] = useState<string[]>([]);
   const [proposalIds, setProposalIds] = useState<string[]>([]);
   const [overlay, setOverlay] = useState<
-    "edit" | "settings" | "messages" | "publish" | "candidates" | "folders" | "portfolio" | "match" | "plan" | "verification" | "pages" | "pageForm" | "pageDetail" | "notifications" | "applications" | "help" | "success" | "cv" | "representation" | "proposals" | "invite" | "review" | "reports" | "compare" | "myClub" | "tryouts" | "guides" | null
+    "edit" | "settings" | "messages" | "publish" | "candidates" | "folders" | "portfolio" | "match" | "plan" | "verification" | "pages" | "pageForm" | "pageDetail" | "notifications" | "applications" | "help" | "success" | "cv" | "representation" | "proposals" | "invite" | "review" | "reports" | "compare" | "myClub" | "tryouts" | "guides" | "leagues" | "clubs" | "signings" | "countries" | "news" | null
   >(null);
   const [myOffers, setMyOffers] = useState<MyOffer[]>(INITIAL_MY_OFFERS);
   const [activeOfferId, setActiveOfferId] = useState<string | null>(null);
@@ -139,6 +147,8 @@ export default function App() {
   const [clubNeeds, setClubNeeds] = useState<ClubNeeds | null>(null);
   const [editStart, setEditStart] = useState<"photo" | null>(null);
   const [celebrate, setCelebrate] = useState<CelebrationData | null>(null);
+  const [selectedLeague, setSelectedLeague] = useState<League | null>(null);
+  const [selectedClub, setSelectedClub] = useState<Club | null>(null);
   const endCelebrate = useCallback(() => setCelebrate(null), []);
 
   const apply = (offerId: string) => {
@@ -270,6 +280,8 @@ export default function App() {
   };
 
   const changeTab = (next: TabKey) => {
+    setSelectedClub(null);
+    setSelectedLeague(null);
     setActiveOfferId(null);
     setOpenThreadId(null);
     setSelectedOffer(null);
@@ -307,7 +319,7 @@ export default function App() {
 
   // ---------------------------------------------------------------- navegación
   // Profundidad de la pantalla actual: 0 = pestaña, 1 = sección, 2 = detalle.
-  const depth = selectedPlayer || selectedOffer || openThreadId || activeOfferId ? 2 : overlay ? 1 : 0;
+  const depth = selectedPlayer || selectedOffer || openThreadId || activeOfferId ? 3 : selectedClub ? 2.5 : selectedLeague ? 2 : overlay ? 1 : 0;
   const screenKey = selectedPlayer
     ? "player:" + selectedPlayer.id
     : selectedOffer
@@ -316,7 +328,11 @@ export default function App() {
         ? "thread:" + openThreadId
         : activeOfferId
           ? "cand:" + activeOfferId
-          : overlay
+          : selectedClub
+            ? "club:" + selectedClub.id
+            : selectedLeague
+              ? "league:" + selectedLeague.id
+              : overlay
             ? "ov:" + overlay
             : "tab:" + tab;
   const nav = useRef<{ key: string; depth: number; entering: FadeIn | SlideInRight | SlideInLeft }>({ key: screenKey, depth, entering: FadeIn.duration(200) });
@@ -336,6 +352,8 @@ export default function App() {
     else if (selectedPlayer) setSelectedPlayer(null);
     else if (selectedOffer) setSelectedOffer(null);
     else if (activeOfferId) setActiveOfferId(null);
+    else if (selectedClub) setSelectedClub(null);
+    else if (selectedLeague) setSelectedLeague(null);
     else if (overlay) setOverlay(null);
     else return false;
     return true;
@@ -691,6 +709,19 @@ export default function App() {
     content = <MyClubScreen needs={clubNeeds} onSave={setClubNeeds} onOpenPlayer={setSelectedPlayer} onBack={() => setOverlay(null)} />;
   } else if (overlay === "guides") {
     content = <GuidesScreen onBack={() => setOverlay(null)} />;
+  } else if (overlay === "leagues" || overlay === "clubs") {
+    content = (
+      <LeaguesScreen mode={overlay} onOpenLeague={setSelectedLeague} onOpenClub={setSelectedClub} onBack={() => setOverlay(null)} />
+    );
+  } else if (overlay === "signings" || overlay === "news" || overlay === "countries") {
+    content = (
+      <View style={styles.content}>
+        <ScreenHeader title={t("hub." + overlay)} onBack={() => setOverlay(null)} />
+        {overlay === "signings" && <FichajesScreen />}
+        {overlay === "news" && <NoticiasScreen />}
+        {overlay === "countries" && <PaisesScreen offers={allOffers} onOpenOffer={setSelectedOffer} />}
+      </View>
+    );
   } else if (overlay === "tryouts") {
     content = <TryoutsScreen onBack={() => setOverlay(null)} />;
   } else if (overlay === "success") {
@@ -809,6 +840,41 @@ export default function App() {
         applied={appliedIds.includes(selectedOffer.id)}
         onBack={() => setSelectedOffer(null)}
         onApply={() => apply(selectedOffer.id)}
+        onOpenClub={(name) => {
+          const c = clubByName(name);
+          if (c) {
+            setSelectedOffer(null);
+            setSelectedClub(c);
+          }
+        }}
+        onOpenLeague={(name, country) => {
+          const l = leagueByName(name, country);
+          if (l) {
+            setSelectedOffer(null);
+            setSelectedClub(null);
+            setSelectedLeague(l);
+          }
+        }}
+      />
+    );
+  } else if (selectedClub || selectedLeague) {
+    content = (
+      <OrgDetailScreen
+        key={selectedClub ? "c" + selectedClub.id : "l" + selectedLeague!.id}
+        club={selectedClub ?? undefined}
+        league={selectedClub ? undefined : (selectedLeague ?? undefined)}
+        offers={allOffers}
+        appliedIds={appliedIds}
+        savedIds={savedIds}
+        onOpenOffer={setSelectedOffer}
+        onApply={apply}
+        onToggleSave={toggleSave}
+        onOpenLeague={(l) => {
+          setSelectedClub(null);
+          setSelectedLeague(l);
+        }}
+        onOpenClub={setSelectedClub}
+        onBack={() => (selectedClub ? setSelectedClub(null) : setSelectedLeague(null))}
       />
     );
   } else if (tab === "inicio") {
@@ -838,9 +904,17 @@ export default function App() {
         onOpenReview={() => setOverlay("review")}
       />
     );
+  } else if (tab === "explorar") {
+    content = (
+      <ExploreHubScreen
+        onOpenSection={(sec: ExploreSection) => setOverlay(sec)}
+        onOpenLeague={setSelectedLeague}
+        onOpenClub={setSelectedClub}
+      />
+    );
   } else if (tab === "mercado") {
     content = (
-      <ExploreScreen
+      <MercadoScreen
         offers={allOffers}
         appliedIds={appliedIds}
         savedIds={savedIds}
@@ -928,13 +1002,13 @@ export default function App() {
       <StatusBar style="dark" />
       <View style={styles.root}>
         <SafeAreaView style={styles.content} edges={["top"]}>
-          {!selectedOffer && !selectedPlayer && !overlay && tab !== "perfil" && (
+          {!selectedOffer && !selectedPlayer && !selectedLeague && !selectedClub && !overlay && tab !== "perfil" && (
             <TopBar
               initials={initials}
               photoUri={profile.photoUri}
               name={user.name}
               onAvatar={() => changeTab("perfil")}
-              onSearch={() => changeTab("buscar")}
+              onSearch={() => changeTab(user.role === "player" ? "explorar" : "buscar")}
               onMessages={() => {
                 setSelectedOffer(null);
                 setSelectedPlayer(null);

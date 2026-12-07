@@ -9,13 +9,14 @@ import { COLORS } from "../theme";
 import { haptic } from "../ui/feedback";
 import Text from "./AppText";
 
-export type TabKey = "inicio" | "mercado" | "buscar" | "panel" | "perfil";
+export type TabKey = "inicio" | "mercado" | "explorar" | "buscar" | "panel" | "perfil";
 
 type IconName = ComponentProps<typeof Ionicons>["name"];
 
 const TABS: { key: TabKey; label: string; icon: IconName; iconActive: IconName }[] = [
   { key: "inicio", label: "tabs.home", icon: "home-outline", iconActive: "home" },
   { key: "mercado", label: "tabs.market", icon: "briefcase-outline", iconActive: "briefcase" },
+  { key: "explorar", label: "tabs.explore", icon: "compass-outline", iconActive: "compass" },
   { key: "buscar", label: "tabs.search", icon: "search-outline", iconActive: "search" },
   { key: "panel", label: "tabs.panel", icon: "stats-chart-outline", iconActive: "stats-chart" },
   { key: "perfil", label: "tabs.profile", icon: "person-outline", iconActive: "person" },
@@ -47,7 +48,8 @@ function TabIcon({ tab, active }: { tab: (typeof TABS)[number]; active: boolean 
 export default function TabBar({ active, onChange, showPanel }: Props) {
   const { t } = useTranslation();
   const insets = useSafeAreaInsets();
-  const tabs = TABS.filter((tab) => showPanel || tab.key !== "panel");
+  // Jugador: Inicio, Mercado, Explorar, Perfil. Club y agencia: Buscar jugadores y Panel en vez de Explorar.
+  const tabs = TABS.filter((tab) => (showPanel ? tab.key !== "explorar" : tab.key !== "panel" && tab.key !== "buscar"));
   const [width, setWidth] = useState(0);
   const tabW = width / tabs.length;
   const index = Math.max(0, tabs.findIndex((tab) => tab.key === active));
