@@ -20,7 +20,7 @@ export type CelebrationData = { title: string; subtitle?: string; icon?: keyof t
 type Props = { data: CelebrationData | null; onDone: () => void };
 
 const DOTS = Array.from({ length: 12 }, (_, i) => i);
-const DOT_COLORS = [COLORS.primary, COLORS.warning, COLORS.google, COLORS.brand];
+const DOT_COLORS = [COLORS.primary, COLORS.primaryBorder, COLORS.brand, COLORS.primaryDark];
 
 // Partícula que sale del centro hacia afuera (efecto confeti).
 function Burst({ i }: { i: number }) {

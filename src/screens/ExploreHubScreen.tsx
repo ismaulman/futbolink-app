@@ -1,5 +1,4 @@
 import { Ionicons } from "@expo/vector-icons";
-import { LinearGradient } from "expo-linear-gradient";
 import { useMemo, useState } from "react";
 import { FlatList, ScrollView, StyleSheet, TextInput, View } from "react-native";
 import Animated, { FadeInDown } from "react-native-reanimated";
@@ -9,7 +8,7 @@ import Crest from "../components/Crest";
 import { MOCK_SIGNINGS } from "../explore";
 import { tc } from "../i18n";
 import { CLUBS, Club, LEAGUES, League, leagueById } from "../orgs";
-import { ACCENTS, COLORS, FONT, RADIUS, SHADOW } from "../theme";
+import { COLORS, FONT, RADIUS, SHADOW } from "../theme";
 import PressableScale from "../ui/PressableScale";
 
 export type ExploreSection = "leagues" | "clubs" | "signings" | "countries" | "news" | "tryouts" | "success";
@@ -20,13 +19,13 @@ type Props = {
   onOpenClub: (c: Club) => void;
 };
 
-const TILES: { key: ExploreSection; icon: keyof typeof Ionicons.glyphMap; colors: [string, string] }[] = [
-  { key: "leagues", icon: "trophy", colors: ACCENTS.green },
-  { key: "clubs", icon: "shield-half", colors: ACCENTS.blue },
-  { key: "signings", icon: "swap-horizontal", colors: ACCENTS.violet },
-  { key: "countries", icon: "earth", colors: ACCENTS.cyan },
-  { key: "tryouts", icon: "flag", colors: ACCENTS.orange },
-  { key: "news", icon: "newspaper", colors: ACCENTS.slate },
+const TILES: { key: ExploreSection; icon: keyof typeof Ionicons.glyphMap }[] = [
+  { key: "leagues", icon: "trophy-outline" },
+  { key: "clubs", icon: "shield-outline" },
+  { key: "signings", icon: "swap-horizontal-outline" },
+  { key: "countries", icon: "earth-outline" },
+  { key: "tryouts", icon: "flag-outline" },
+  { key: "news", icon: "newspaper-outline" },
 ];
 
 const norm = (s: string) =>
@@ -69,8 +68,8 @@ export default function ExploreHubScreen({ onOpenSection, onOpenLeague, onOpenCl
         <View>
           {results.leagues.map((l) => (
             <PressableScale key={l.id} onPress={() => onOpenLeague(l)} style={styles.result} scaleTo={0.98}>
-              <View style={[styles.leagueDot, { backgroundColor: l.color }]}>
-                <Ionicons name="trophy" size={16} color={COLORS.white} />
+              <View style={styles.tileIcon}>
+                <Ionicons name="trophy-outline" size={18} color={COLORS.primaryDark} />
               </View>
               <View style={styles.flex}>
                 <Text style={styles.resultTitle}>{l.name}</Text>
@@ -98,11 +97,11 @@ export default function ExploreHubScreen({ onOpenSection, onOpenLeague, onOpenCl
           <View style={styles.grid}>
             {TILES.map((tile, i) => (
               <Animated.View key={tile.key} entering={FadeInDown.delay(40 * i).duration(350)} style={styles.tileWrap}>
-                <PressableScale onPress={() => onOpenSection(tile.key)} scaleTo={0.95}>
-                  <LinearGradient colors={tile.colors} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={styles.tile}>
-                    <Ionicons name={tile.icon} size={26} color={COLORS.white} />
-                    <Text style={styles.tileText}>{t("hub." + tile.key)}</Text>
-                  </LinearGradient>
+                <PressableScale onPress={() => onOpenSection(tile.key)} scaleTo={0.96} style={styles.tile}>
+                  <View style={styles.tileIcon}>
+                    <Ionicons name={tile.icon} size={20} color={COLORS.primaryDark} />
+                  </View>
+                  <Text style={styles.tileText}>{t("hub." + tile.key)}</Text>
                 </PressableScale>
               </Animated.View>
             ))}
@@ -120,13 +119,17 @@ export default function ExploreHubScreen({ onOpenSection, onOpenLeague, onOpenCl
             keyExtractor={(l) => l.id}
             showsHorizontalScrollIndicator={false}
             contentContainerStyle={styles.carousel}
+            style={styles.carouselWrap}
             renderItem={({ item }) => (
-              <PressableScale onPress={() => onOpenLeague(item)} scaleTo={0.96}>
-                <LinearGradient colors={[item.color, COLORS.ink]} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1.4 }} style={styles.leagueCard}>
+              <PressableScale onPress={() => onOpenLeague(item)} scaleTo={0.96} style={styles.leagueCard}>
+                <View style={styles.leagueTop}>
+                  <View style={styles.tileIcon}>
+                    <Ionicons name="trophy-outline" size={18} color={COLORS.primaryDark} />
+                  </View>
                   <Text style={styles.leagueFlag}>{item.flag}</Text>
-                  <Text style={styles.leagueName}>{item.name}</Text>
-                  <Text style={styles.leagueMeta}>{item.division}</Text>
-                </LinearGradient>
+                </View>
+                <Text style={styles.leagueName}>{item.name}</Text>
+                <Text style={styles.leagueMeta}>{item.division}</Text>
               </PressableScale>
             )}
           />
@@ -172,20 +175,40 @@ const styles = StyleSheet.create({
   searchInput: { flex: 1, fontSize: 16, color: COLORS.ink, fontFamily: FONT.regular },
   grid: { flexDirection: "row", flexWrap: "wrap", gap: 12, marginTop: 18 },
   tileWrap: { width: "48%", flexGrow: 1 },
-  tile: { height: 104, borderRadius: RADIUS.md, padding: 16, justifyContent: "space-between", ...SHADOW.card },
-  tileText: { fontSize: 17, fontWeight: "700", color: COLORS.white },
+  tile: {
+    height: 96,
+    borderRadius: RADIUS.md,
+    padding: 14,
+    justifyContent: "space-between",
+    backgroundColor: COLORS.white,
+    borderWidth: 1,
+    borderColor: COLORS.border,
+    ...SHADOW.card,
+  },
+  tileIcon: { width: 36, height: 36, borderRadius: 11, backgroundColor: COLORS.primarySoft, alignItems: "center", justifyContent: "center" },
+  tileText: { fontSize: 15, fontWeight: "600", color: COLORS.ink },
   sectionRow: { flexDirection: "row", alignItems: "center", justifyContent: "space-between", marginTop: 28, marginBottom: 10 },
   section: { fontSize: 20, fontWeight: "700", color: COLORS.ink, letterSpacing: -0.4 },
   link: { fontSize: 14, fontWeight: "600", color: COLORS.primaryDark },
-  carousel: { gap: 10 },
-  leagueCard: { width: 150, height: 120, borderRadius: RADIUS.md, padding: 14, justifyContent: "flex-end" },
-  leagueFlag: { position: "absolute", top: 12, left: 14, fontSize: 22 },
-  leagueName: { fontSize: 17, fontWeight: "700", color: COLORS.white },
-  leagueMeta: { fontSize: 12, color: COLORS.primaryBorder, marginTop: 2 },
+  carousel: { gap: 10, paddingVertical: 2 },
+  carouselWrap: { marginHorizontal: -20, paddingHorizontal: 20 },
+  leagueCard: {
+    width: 150,
+    height: 124,
+    borderRadius: RADIUS.md,
+    padding: 14,
+    justifyContent: "space-between",
+    backgroundColor: COLORS.white,
+    borderWidth: 1,
+    borderColor: COLORS.border,
+  },
+  leagueTop: { flexDirection: "row", alignItems: "center", justifyContent: "space-between" },
+  leagueFlag: { fontSize: 20 },
+  leagueName: { fontSize: 16, fontWeight: "600", color: COLORS.ink },
+  leagueMeta: { fontSize: 12, color: COLORS.muted, marginTop: -6 },
   signing: { flexDirection: "row", alignItems: "center", gap: 12, paddingVertical: 10 },
   result: { flexDirection: "row", alignItems: "center", gap: 12, paddingVertical: 12, borderBottomWidth: StyleSheet.hairlineWidth, borderBottomColor: COLORS.border },
   resultTitle: { fontSize: 16, fontWeight: "600", color: COLORS.ink },
   resultMeta: { fontSize: 13, color: COLORS.muted, marginTop: 2 },
-  leagueDot: { width: 36, height: 36, borderRadius: 11, alignItems: "center", justifyContent: "center" },
   empty: { fontSize: 15, color: COLORS.muted, textAlign: "center", marginTop: 30 },
 });

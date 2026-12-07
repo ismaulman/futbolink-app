@@ -44,8 +44,8 @@ export default function LeaguesScreen({ mode, onOpenLeague, onOpenClub, onBack }
           ? leagues.map((l, i) => (
               <Animated.View key={l.id} entering={FadeInDown.delay(30 * i).duration(300)}>
                 <PressableScale onPress={() => onOpenLeague(l)} scaleTo={0.98} style={styles.card}>
-                  <View style={[styles.leagueIcon, { backgroundColor: l.color }]}>
-                    <Ionicons name="trophy" size={22} color={COLORS.white} />
+                  <View style={styles.leagueIcon}>
+                    <Ionicons name="trophy-outline" size={22} color={COLORS.primaryDark} />
                   </View>
                   <View style={styles.flex}>
                     <Text style={styles.title}>{l.name}</Text>
@@ -96,7 +96,7 @@ const styles = StyleSheet.create({
     borderColor: COLORS.border,
     ...SHADOW.card,
   },
-  leagueIcon: { width: 48, height: 48, borderRadius: 14, alignItems: "center", justifyContent: "center" },
+  leagueIcon: { width: 48, height: 48, borderRadius: 14, backgroundColor: COLORS.primarySoft, alignItems: "center", justifyContent: "center" },
   title: { fontSize: 16, fontWeight: "600", color: COLORS.ink },
   meta: { fontSize: 13, color: COLORS.muted, marginTop: 2 },
   count: { alignItems: "center" },

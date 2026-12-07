@@ -54,7 +54,8 @@ export default function OrgDetailScreen(props: Props) {
   const signings = league ? signingsOfLeague(league) : club ? signingsOfClub(club) : [];
   const clubs = league ? clubsOf(league.id) : [];
   const name = league?.name ?? club?.name ?? "";
-  const cover: [string, string] = league ? [league.color, COLORS.ink] : club ? [club.colors[0], COLORS.ink] : [COLORS.brand, COLORS.ink];
+  // Misma portada verde de la marca para todas las páginas; la identidad del club va en su escudo.
+  const cover: [string, string] = [COLORS.primary, COLORS.brand];
 
   const tabs: Tab[] = isLeague ? ["clubs", "offers", "signings"] : ["offers", "info", "signings"];
   const stats: [string, number | string][] = isLeague
@@ -72,7 +73,7 @@ export default function OrgDetailScreen(props: Props) {
   return (
     <View style={styles.screen}>
       <ScrollView showsVerticalScrollIndicator={false} contentContainerStyle={styles.scroll}>
-        <LinearGradient colors={cover} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1.6 }} style={styles.cover}>
+        <LinearGradient colors={cover} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={styles.cover}>
           <PressableScale onPress={onBack} style={styles.back} scaleTo={0.9}>
             <Ionicons name="chevron-back" size={22} color={COLORS.white} />
           </PressableScale>
@@ -86,8 +87,8 @@ export default function OrgDetailScreen(props: Props) {
         <View style={styles.head}>
           <Animated.View entering={FadeInDown.springify().damping(15)} style={styles.logoWrap}>
             {isLeague ? (
-              <View style={[styles.leagueLogo, { backgroundColor: league!.color }]}>
-                <Ionicons name="trophy" size={38} color={COLORS.white} />
+              <View style={styles.leagueLogo}>
+                <Ionicons name="trophy-outline" size={38} color={COLORS.primaryDark} />
               </View>
             ) : (
               <Crest name={club!.name} size={88} />
@@ -194,7 +195,7 @@ export default function OrgDetailScreen(props: Props) {
               signings.map((s) => (
                 <View key={s.id} style={styles.row}>
                   <View style={styles.swap}>
-                    <Ionicons name="swap-horizontal" size={18} color={COLORS.primaryDark} />
+                    <Ionicons name="swap-horizontal-outline" size={18} color={COLORS.primaryDark} />
                   </View>
                   <View style={styles.flex}>
                     <Text style={styles.rowTitle}>{s.playerName}</Text>
@@ -221,10 +222,10 @@ const styles = StyleSheet.create({
   flex: { flex: 1, minWidth: 0 },
   cover: { height: 150, paddingTop: 10, paddingHorizontal: 14 },
   back: { width: 38, height: 38, borderRadius: 19, backgroundColor: COLORS.onBrandLine, alignItems: "center", justifyContent: "center" },
-  coverFlag: { position: "absolute", right: 20, top: 40, fontSize: 64, opacity: 0.5 },
+  coverFlag: { position: "absolute", right: 20, top: 46, fontSize: 48, opacity: 0.9 },
   head: { alignItems: "center", paddingHorizontal: 20, marginTop: -48 },
   logoWrap: { borderRadius: 30, borderWidth: 4, borderColor: COLORS.white, backgroundColor: COLORS.white, ...SHADOW.float },
-  leagueLogo: { width: 88, height: 88, borderRadius: 26, alignItems: "center", justifyContent: "center" },
+  leagueLogo: { width: 88, height: 88, borderRadius: 26, backgroundColor: COLORS.primarySoft, alignItems: "center", justifyContent: "center" },
   name: { fontSize: 26, fontWeight: "700", color: COLORS.ink, marginTop: 12, textAlign: "center", letterSpacing: -0.6 },
   meta: { fontSize: 14, color: COLORS.muted, marginTop: 4, textAlign: "center" },
   metaRow: { flexDirection: "row", alignItems: "center", gap: 8, marginTop: 6 },

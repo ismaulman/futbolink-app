@@ -3,7 +3,7 @@ import * as ImagePicker from "expo-image-picker";
 import { ReactNode, useState } from "react";
 import * as DocumentPicker from "expo-document-picker";
 import { Image, KeyboardAvoidingView, Platform, ScrollView, StyleSheet, View } from "react-native";
-import Animated, { FadeIn, FadeInLeft, FadeInRight } from "react-native-reanimated";
+import Animated, { FadeInLeft, FadeInRight } from "react-native-reanimated";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { useTranslation } from "react-i18next";
 import Avatar from "../components/Avatar";
@@ -67,21 +67,21 @@ type StepKey =
   | "agency";
 
 const STEP_ICON: Record<StepKey, keyof typeof Ionicons.glyphMap> = {
-  photo: "camera",
-  name: "person",
-  birth: "calendar",
-  nationality: "flag",
-  residence: "location",
-  position: "football",
-  body: "body",
-  career: "trophy",
-  media: "videocam",
-  cv: "document-text",
-  languages: "language",
-  contact: "call",
-  socials: "at",
-  compat: "airplane",
-  agency: "briefcase",
+  photo: "image-outline",
+  name: "person-outline",
+  birth: "calendar-outline",
+  nationality: "document-text-outline",
+  residence: "location-outline",
+  position: "locate-outline",
+  body: "analytics-outline",
+  career: "briefcase-outline",
+  media: "film-outline",
+  cv: "document-attach-outline",
+  languages: "language-outline",
+  contact: "call-outline",
+  socials: "link-outline",
+  compat: "globe-outline",
+  agency: "business-outline",
 };
 
 // Pasos que no suman al porcentaje (igual que en la web).
@@ -224,8 +224,52 @@ export default function EditProfileScreen({ name, role, profile, onSave, onBack,
   };
 
   // ------------------------------------------------------------ resumen
+  // Vista previa del valor cargado en cada sección (para la lista del resumen).
+  const preview = (key: StepKey): string => {
+    switch (key) {
+      case "photo":
+        return draft.photoUri || draft.hasPhoto ? t("wiz.s_photo") : "";
+      case "name":
+        return draftName;
+      case "birth":
+        return [ageFrom(draft.birthday) !== null ? t("wiz.age", { n: ageFrom(draft.birthday) }) : "", draft.gender ? tc(draft.gender) : ""].filter(Boolean).join(" · ");
+      case "nationality":
+        return [draft.nationality, draft.secondNationality].filter(Boolean).map((c) => tc(c)).join(" / ") + (draft.euPassport ? ` · ${t("profile.euPassport")}` : "");
+      case "residence":
+        return draft.location ? tc(draft.location) : "";
+      case "position":
+        return [draft.position, draft.secondaryPosition].filter(Boolean).map((p) => tc(p)).join(" · ");
+      case "body":
+        return [draft.heightCm && `${draft.heightCm} cm`, draft.weightKg && `${draft.weightKg} kg`, draft.foot && tc(draft.foot)].filter(Boolean).join(" · ");
+      case "career":
+        return draft.career.length ? draft.career.map((c) => c.club).slice(0, 2).join(", ") : "";
+      case "media":
+        return draft.videoUrls.length || draft.extraPhotos.length ? `${draft.videoUrls.length} videos · ${draft.extraPhotos.length} fotos` : "";
+      case "cv":
+        return draft.cvName;
+      case "contact":
+        return draft.phone;
+      case "socials":
+        return SOCIAL_NETWORKS.filter((n) => !!draft.socials[n.key]).map((n) => n.label).join(", ") || draft.social;
+      case "languages":
+        return draft.languages.map((l) => l.language).join(", ");
+      case "compat":
+        return draft.markets.map((c) => tc(c)).join(", ");
+      case "agency":
+        return draft.agencyName;
+    }
+  };
+
+  const GROUPS: { key: string; steps: StepKey[] }[] = [
+    { key: "personal", steps: ["photo", "name", "birth", "nationality", "residence", "agency"] },
+    { key: "sport", steps: ["position", "body", "career"] },
+    { key: "media", steps: ["media", "cv"] },
+    { key: "contact", steps: ["contact", "socials", "languages"] },
+    { key: "prefs", steps: ["compat"] },
+  ];
+
   if (step === null) {
-    const firstPending = steps.findIndex((k) => !isDone(k));
+    const firstPending = steps.findIndex((k) => !isDone(k) && !OPTIONAL.includes(k));
     return (
       <View style={styles.screen}>
         <ScreenHeader
@@ -236,44 +280,60 @@ export default function EditProfileScreen({ name, role, profile, onSave, onBack,
           }}
         />
         <ScrollView contentContainerStyle={styles.content} showsVerticalScrollIndicator={false}>
-          <Animated.View entering={FadeIn.duration(300)} style={styles.summaryTop}>
-            <View>
-              <ProgressRing percent={percent} size={132} label={t("wiz.complete")} />
-              {!!draft.photoUri && (
-                <View style={styles.ringAvatar}>
-                  <Avatar name={draftName} uri={draft.photoUri} size={44} ring />
-                </View>
-              )}
+          <View style={styles.strengthCard}>
+            <View style={styles.strengthTop}>
+              <Avatar name={draftName} uri={draft.photoUri} size={52} />
+              <View style={styles.flex}>
+                <Text style={styles.strengthName}>{draftName}</Text>
+                <Text style={styles.strengthText}>{t("wiz.strength", { n: percent })}</Text>
+              </View>
             </View>
-            <Text style={styles.summaryName}>{draftName}</Text>
-            {percent === 100 && <Text style={styles.allDone}>{t("wiz.allDone")}</Text>}
-          </Animated.View>
-
-          {firstPending >= 0 && (
-            <Button title={t("wiz.continue")} icon="sparkles" onPress={() => goStep(firstPending)} style={styles.mb} />
-          )}
-
-          <View style={styles.list}>
-            {steps.map((k, i) => {
-              const done = isDone(k);
-              return (
-                <PressableScale key={k} onPress={() => goStep(i)} scaleTo={0.98} style={styles.item}>
-                  <View style={[styles.itemIcon, done && styles.itemIconDone]}>
-                    <Ionicons name={STEP_ICON[k]} size={18} color={done ? COLORS.white : COLORS.primaryDark} />
-                  </View>
-                  <View style={styles.flex}>
-                    <Text style={styles.itemText}>{t("wiz.s_" + k)}</Text>
-                    {OPTIONAL.includes(k) && <Text style={styles.optional}>{t("wiz.optional")}</Text>}
-                  </View>
-                  {done ? (
-                    <Ionicons name="checkmark-circle" size={22} color={COLORS.primary} />
-                  ) : (
-                    <Ionicons name="chevron-forward" size={18} color={COLORS.subtle} />
-                  )}
-                </PressableScale>
-              );
-            })}
+            <View style={styles.track}>
+              <View style={[styles.fill, { width: `${percent}%` }]} />
+            </View>
+            {firstPending >= 0 && (
+              <Button title={t("wiz.continue")} size="md" onPress={() => goStep(firstPending)} style={styles.mtMd} />
+            )}
           </View>
+
+          {GROUPS.map((g) => {
+            const items = g.steps.filter((k) => steps.includes(k));
+            if (!items.length) return null;
+            return (
+              <View key={g.key} style={styles.group}>
+                <Text style={styles.groupTitle}>{t("wiz.g_" + g.key)}</Text>
+                <View style={styles.groupCard}>
+                  {items.map((k, i) => {
+                    const done = isDone(k);
+                    const value = preview(k);
+                    return (
+                      <PressableScale
+                        key={k}
+                        onPress={() => goStep(steps.indexOf(k))}
+                        scaleTo={0.99}
+                        style={[styles.item, i < items.length - 1 && styles.itemDivider]}
+                      >
+                        <Ionicons name={STEP_ICON[k]} size={20} color={COLORS.muted} />
+                        <View style={styles.flex}>
+                          <Text style={styles.itemText}>{t("wiz.q_" + (k === "career" && !isPlayer ? "careerStaff" : k))}</Text>
+                          {done && !!value ? (
+                            <Text style={styles.itemValue} numberOfLines={1}>
+                              {value}
+                            </Text>
+                          ) : (
+                            <Text style={OPTIONAL.includes(k) ? styles.itemOptional : styles.itemPending}>
+                              {OPTIONAL.includes(k) ? t("wiz.optional") : t("wiz.pending")}
+                            </Text>
+                          )}
+                        </View>
+                        <Ionicons name="chevron-forward" size={18} color={COLORS.subtle} />
+                      </PressableScale>
+                    );
+                  })}
+                </View>
+              </View>
+            );
+          })}
         </ScrollView>
       </View>
     );
@@ -289,22 +349,18 @@ export default function EditProfileScreen({ name, role, profile, onSave, onBack,
     case "photo":
       body = (
         <View style={styles.photoWrap}>
-          <PressableScale onPress={() => pick(false)} style={styles.photoCircle} scaleTo={0.96}>
+          <PressableScale onPress={() => pick(false)} style={styles.photoCircle} scaleTo={0.97}>
             {draft.photoUri ? (
-              <Avatar name={draftName} uri={draft.photoUri} size={168} />
+              <Avatar name={draftName} uri={draft.photoUri} size={160} />
             ) : (
               <View style={styles.photoEmpty}>
-                <Ionicons name="camera" size={40} color={COLORS.primaryDark} />
+                <Ionicons name="person" size={72} color={COLORS.border} />
               </View>
             )}
-            <View style={styles.photoBadge}>
-              <Ionicons name={draft.photoUri ? "pencil" : "add"} size={20} color={COLORS.white} />
-            </View>
           </PressableScale>
-          <Text style={styles.hint}>{t("wiz.photoHint")}</Text>
           <View style={styles.photoBtns}>
-            <Button title={draft.photoUri ? t("wiz.changePhoto") : t("wiz.choosePhoto")} icon="images-outline" variant="outline" onPress={() => pick(false)} />
-            {Platform.OS !== "web" && <Button title={t("wiz.takePhoto")} icon="camera-outline" variant="outline" onPress={() => pick(true)} />}
+            <Button title={draft.photoUri ? t("wiz.changePhoto") : t("wiz.choosePhoto")} variant="outline" onPress={() => pick(false)} />
+            {Platform.OS !== "web" && <Button title={t("wiz.takePhoto")} variant="outline" onPress={() => pick(true)} />}
             {!!draft.photoUri && (
               <Button title={t("wiz.removePhoto")} variant="ghost" size="md" onPress={() => update({ photoUri: "", hasPhoto: false })} />
             )}
@@ -473,12 +529,15 @@ export default function EditProfileScreen({ name, role, profile, onSave, onBack,
     case "cv":
       body = (
         <View style={styles.photoWrap}>
-          <View style={[styles.cvIcon, !!draft.cvName && styles.cvIconOn]}>
-            <Ionicons name={draft.cvName ? "checkmark" : "document-text"} size={40} color={draft.cvName ? COLORS.white : COLORS.primaryDark} />
+          <View style={styles.cvFile}>
+            <Ionicons name="document-outline" size={28} color={draft.cvName ? COLORS.primaryDark : COLORS.subtle} />
+            <Text style={[styles.cvName, !draft.cvName && styles.cvEmpty]} numberOfLines={1}>
+              {draft.cvName || "PDF"}
+            </Text>
+            {!!draft.cvName && <Ionicons name="checkmark-circle" size={20} color={COLORS.primary} />}
           </View>
-          {draft.cvName ? <Text style={styles.cvName}>{draft.cvName}</Text> : <Text style={styles.hint}>{t("wiz.cvHint")}</Text>}
           <View style={styles.photoBtns}>
-            <Button title={t("wiz.cvUpload")} icon="cloud-upload-outline" variant="outline" onPress={pickCv} />
+            <Button title={t("wiz.cvUpload")} variant="outline" onPress={pickCv} />
             {!!draft.cvName && <Button title={t("wiz.removePhoto")} variant="ghost" size="md" onPress={() => update({ cvName: "" })} />}
           </View>
         </View>
@@ -557,7 +616,6 @@ export default function EditProfileScreen({ name, role, profile, onSave, onBack,
     case "compat":
       body = (
         <>
-          <Text style={styles.subHint}>{t("wiz.compatHint")}</Text>
           <CountryField label={t("wiz.markets")} value={draft.markets} onChange={(v) => update({ markets: v })} />
           <Text style={[styles.label, styles.mt]}>{t("wiz.availability")}</Text>
           <View style={styles.stack}>
@@ -613,6 +671,7 @@ export default function EditProfileScreen({ name, role, profile, onSave, onBack,
           <Animated.View key={k} entering={dir === 1 ? FadeInRight.duration(260) : FadeInLeft.duration(260)}>
             <Text style={styles.stepOf}>{t("wiz.step", { n: step + 1, total: steps.length })}</Text>
             <Text style={styles.h1}>{title}</Text>
+            {!!t("wiz.d_" + k) && <Text style={styles.desc}>{t("wiz.d_" + k)}</Text>}
             {body}
           </Animated.View>
         </ScrollView>
@@ -630,42 +689,47 @@ const styles = StyleSheet.create({
   screen: { flex: 1, backgroundColor: COLORS.background },
   flex: { flex: 1 },
   content: { padding: 20, paddingBottom: 40 },
-  mb: { marginBottom: 18 },
   mt: { marginTop: 12 },
-  summaryTop: { alignItems: "center", paddingVertical: 12 },
-  ringAvatar: { position: "absolute", bottom: -6, right: -6 },
-  summaryName: { fontSize: 22, fontWeight: "700", color: COLORS.ink, marginTop: 14 },
-  allDone: { fontSize: 15, fontWeight: "600", color: COLORS.primaryDark, marginTop: 4 },
-  list: { gap: 10, marginTop: 6 },
-  item: {
-    flexDirection: "row",
-    alignItems: "center",
-    gap: 14,
-    padding: 14,
-    borderRadius: RADIUS.md,
-    backgroundColor: COLORS.white,
-    borderWidth: 1,
-    borderColor: COLORS.border,
-    ...SHADOW.card,
-  },
-  itemIcon: { width: 38, height: 38, borderRadius: 12, backgroundColor: COLORS.primarySoft, alignItems: "center", justifyContent: "center" },
-  itemIconDone: { backgroundColor: COLORS.primary },
-  itemText: { flex: 1, fontSize: 16, fontWeight: "500", color: COLORS.ink },
+  item: { flexDirection: "row", alignItems: "center", gap: 14, paddingVertical: 14, paddingHorizontal: 16, backgroundColor: COLORS.white },
+  itemText: { fontSize: 16, fontWeight: "500", color: COLORS.ink },
   wizHeader: { flexDirection: "row", alignItems: "center", gap: 10, paddingHorizontal: 12, height: 56 },
   back: { width: 38, height: 38, borderRadius: 19, backgroundColor: COLORS.surface, alignItems: "center", justifyContent: "center" },
-  track: { flex: 1, height: 8, borderRadius: 4, backgroundColor: COLORS.divider, overflow: "hidden" },
-  fill: { height: 8, borderRadius: 4, backgroundColor: COLORS.primary },
-  pct: { width: 44, fontSize: 14, fontWeight: "700", color: COLORS.primaryDark, textAlign: "right" },
+  track: { flex: 1, height: 6, borderRadius: 3, backgroundColor: COLORS.divider, overflow: "hidden" },
+  fill: { height: 6, borderRadius: 3, backgroundColor: COLORS.primary },
+  pct: { width: 44, fontSize: 13, fontWeight: "600", color: COLORS.muted, textAlign: "right" },
   stepContent: { padding: 24, paddingTop: 12, paddingBottom: 40 },
-  stepOf: { fontSize: 13, fontWeight: "600", color: COLORS.primaryDark, marginBottom: 6 },
+  stepOf: { fontSize: 13, fontWeight: "500", color: COLORS.muted, marginBottom: 6 },
+  desc: { fontSize: 15, color: COLORS.muted, lineHeight: 21, marginTop: -14, marginBottom: 22 },
+  strengthCard: { padding: 18, borderRadius: RADIUS.md, backgroundColor: COLORS.white, borderWidth: 1, borderColor: COLORS.border, ...SHADOW.card },
+  strengthTop: { flexDirection: "row", alignItems: "center", gap: 14, marginBottom: 14 },
+  strengthName: { fontSize: 18, fontWeight: "700", color: COLORS.ink },
+  strengthText: { fontSize: 14, color: COLORS.muted, marginTop: 2 },
+  mtMd: { marginTop: 16 },
+  group: { marginTop: 24 },
+  groupTitle: { fontSize: 13, fontWeight: "600", color: COLORS.muted, textTransform: "uppercase", letterSpacing: 0.6, marginBottom: 8, marginLeft: 4 },
+  groupCard: { borderRadius: RADIUS.md, backgroundColor: COLORS.white, borderWidth: 1, borderColor: COLORS.border, overflow: "hidden" },
+  itemDivider: { borderBottomWidth: StyleSheet.hairlineWidth, borderBottomColor: COLORS.border },
+  itemValue: { fontSize: 14, color: COLORS.muted, marginTop: 2 },
+  itemPending: { fontSize: 14, fontWeight: "500", color: COLORS.primaryDark, marginTop: 2 },
+  itemOptional: { fontSize: 14, color: COLORS.subtle, marginTop: 2 },
+  cvFile: {
+    alignSelf: "stretch",
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 12,
+    height: 64,
+    paddingHorizontal: 18,
+    borderRadius: RADIUS.md,
+    borderWidth: 1,
+    borderColor: COLORS.border,
+    backgroundColor: COLORS.surface,
+  },
+  cvEmpty: { color: COLORS.subtle, fontWeight: "400" },
   h1: { fontSize: 30, lineHeight: 36, fontWeight: "700", color: COLORS.ink, letterSpacing: -0.8, marginBottom: 22 },
-  hint: { fontSize: 15, color: COLORS.muted, textAlign: "center", marginTop: 18, lineHeight: 21 },
   label: { fontSize: 14, fontWeight: "500", color: COLORS.muted, marginBottom: 10 },
   photoWrap: { alignItems: "center" },
   mtLg: { marginTop: 26 },
   ageText: { fontSize: 15, fontWeight: "600", color: COLORS.primaryDark, marginTop: -4, marginBottom: 16 },
-  subHint: { fontSize: 14, color: COLORS.muted, marginBottom: 16, lineHeight: 20 },
-  optional: { fontSize: 12, color: COLORS.subtle, marginTop: 1 },
   yesno: { flexDirection: "row", gap: 10 },
   yn: { flex: 1, height: 52, borderRadius: RADIUS.md, borderWidth: 1.5, borderColor: COLORS.border, alignItems: "center", justifyContent: "center" },
   ynOn: { backgroundColor: COLORS.primarySoft, borderColor: COLORS.primary },
@@ -686,9 +750,7 @@ const styles = StyleSheet.create({
   },
   slotImg: { width: "100%", height: "100%" },
   slotX: { position: "absolute", top: 6, right: 6, width: 22, height: 22, borderRadius: 11, backgroundColor: COLORS.overlay, alignItems: "center", justifyContent: "center" },
-  cvIcon: { width: 110, height: 110, borderRadius: 30, backgroundColor: COLORS.primarySoft, alignItems: "center", justifyContent: "center" },
-  cvIconOn: { backgroundColor: COLORS.primary },
-  cvName: { fontSize: 16, fontWeight: "600", color: COLORS.ink, marginTop: 16 },
+  cvName: { flex: 1, fontSize: 15, fontWeight: "600", color: COLORS.ink },
   langRow: { paddingVertical: 12, borderBottomWidth: StyleSheet.hairlineWidth, borderBottomColor: COLORS.border },
   langName: { fontSize: 16, fontWeight: "600", color: COLORS.ink, marginBottom: 8 },
   levels: { flexDirection: "row", gap: 6, alignItems: "center" },
@@ -713,31 +775,8 @@ const styles = StyleSheet.create({
   optionOn: { borderColor: COLORS.primary, backgroundColor: COLORS.primarySoft },
   optionText: { flex: 1, fontSize: 15, fontWeight: "500", color: COLORS.ink },
   optionTextOn: { color: COLORS.primaryDark, fontWeight: "600" },
-  photoCircle: { width: 176, height: 176, borderRadius: 88, alignItems: "center", justifyContent: "center", ...SHADOW.float, backgroundColor: COLORS.white },
-  photoEmpty: {
-    width: 168,
-    height: 168,
-    borderRadius: 84,
-    backgroundColor: COLORS.primarySoft,
-    alignItems: "center",
-    justifyContent: "center",
-    borderWidth: 2,
-    borderStyle: "dashed",
-    borderColor: COLORS.primaryBorder,
-  },
-  photoBadge: {
-    position: "absolute",
-    right: 8,
-    bottom: 8,
-    width: 42,
-    height: 42,
-    borderRadius: 21,
-    backgroundColor: COLORS.primary,
-    borderWidth: 3,
-    borderColor: COLORS.white,
-    alignItems: "center",
-    justifyContent: "center",
-  },
+  photoCircle: { width: 168, height: 168, borderRadius: 84, alignItems: "center", justifyContent: "center", backgroundColor: COLORS.white, borderWidth: 1, borderColor: COLORS.border },
+  photoEmpty: { width: 160, height: 160, borderRadius: 80, backgroundColor: COLORS.surface, alignItems: "center", justifyContent: "flex-end", overflow: "hidden" },
   photoBtns: { alignSelf: "stretch", gap: 10, marginTop: 22 },
   row2: { flexDirection: "row", gap: 10 },
   footer: {

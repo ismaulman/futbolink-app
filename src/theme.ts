@@ -51,16 +51,6 @@ export const SHADOW = {
   },
 };
 
-// Degradados de las tarjetas de Explorar.
-export const ACCENTS: Record<string, [string, string]> = {
-  green: ["#16a34a", "#3e7b26"],
-  blue: ["#1d4ed8", "#1e3a8a"],
-  violet: ["#7c3aed", "#5b21b6"],
-  cyan: ["#0891b2", "#155e75"],
-  orange: ["#ea580c", "#9a3412"],
-  slate: ["#475569", "#1e293b"],
-};
-
 // Duraciones de animación (ms).
 export const MOTION = { fast: 160, base: 260, slow: 420 };
 
