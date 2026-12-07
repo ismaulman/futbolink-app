@@ -19,6 +19,10 @@ type Props = {
   folders: Folder[];
   onToggleFolder: (folderId: string) => void;
   onBack: () => void;
+  // Herramientas de scouting (ofertantes): comparar y escribir un informe.
+  inCompare?: boolean;
+  onToggleCompare?: () => void;
+  onWriteReport?: () => void;
 };
 
 function InfoRow({ label, value }: { label: string; value: string }) {
@@ -49,6 +53,9 @@ export default function PlayerProfileScreen({
   folders,
   onToggleFolder,
   onBack,
+  inCompare,
+  onToggleCompare,
+  onWriteReport,
 }: Props) {
   const { t } = useTranslation();
   // El Futbolista no recluta: solo los ofertantes envían propuestas.
@@ -192,6 +199,22 @@ export default function PlayerProfileScreen({
 
       {canPropose && (
         <View style={styles.footer}>
+          {(onToggleCompare || onWriteReport) && (
+            <View style={styles.scoutRow}>
+              {onToggleCompare && (
+                <Pressable onPress={onToggleCompare} style={({ pressed }) => [styles.scoutBtn, inCompare && styles.scoutBtnOn, pressed && { opacity: 0.85 }]}>
+                  <Ionicons name={inCompare ? "checkmark" : "git-compare-outline"} size={15} color={inCompare ? COLORS.primaryDark : COLORS.ink} />
+                  <Text style={[styles.scoutText, inCompare && styles.scoutTextOn]}>{inCompare ? t("scout.inCompare") : t("scout.compare")}</Text>
+                </Pressable>
+              )}
+              {onWriteReport && (
+                <Pressable onPress={onWriteReport} style={({ pressed }) => [styles.scoutBtn, pressed && { opacity: 0.85 }]}>
+                  <Ionicons name="create-outline" size={15} color={COLORS.ink} />
+                  <Text style={styles.scoutText}>{t("scout.writeReport")}</Text>
+                </Pressable>
+              )}
+            </View>
+          )}
           <Pressable
             onPress={onSendProposal}
             disabled={proposalSent}
@@ -213,6 +236,21 @@ export default function PlayerProfileScreen({
 
 const styles = StyleSheet.create({
   screen: { flex: 1 },
+  scoutRow: { flexDirection: "row", gap: 8, marginBottom: 8 },
+  scoutBtn: {
+    flex: 1,
+    height: 38,
+    borderRadius: RADIUS.sm,
+    borderWidth: 1,
+    borderColor: COLORS.border,
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "center",
+    gap: 6,
+  },
+  scoutBtnOn: { backgroundColor: COLORS.primarySoft, borderColor: COLORS.primaryBorder },
+  scoutText: { fontSize: 13, fontWeight: "500", color: COLORS.ink },
+  scoutTextOn: { color: COLORS.primaryDark },
   content: { padding: 16, paddingBottom: 24 },
   hero: { flexDirection: "row", alignItems: "center", gap: 14 },
   avatar: {

@@ -73,6 +73,10 @@ import PublishOfferScreen from "./src/screens/PublishOfferScreen";
 import ProposalsScreen from "./src/screens/ProposalsScreen";
 import InviteScreen from "./src/screens/InviteScreen";
 import ReviewScreen from "./src/screens/ReviewScreen";
+import ReportsScreen from "./src/screens/ReportsScreen";
+import CompareScreen from "./src/screens/CompareScreen";
+import MyClubScreen from "./src/screens/MyClubScreen";
+import { ClubNeeds, INITIAL_REPORTS, MAX_COMPARE, ScoutReport } from "./src/scouting";
 import { INITIAL_SENT_PROPOSALS } from "./src/proposals";
 import ExploreScreen from "./src/screens/ExploreScreen";
 import OfertaScreen from "./src/screens/OfertaScreen";
@@ -103,7 +107,7 @@ export default function App() {
   const [savedPlayerIds, setSavedPlayerIds] = useState<string[]>([]);
   const [proposalIds, setProposalIds] = useState<string[]>([]);
   const [overlay, setOverlay] = useState<
-    "edit" | "settings" | "messages" | "publish" | "candidates" | "folders" | "portfolio" | "match" | "plan" | "verification" | "pages" | "pageForm" | "pageDetail" | "notifications" | "applications" | "help" | "success" | "cv" | "representation" | "proposals" | "invite" | "review" | null
+    "edit" | "settings" | "messages" | "publish" | "candidates" | "folders" | "portfolio" | "match" | "plan" | "verification" | "pages" | "pageForm" | "pageDetail" | "notifications" | "applications" | "help" | "success" | "cv" | "representation" | "proposals" | "invite" | "review" | "reports" | "compare" | "myClub" | null
   >(null);
   const [myOffers, setMyOffers] = useState<MyOffer[]>(INITIAL_MY_OFFERS);
   const [activeOfferId, setActiveOfferId] = useState<string | null>(null);
@@ -122,6 +126,10 @@ export default function App() {
   const [profile, setProfile] = useState<Profile>(INITIAL_PROFILE);
   const [prefs, setPrefs] = useState<NotificationPrefs>(INITIAL_PREFS);
   const [sentProposals] = useState(INITIAL_SENT_PROPOSALS);
+  const [reports, setReports] = useState<ScoutReport[]>(INITIAL_REPORTS);
+  const [reportPlayerId, setReportPlayerId] = useState<string | null>(null);
+  const [compareIds, setCompareIds] = useState<string[]>([]);
+  const [clubNeeds, setClubNeeds] = useState<ClubNeeds | null>(null);
 
   const apply = (offerId: string) => {
     setAppliedIds((current) =>
@@ -356,6 +364,17 @@ export default function App() {
         folders={folders}
         onToggleFolder={(folderId) => toggleInFolder(folderId, selectedPlayer.id)}
         onBack={() => setSelectedPlayer(null)}
+        inCompare={compareIds.includes(selectedPlayer.id)}
+        onToggleCompare={() =>
+          setCompareIds((c) =>
+            c.includes(selectedPlayer.id) ? c.filter((x) => x !== selectedPlayer.id) : [...c, selectedPlayer.id].slice(-MAX_COMPARE),
+          )
+        }
+        onWriteReport={() => {
+          setReportPlayerId(selectedPlayer.id);
+          setSelectedPlayer(null);
+          setOverlay("reports");
+        }}
       />
     );
   } else if (overlay === "messages" && openThreadData) {
@@ -565,6 +584,37 @@ export default function App() {
     content = <InviteScreen role={user.role} onBack={() => setOverlay(null)} />;
   } else if (overlay === "review") {
     content = <ReviewScreen role={user.role} name={user.name} onBack={() => setOverlay(null)} />;
+  } else if (overlay === "reports") {
+    content = (
+      <ReportsScreen
+        key={reportPlayerId ?? "list"}
+        reports={reports}
+        onChange={setReports}
+        startWithPlayerId={reportPlayerId}
+        onOpenPlayer={setSelectedPlayer}
+        onBack={() => {
+          setReportPlayerId(null);
+          setOverlay(null);
+        }}
+      />
+    );
+  } else if (overlay === "compare") {
+    content = (
+      <CompareScreen
+        ids={compareIds}
+        onChange={setCompareIds}
+        reports={reports}
+        needs={clubNeeds}
+        onOpenPlayer={setSelectedPlayer}
+        onFindPlayers={() => {
+          setOverlay(null);
+          changeTab("buscar");
+        }}
+        onBack={() => setOverlay(null)}
+      />
+    );
+  } else if (overlay === "myClub") {
+    content = <MyClubScreen needs={clubNeeds} onSave={setClubNeeds} onOpenPlayer={setSelectedPlayer} onBack={() => setOverlay(null)} />;
   } else if (overlay === "success") {
     content = <SuccessCasesScreen onBack={() => setOverlay(null)} />;
   } else if (overlay === "help") {
@@ -740,6 +790,23 @@ export default function App() {
             meta: t("proposals.toolHint", { count: sentProposals.filter((p) => p.status === "OPEN" && p.turn === "SENDER").length }),
             onPress: () => setOverlay("proposals"),
           },
+          {
+            key: "reports",
+            icon: "document-text-outline",
+            title: t("scout.reportsTitle"),
+            meta: t("scout.toolHint", { count: reports.length }),
+            onPress: () => setOverlay("reports"),
+          },
+          {
+            key: "compare",
+            icon: "git-compare-outline",
+            title: t("scout.compareTitle"),
+            meta: t("scout.compareHint", { count: compareIds.length }),
+            onPress: () => setOverlay("compare"),
+          },
+          ...(user.role === "staff"
+            ? [{ key: "myClub", icon: "shield-outline" as const, title: t("scout.clubTitle"), meta: t("scout.clubHint"), onPress: () => setOverlay("myClub") }]
+            : []),
         ]}
       />
     );
