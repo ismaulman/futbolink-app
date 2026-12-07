@@ -91,6 +91,7 @@ import PaisesScreen from "./src/screens/PaisesScreen";
 import MercadoScreen from "./src/screens/MercadoScreen";
 import { Club, League, clubByName, leagueByName } from "./src/orgs";
 import ScreenHeader from "./src/components/ScreenHeader";
+import OnboardingScreen, { onboardingSteps } from "./src/screens/OnboardingScreen";
 import { ClubNeeds, INITIAL_REPORTS, MAX_COMPARE, ScoutReport } from "./src/scouting";
 import { INITIAL_SENT_PROPOSALS } from "./src/proposals";
 import OfertaScreen from "./src/screens/OfertaScreen";
@@ -147,6 +148,7 @@ export default function App() {
   const [clubNeeds, setClubNeeds] = useState<ClubNeeds | null>(null);
   const [editStart, setEditStart] = useState<"photo" | null>(null);
   const [celebrate, setCelebrate] = useState<CelebrationData | null>(null);
+  const [onboarding, setOnboarding] = useState(false);
   const [selectedLeague, setSelectedLeague] = useState<League | null>(null);
   const [selectedClub, setSelectedClub] = useState<Club | null>(null);
   const endCelebrate = useCallback(() => setCelebrate(null), []);
@@ -383,8 +385,9 @@ export default function App() {
         <StatusBar style="dark" />
         <View style={styles.root}>
           <AuthScreen
-            onSubmit={(next) => {
+            onSubmit={(next, isNew) => {
               setUser(next);
+              if (isNew && onboardingSteps(next, next.intent, next.nationality ?? "").length > 0) setOnboarding(true);
               // Los datos del registro pasan al perfil.
               setProfile((p) => ({
                 ...p,
@@ -400,6 +403,29 @@ export default function App() {
 
   // Los avisos de quien publica ofertas (agencia) son distintos a los de quien busca.
   // Las ofertas que publicás aparecen en el Mercado junto con las de ejemplo.
+  if (onboarding) {
+    return (
+      <SafeAreaProvider>
+        <StatusBar style="dark" />
+        <View style={styles.root}>
+          <OnboardingScreen
+            user={user}
+            profile={profile}
+            onDone={(u, p) => {
+              setUser(u);
+              setProfile(p);
+              setOnboarding(false);
+              // Quien solo busca trabajo arranca en el Mercado; quien recluta, en su Panel.
+              setTab(u.role === "staff" && u.intent !== "JOB" ? "panel" : "inicio");
+            }}
+          />
+        </View>
+      </SafeAreaProvider>
+    );
+  }
+
+  // Puede reclutar (Panel, buscar jugadores): agencias y cuerpo técnico que recluta o hace las dos cosas.
+  const canRecruit = user.role === "agency" || (user.role === "staff" && user.intent !== "JOB");
   const allOffers = [...publishedOffers, ...MOCK_OFFERS];
   const myAudience = user.role === "agency" ? "offerer" : "seeker";
   const initials = user.name
@@ -928,7 +954,7 @@ export default function App() {
         onEditProfile={() => setOverlay("edit")}
       />
     );
-  } else if (tab === "panel" && user.role !== "player") {
+  } else if (tab === "panel" && canRecruit) {
     content = (
       <PanelScreen
         offers={myOffers}
@@ -1008,7 +1034,7 @@ export default function App() {
               photoUri={profile.photoUri}
               name={user.name}
               onAvatar={() => changeTab("perfil")}
-              onSearch={() => changeTab(user.role === "player" ? "explorar" : "buscar")}
+              onSearch={() => changeTab(canRecruit ? "buscar" : "explorar")}
               onMessages={() => {
                 setSelectedOffer(null);
                 setSelectedPlayer(null);
@@ -1028,7 +1054,7 @@ export default function App() {
           </Animated.View>
           {depth > 0 && <View style={styles.edge} {...edgeSwipe.panHandlers} />}
         </SafeAreaView>
-        {overlay !== "edit" && <TabBar active={tab} onChange={changeTab} showPanel={user.role !== "player"} />}
+        {overlay !== "edit" && <TabBar active={tab} onChange={changeTab} showPanel={canRecruit} />}
         <Celebration data={celebrate} onDone={endCelebrate} />
       </View>
     </SafeAreaProvider>

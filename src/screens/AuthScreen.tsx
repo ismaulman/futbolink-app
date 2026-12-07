@@ -22,11 +22,12 @@ import { AGENCY_PUESTOS, ROLE_KEYS, Role, STAFF_PUESTOS, User } from "../data";
 import { SUCCESS_CASES } from "../successCases";
 import { COLORS, RADIUS, SHADOW } from "../theme";
 import Button from "../ui/Button";
+import CountryField from "../ui/CountryField";
 import Input from "../ui/Input";
 import PressableScale from "../ui/PressableScale";
 import { feedback, haptic } from "../ui/feedback";
 
-type Props = { onSubmit: (user: User) => void };
+type Props = { onSubmit: (user: User, isNew?: boolean) => void };
 
 // welcome = portada con Apple/Google/email (como LinkedIn); login = email y contraseña;
 // register = alta en pasos: 0 tipo de perfil, 1 puesto, 2 tus datos, 3 seguridad.
@@ -35,9 +36,9 @@ type Step = 0 | 1 | 2 | 3;
 
 const OTHER = "__other__";
 const ROLE_ICONS: Record<Role, keyof typeof Ionicons.glyphMap> = {
-  player: "football",
-  staff: "shield-half",
-  agency: "briefcase",
+  player: "football-outline",
+  staff: "people-outline",
+  agency: "briefcase-outline",
 };
 
 const validEmail = (email: string) => /\S+@\S+\.\S+/.test(email.trim());
@@ -134,9 +135,9 @@ export default function AuthScreen({ onSubmit }: Props) {
     haptic.error();
     setError(msg);
   };
-  const enter = (user: User) => {
+  const enter = (user: User, isNew = false) => {
     feedback.success();
-    onSubmit(user);
+    onSubmit(user, isNew);
   };
 
   // ---------------------------------------------------------------- acciones
@@ -199,7 +200,7 @@ export default function AuthScreen({ onSubmit }: Props) {
       phone: phone.trim(),
       nationality: nationality.trim(),
       puesto: role === "player" ? undefined : puesto === OTHER ? otherPuesto.trim() : puesto,
-    });
+    }, true);
   };
 
   const entering = dir === 1 ? FadeInRight.duration(280) : FadeInLeft.duration(280);
@@ -433,7 +434,7 @@ export default function AuthScreen({ onSubmit }: Props) {
               textContentType="emailAddress"
             />
             <Input label={t("auth.phoneLabel")} value={phone} onChangeText={setPhone} keyboardType="phone-pad" textContentType="telephoneNumber" />
-            <Input label={t("auth.nationalityLabel")} value={nationality} onChangeText={setNationality} />
+            <CountryField label={t("auth.nationalityLabel")} value={nationality} onChange={setNationality} />
             <Text style={styles.fieldLabel}>{t("auth.genderLabel")}</Text>
             <View style={styles.segment}>
               {[

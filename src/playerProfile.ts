@@ -157,3 +157,20 @@ export function maskDate(v: string) {
   const d = v.replace(/\D/g, "").slice(0, 8);
   return [d.slice(0, 2), d.slice(2, 4), d.slice(4, 8)].filter(Boolean).join("/");
 }
+
+// Regiones para "¿Dónde vivís hoy?" (utils/regions.ts de la web).
+export const REGIONS_BY_COUNTRY: Record<string, string[]> = {
+  Italia: [
+    "Abruzzo", "Basilicata", "Calabria", "Campania", "Emilia-Romagna",
+    "Friuli-Venezia Giulia", "Lazio", "Liguria", "Lombardia", "Marche",
+    "Molise", "Piemonte", "Puglia", "Sardegna", "Sicilia", "Toscana",
+    "Trentino-Alto Adige", "Umbria", "Valle d'Aosta", "Veneto",
+  ],
+  España: [
+    "Andalucía", "Aragón", "Asturias", "Canarias", "Cantabria",
+    "Castilla-La Mancha", "Castilla y León", "Cataluña", "Ceuta",
+    "Comunidad de Madrid", "Comunidad Valenciana", "Extremadura", "Galicia",
+    "Islas Baleares", "La Rioja", "Melilla", "Navarra", "País Vasco",
+    "Región de Murcia",
+  ],
+};

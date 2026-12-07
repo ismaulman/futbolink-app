@@ -11,7 +11,6 @@ export const ROLE_KEYS: Role[] = ["player", "staff", "agency"];
 // Puestos del registro (mismos que la web). Los textos: puesto.<id>.
 export const STAFF_PUESTOS = [
   "coach",
-  "technicalDirector",
   "sportingDirector",
   "scout",
   "goalkeeperCoach",
@@ -19,8 +18,6 @@ export const STAFF_PUESTOS = [
   "analyst",
   "physiotherapist",
   "nutritionist",
-  "psychologist",
-  "talentScout",
 ];
 export const AGENCY_PUESTOS = ["fifaAgent", "representative"];
 
@@ -33,6 +30,8 @@ export type User = {
   // Datos del registro que pasan al perfil.
   phone?: string;
   nationality?: string;
+  // Cuerpo técnico: qué quiere hacer en FutboLink (como searchIntent de la web).
+  intent?: "JOB" | "RECRUIT" | "BOTH";
 };
 
 export type OfferType = "player" | "staff";
@@ -388,6 +387,7 @@ export type Profile = {
   availability: "" | "IMMEDIATE" | "OPEN_TO_OFFERS" | "FROM_DATE" | "UNDER_CONTRACT_UNTIL";
   availabilityDate: string; // dd/mm/aaaa
   salary: string; // tramo; "" = sin especificar
+  region: string; // región de residencia (Italia y España)
 };
 
 export const INITIAL_PROFILE: Profile = {
@@ -424,6 +424,7 @@ export const INITIAL_PROFILE: Profile = {
   availability: "",
   availabilityDate: "",
   salary: "",
+  region: "",
 };
 
 // Preferencias de notificación (PATCH /user/:id/notification-preferences).
