@@ -4,7 +4,6 @@ import { Image, Pressable, ScrollView, StyleSheet, View } from "react-native";
 import { useTranslation } from "react-i18next";
 import Text from "../components/AppText";
 import ScreenHeader from "../components/ScreenHeader";
-import Crest from "../components/Crest";
 import { SUCCESS_CASES, SuccessCase } from "../successCases";
 import { COLORS, RADIUS } from "../theme";
 
@@ -29,28 +28,7 @@ export default function SuccessCasesScreen({ onBack }: Props) {
             {item.name} {item.flag}
           </Text>
           <Text style={styles.role}>{item.role}</Text>
-          {!!item.club && (
-            <View style={styles.move}>
-              {!!item.from && (
-                <>
-                  <View style={styles.flex}>
-                    <Text style={styles.moveLabel}>{t("success.from")}</Text>
-                    <Text style={styles.moveClub} numberOfLines={2}>{item.from}</Text>
-                  </View>
-                  <Ionicons name="arrow-forward" size={18} color={COLORS.subtle} />
-                </>
-              )}
-              <View style={[styles.flex, styles.moveTo]}>
-                <Crest name={item.club} size={40} />
-                <View style={styles.flex}>
-                  <Text style={styles.moveLabel}>{t("success.to")}</Text>
-                  <Text style={styles.moveClub} numberOfLines={2}>{item.club}</Text>
-                  <Text style={styles.moveLabel}>{item.clubFlag} {item.league}</Text>
-                </View>
-              </View>
-            </View>
-          )}
-          <Text style={styles.quote}>{item.testimonial}</Text>
+          <Text style={styles.quote}>“{item.testimonial}”</Text>
           <View style={styles.nav}>
             <Pressable disabled={prev === null} onPress={() => prev !== null && setIndex(prev)} style={[styles.navBtn, prev === null && styles.navOff]}>
               <Ionicons name="chevron-back" size={16} color={COLORS.ink} />
@@ -82,13 +60,8 @@ export default function SuccessCasesScreen({ onBack }: Props) {
               <Text style={styles.cardRole} numberOfLines={1}>
                 {item.role}
               </Text>
-              {!!item.club && (
-                <Text style={styles.cardClub} numberOfLines={1}>
-                  {item.clubFlag} {item.club}
-                </Text>
-              )}
               <Text style={styles.cardQuote} numberOfLines={3}>
-                {item.testimonial}
+                “{item.testimonial}”
               </Text>
               <Text style={styles.cta}>{t("success.view")} →</Text>
             </View>
@@ -100,12 +73,6 @@ export default function SuccessCasesScreen({ onBack }: Props) {
 }
 
 const styles = StyleSheet.create({
-  flex: { flex: 1, minWidth: 0 },
-  move: { flexDirection: "row", alignItems: "center", gap: 12, marginTop: 16, padding: 14, borderRadius: RADIUS.md, backgroundColor: COLORS.white, borderWidth: 1, borderColor: COLORS.border },
-  moveTo: { flexDirection: "row", alignItems: "center", gap: 10 },
-  moveLabel: { fontSize: 12, color: COLORS.muted },
-  moveClub: { fontSize: 15, fontWeight: "700", color: COLORS.ink, marginTop: 1 },
-  cardClub: { fontSize: 13, fontWeight: "600", color: COLORS.primaryDark, marginTop: 4 },
   screen: { flex: 1, backgroundColor: COLORS.surface },
   list: { padding: 16, paddingBottom: 32 },
   title: { fontSize: 20, fontWeight: "500", color: COLORS.ink },

@@ -1423,10 +1423,5 @@
   "pp.careerEmptyOwn": "Add the clubs you played for from Edit profile.",
   "pp.photos": "Photos",
   "pp.physical": "Physical",
-  "pp.body": "Build",
-  "home.latestSignings": "Latest signings",
-  "home.free": "FREE",
-  "home.trust": "Clubs on FutboLink",
-  "success.from": "From",
-  "success.to": "Signed with"
+  "pp.body": "Build"
 }

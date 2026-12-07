@@ -1,6 +1,5 @@
 import { LinearGradient } from "expo-linear-gradient";
-import { Image, StyleSheet, View } from "react-native";
-import { logoOf } from "../realData";
+import { StyleSheet, View } from "react-native";
 import { clubByName, crestInitials } from "../orgs";
 import Text from "./AppText";
 
@@ -25,14 +24,6 @@ type Props = { name: string; size?: number; colors?: [string, string]; rounded?:
 
 // Escudo del club: hasta tener los logos reales, un escudo con sus colores e iniciales.
 export default function Crest({ name, size = 44, colors, rounded }: Props) {
-  const logo = logoOf(name);
-  if (logo) {
-    return (
-      <View style={[styles.logoBox, { width: size, height: size, borderRadius: rounded ? size / 2 : size * 0.3 }]}>
-        <Image source={{ uri: logo }} style={{ width: size * 0.82, height: size * 0.82 }} resizeMode="contain" />
-      </View>
-    );
-  }
   const c = colors ?? clubByName(name)?.colors ?? FALLBACK[hash(name) % FALLBACK.length];
   const radius = rounded ? size / 2 : size * 0.3;
   return (
@@ -47,7 +38,6 @@ export default function Crest({ name, size = 44, colors, rounded }: Props) {
 
 const styles = StyleSheet.create({
   box: { alignItems: "center", justifyContent: "center", overflow: "hidden" },
-  logoBox: { alignItems: "center", justifyContent: "center", backgroundColor: "#ffffff", borderWidth: StyleSheet.hairlineWidth, borderColor: "rgba(0,0,0,0.08)" },
   stripe: { position: "absolute", right: "18%", top: 0, bottom: 0, opacity: 0.25 },
   text: { fontWeight: "700", letterSpacing: -0.5 },
 });

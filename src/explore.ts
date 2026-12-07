@@ -7,10 +7,9 @@ export type Signing = {
   id: string;
   playerName: string;
   position: string; // del catálogo de posiciones
-  age?: number;
+  age: number;
   fromClub: string | null; // null = agente libre
   toClub: string;
-  toLeague?: string;
   flag: string;
   toCountry: string;
   type: SigningType;
@@ -19,17 +18,13 @@ export type Signing = {
   views: number;
 };
 
-// Fichajes reales publicados en futbolink.net (los más nuevos primero).
 export const MOCK_SIGNINGS: Signing[] = [
-  { id: "s1", playerName: "A. Cadena Almeida", position: "Extremo Izquierdo", fromClub: "Cotronei 1994", toClub: "Pietramontecorvino", toLeague: "Eccellenza", flag: "🇮🇹", toCountry: "Italia", type: "TRASPASO", date: "2026-11-09", views: 0 },
-  { id: "s2", playerName: "M. Lyrio", position: "Lateral Izquierdo", fromClub: "Concórdia AC", toClub: "Ljungskile SK", toLeague: "Superettan", flag: "🇸🇪", toCountry: "Suecia", type: "TRASPASO", date: "2026-11-01", views: 0 },
-  { id: "s3", playerName: "I. Areso", position: "Delantero Centro", fromClub: "Deportivo Murcia FC", toClub: "Pizzo", toLeague: "Promozione", flag: "🇮🇹", toCountry: "Italia", type: "TRASPASO", date: "2026-11-01", views: 0 },
-  { id: "s4", playerName: "J. Real", position: "Delantero Centro", fromClub: "Marbella Fútbol Club", toClub: "Guardiagrele 2016", toLeague: "Prima Categoria", flag: "🇮🇹", toCountry: "Italia", type: "TRASPASO", date: "2026-10-16", views: 0 },
-  { id: "s5", playerName: "A. Ghazi", position: "Portero", fromClub: "AS Académie Lanoria", toClub: "Academia de Real Internacional", flag: "🇪🇸", toCountry: "España", type: "TRASPASO", date: "2026-10-05", views: 0 },
-  { id: "s6", playerName: "M. López", position: "Delantero Centro", fromClub: "CSyD Presidente Derqui", toClub: "Caprioli", toLeague: "Prima Categoria", flag: "🇮🇹", toCountry: "Italia", type: "TRASPASO", date: "2026-09-01", views: 0 },
-  { id: "s7", playerName: "E. Edward", position: "Delantero Centro", fromClub: "SV Juliana '31", toClub: "Sportfreunde Lotte", toLeague: "Regionalliga West", flag: "🇩🇪", toCountry: "Alemania", type: "TRASPASO", date: "2026-09-01", views: 0 },
-  { id: "s8", playerName: "P. Serna", position: "Mediocampista Izquierdo", fromClub: null, toClub: "CP El Ejido", toLeague: "División de Honor Andaluza", flag: "🇪🇸", toCountry: "España", type: "LIBRE", date: "2026-08-31", views: 0 },
-  { id: "s9", playerName: "A. Cadena Almeida", position: "Extremo Izquierdo", fromClub: null, toClub: "Cotronei 1994", toLeague: "Promozione", flag: "🇮🇹", toCountry: "Italia", type: "LIBRE", date: "2026-08-05", views: 0 },
+  { id: "s1", playerName: "Matías Ferreyra", position: "Delantero Centro", age: 24, fromClub: "Club Atlético Sarmiento", toClub: "ASD Bari Nord", flag: "🇮🇹", toCountry: "Italia", type: "TRASPASO", date: "2026-10-28", agency: "Sports Link", views: 412 },
+  { id: "s2", playerName: "Lucas Benítez", position: "Mediocampista Central", age: 21, fromClub: "Defensores Unidos", toClub: "CD Alcoyano B", flag: "🇪🇸", toCountry: "España", type: "CESION", date: "2026-10-25", views: 268 },
+  { id: "s3", playerName: "Nicolás Paredes", position: "Portero", age: 29, fromClub: null, toClub: "FC Săgeata", flag: "🇷🇴", toCountry: "Rumania", type: "LIBRE", date: "2026-10-22", agency: "Pro Rep", views: 190 },
+  { id: "s4", playerName: "Joaquín Aranda", position: "Lateral Derecho", age: 23, fromClub: "Racing de Olavarría", toClub: "Cerro Largo FC", flag: "🇺🇾", toCountry: "Uruguay", type: "TRASPASO", date: "2026-10-18", views: 321 },
+  { id: "s5", playerName: "Tomás Villalba", position: "Extremo Izquierdo", age: 20, fromClub: "Juventud Unida", toClub: "ASD Pescara Nord", flag: "🇮🇹", toCountry: "Italia", type: "CESION", date: "2026-10-12", agency: "Sports Link", views: 154 },
+  { id: "s6", playerName: "Ezequiel Montoya", position: "Defensor Central Derecho", age: 27, fromClub: null, toClub: "Perth United SC", flag: "🇦🇺", toCountry: "Australia", type: "LIBRE", date: "2026-10-05", views: 233 },
 ];
 
 export type NewsItem = {

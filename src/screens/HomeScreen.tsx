@@ -1,6 +1,6 @@
 import { Ionicons } from "@expo/vector-icons";
 import { LinearGradient } from "expo-linear-gradient";
-import { Image, ScrollView, StyleSheet, View } from "react-native";
+import { ScrollView, StyleSheet, View } from "react-native";
 import Animated, { FadeInDown } from "react-native-reanimated";
 import PressableScale from "../ui/PressableScale";
 import { useTranslation } from "react-i18next";
@@ -13,11 +13,6 @@ import { NotificationRow } from "./NotificationsScreen";
 import { MONTH_REVIEW } from "../growth";
 import { completeness } from "../profileProgress";
 import ProgressRing from "../components/ProgressRing";
-import Crest from "../components/Crest";
-import { SUCCESS_CASES } from "../successCases";
-import { MOCK_SIGNINGS } from "../explore";
-import { CLUB_LOGOS } from "../realData";
-import { tc } from "../i18n";
 
 type Props = {
   offers: Offer[];
@@ -41,7 +36,6 @@ type Props = {
   onOpenMyOffer: (offer: MyOffer) => void;
   onPublish: () => void;
   onOpenTryouts?: () => void;
-  onOpenSignings?: () => void;
   onOpenReview?: () => void;
 };
 
@@ -176,74 +170,6 @@ export default function HomeScreen(props: Props) {
         <NotificationRow key={item.id} item={item} />
       ))}
 
-      {/* Casos de éxito reales, como en la home de la web */}
-      <View style={styles.sectionHead}>
-        <Text style={styles.section}>{t("success.kicker")}</Text>
-        <PressableScale onPress={props.onOpenSuccess} hitSlop={8}>
-          <Text style={styles.link}>{t("home.seeAll")}</Text>
-        </PressableScale>
-      </View>
-      <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.caseRow} style={styles.bleed} decelerationRate="fast" snapToInterval={262}>
-        {SUCCESS_CASES.filter((c) => c.club).map((c) => (
-          <PressableScale key={c.id} onPress={props.onOpenSuccess} scaleTo={0.98} style={styles.caseCard}>
-            <Image source={c.image} style={styles.casePhoto} resizeMode="cover" />
-            <View style={styles.caseBody}>
-              <Text style={styles.caseName} numberOfLines={1}>
-                {c.name} {c.flag}
-              </Text>
-              <Text style={styles.caseRole} numberOfLines={1}>{c.role}</Text>
-              <View style={styles.caseClub}>
-                <Crest name={c.club!} size={30} />
-                <View style={styles.flex}>
-                  <Text style={styles.caseClubName} numberOfLines={1}>{c.club}</Text>
-                  <Text style={styles.caseRole} numberOfLines={1}>
-                    {c.clubFlag} {c.league}
-                  </Text>
-                </View>
-              </View>
-            </View>
-          </PressableScale>
-        ))}
-      </ScrollView>
-
-      {/* Últimos fichajes publicados en la plataforma */}
-      <View style={styles.sectionHead}>
-        <Text style={styles.section}>{t("home.latestSignings")}</Text>
-        {props.onOpenSignings && (
-          <PressableScale onPress={props.onOpenSignings} hitSlop={8}>
-            <Text style={styles.link}>{t("home.seeAll")}</Text>
-          </PressableScale>
-        )}
-      </View>
-      <View style={styles.listCard}>
-        {MOCK_SIGNINGS.slice(0, 4).map((sg, i) => (
-          <View key={sg.id} style={[styles.signRow, i > 0 && styles.signDivider]}>
-            <View style={styles.signCrests}>
-              {sg.fromClub ? <Crest name={sg.fromClub} size={32} /> : <View style={styles.freeCrest}><Text style={styles.freeText}>{t("home.free")}</Text></View>}
-              <Ionicons name="arrow-forward" size={14} color={COLORS.subtle} />
-              <Crest name={sg.toClub} size={32} />
-            </View>
-            <View style={styles.flex}>
-              <Text style={styles.signName} numberOfLines={1}>{sg.playerName}</Text>
-              <Text style={styles.caseRole} numberOfLines={1}>
-                {sg.toClub} · {sg.flag} {sg.toLeague ?? tc(sg.toCountry)}
-              </Text>
-            </View>
-          </View>
-        ))}
-      </View>
-
-      {/* Clubes que ya están en FutboLink */}
-      <Text style={[styles.section, styles.trustTitle]}>{t("home.trust")}</Text>
-      <ScrollView horizontal showsHorizontalScrollIndicator={false} style={styles.bleed} contentContainerStyle={styles.logoRow}>
-        {Object.keys(CLUB_LOGOS).map((name) => (
-          <View key={name} style={styles.logoItem}>
-            <Crest name={name} size={52} rounded />
-            <Text style={styles.logoName} numberOfLines={1}>{name}</Text>
-          </View>
-        ))}
-      </ScrollView>
-
       <PressableScale onPress={props.onOpenPlan} style={[styles.card, styles.planCard]}>
         <View style={styles.cardTop}>
           <View>
@@ -283,33 +209,20 @@ export default function HomeScreen(props: Props) {
         </PressableScale>
       )}
 
+      <PressableScale onPress={props.onOpenSuccess} style={[styles.card, styles.planCard]}>
+        <View style={styles.cardTop}>
+          <View>
+            <Text style={styles.cardHint}>{t("success.badge")}</Text>
+            <Text style={styles.cardTitle}>{t("success.kicker")}</Text>
+          </View>
+          <Ionicons name="chevron-forward" size={18} color={COLORS.subtle} />
+        </View>
+      </PressableScale>
     </ScrollView>
   );
 }
 
 const styles = StyleSheet.create({
-  flex: { flex: 1, minWidth: 0 },
-  sectionHead: { flexDirection: "row", alignItems: "center", justifyContent: "space-between", marginTop: 28 },
-  bleed: { marginHorizontal: -20 },
-  caseRow: { paddingHorizontal: 20, gap: 12, paddingTop: 12, paddingBottom: 6 },
-  caseCard: { width: 250, borderRadius: RADIUS.md, backgroundColor: COLORS.white, overflow: "hidden", borderWidth: 1, borderColor: COLORS.border, ...SHADOW.card },
-  casePhoto: { width: "100%", height: 170, backgroundColor: COLORS.surface },
-  caseBody: { padding: 14 },
-  caseName: { fontSize: 16, fontWeight: "700", color: COLORS.ink },
-  caseRole: { fontSize: 13, color: COLORS.muted, marginTop: 2 },
-  caseClub: { flexDirection: "row", alignItems: "center", gap: 10, marginTop: 12, paddingTop: 12, borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: COLORS.border },
-  caseClubName: { fontSize: 14, fontWeight: "600", color: COLORS.ink },
-  listCard: { marginTop: 12, borderRadius: RADIUS.md, backgroundColor: COLORS.white, borderWidth: 1, borderColor: COLORS.border, paddingHorizontal: 14, ...SHADOW.card },
-  signRow: { flexDirection: "row", alignItems: "center", gap: 12, paddingVertical: 12 },
-  signDivider: { borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: COLORS.border },
-  signCrests: { flexDirection: "row", alignItems: "center", gap: 6 },
-  signName: { fontSize: 15, fontWeight: "600", color: COLORS.ink },
-  freeCrest: { width: 32, height: 32, borderRadius: 10, backgroundColor: COLORS.surface, alignItems: "center", justifyContent: "center" },
-  freeText: { fontSize: 8, fontWeight: "700", color: COLORS.muted },
-  trustTitle: { marginTop: 28 },
-  logoRow: { paddingHorizontal: 20, gap: 14, paddingTop: 12 },
-  logoItem: { width: 72, alignItems: "center", gap: 6 },
-  logoName: { fontSize: 11, color: COLORS.muted, textAlign: "center" },
   teaserBody: { flex: 1, paddingRight: 10 },
   teaserCta: { fontSize: 14, fontWeight: "600", color: COLORS.primaryDark, marginTop: 8 },
   content: { padding: 20, paddingBottom: 40 },

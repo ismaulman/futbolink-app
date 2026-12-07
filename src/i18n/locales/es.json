@@ -1423,10 +1423,5 @@
   "pp.careerEmptyOwn": "Agregá los clubes en los que jugaste desde Editar perfil.",
   "pp.photos": "Fotos",
   "pp.physical": "Físico",
-  "pp.body": "Estructura física",
-  "home.latestSignings": "Últimos fichajes",
-  "home.free": "LIBRE",
-  "home.trust": "Clubes en FutboLink",
-  "success.from": "Venía de",
-  "success.to": "Firmó en"
+  "pp.body": "Estructura física"
 }
