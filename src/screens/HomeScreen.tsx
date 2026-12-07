@@ -11,6 +11,8 @@ import { COLORS, RADIUS, SHADOW } from "../theme";
 import { StatusPill } from "./MyApplicationsScreen";
 import { NotificationRow } from "./NotificationsScreen";
 import { MONTH_REVIEW } from "../growth";
+import { completeness } from "../profileProgress";
+import ProgressRing from "../components/ProgressRing";
 
 type Props = {
   offers: Offer[];
@@ -44,27 +46,6 @@ function Stat({ value, label }: { value: number; label: string }) {
       <Text style={styles.statLabel}>{label}</Text>
     </View>
   );
-}
-
-// Porcentaje de perfil completo y qué falta (como la barra de progreso de la web).
-function completeness(role: Role, name: string, profile: Profile) {
-  const items: { key: string; done: boolean }[] = [
-    { key: "photo", done: profile.hasPhoto },
-    { key: "name", done: name.trim().length >= 2 },
-    { key: "phone", done: profile.phone.trim() !== "" },
-    { key: "country", done: profile.nationality.trim() !== "" },
-    { key: "location", done: profile.location.trim() !== "" },
-    { key: "social", done: profile.social.trim() !== "" },
-  ];
-  if (role === "player") {
-    items.push(
-      { key: "position", done: profile.position !== "" },
-      { key: "body", done: profile.heightCm !== "" && profile.weightKg !== "" },
-      { key: "video", done: profile.videoUrls.length > 0 },
-    );
-  }
-  const done = items.filter((i) => i.done).length;
-  return { percent: Math.round((done / items.length) * 100), missing: items.filter((i) => !i.done) };
 }
 
 // Inicio: el resumen que muestra la web al entrar, según el tipo de cuenta.
@@ -111,18 +92,18 @@ export default function HomeScreen(props: Props) {
       </Animated.View>
 
       {percent < 100 && (
-        <PressableScale onPress={props.onEditProfile} style={styles.card}>
-          <View style={styles.cardTop}>
-            <Text style={styles.cardTitle}>{t("home.profileComplete", { percent })}</Text>
+        <Animated.View entering={FadeInDown.delay(160).duration(450)}>
+          <PressableScale onPress={props.onEditProfile} style={[styles.card, styles.progressCard]}>
+            <ProgressRing percent={percent} size={64} stroke={7} />
+            <View style={styles.teaserBody}>
+              <Text style={styles.cardTitle}>{t("wiz.continue")}</Text>
+              <Text style={styles.cardHint} numberOfLines={1}>
+                {missing.slice(0, 3).map((m) => t(`home.item_${m.key}`)).join(" · ")}
+              </Text>
+            </View>
             <Ionicons name="chevron-forward" size={18} color={COLORS.subtle} />
-          </View>
-          <View style={styles.track}>
-            <View style={[styles.fill, { width: `${percent}%` }]} />
-          </View>
-          <Text style={styles.cardHint}>
-            {t("home.missing", { items: missing.slice(0, 3).map((m) => t(`home.item_${m.key}`)).join(", ") })}
-          </Text>
-        </PressableScale>
+          </PressableScale>
+        </Animated.View>
       )}
 
       {isAgency ? (
@@ -268,9 +249,10 @@ const styles = StyleSheet.create({
     ...SHADOW.card,
   },
   planCard: { marginTop: 14 },
+  progressCard: { flexDirection: "row", alignItems: "center", gap: 14 },
   cardTop: { flexDirection: "row", alignItems: "center", justifyContent: "space-between" },
   cardTitle: { fontSize: 17, fontWeight: "600", color: COLORS.ink, marginTop: 2 },
-  cardHint: { fontSize: 13, color: COLORS.muted, marginTop: 8, lineHeight: 18 },
+  cardHint: { fontSize: 13, color: COLORS.muted, marginTop: 4, lineHeight: 18 },
   track: { height: 8, borderRadius: 4, backgroundColor: COLORS.divider, marginTop: 12, overflow: "hidden" },
   fill: { height: 8, borderRadius: 4, backgroundColor: COLORS.primary },
   sectionRow: { flexDirection: "row", alignItems: "center", justifyContent: "space-between", marginTop: 30, marginBottom: 6 },

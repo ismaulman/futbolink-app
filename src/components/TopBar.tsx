@@ -1,12 +1,15 @@
 import { Ionicons } from "@expo/vector-icons";
 import { StyleSheet, View } from "react-native";
 import PressableScale from "../ui/PressableScale";
+import Avatar from "./Avatar";
 import Text from "./AppText";
 import { COLORS, RADIUS } from "../theme";
 import { useTranslation } from "react-i18next";
 
 type Props = {
   initials: string;
+  name?: string;
+  photoUri?: string;
   onAvatar: () => void;
   onSearch: () => void;
   onMessages: () => void;
@@ -16,12 +19,12 @@ type Props = {
 };
 
 // Barra superior estilo LinkedIn: avatar, buscador y mensajes.
-export default function TopBar({ initials, onAvatar, onSearch, onMessages, unreadCount, onNotifications, notificationCount }: Props) {
+export default function TopBar({ initials, name, photoUri, onAvatar, onSearch, onMessages, unreadCount, onNotifications, notificationCount }: Props) {
   const { t } = useTranslation();
   return (
     <View style={styles.bar}>
       <PressableScale onPress={onAvatar} style={styles.avatar} accessibilityLabel={t("top.myProfile")}>
-        <Text style={styles.avatarText}>{initials}</Text>
+        {photoUri ? <Avatar name={name ?? initials} uri={photoUri} size={34} /> : <Text style={styles.avatarText}>{initials}</Text>}
       </PressableScale>
 
       <PressableScale onPress={onSearch} style={styles.search}>

@@ -370,6 +370,7 @@ export type Profile = {
   social: string; // red social o sitio web
   agencyName: string; // solo agencias
   hasPhoto: boolean;
+  photoUri: string; // foto de perfil elegida en el teléfono ("" = sin foto)
 };
 
 export const INITIAL_PROFILE: Profile = {
@@ -390,6 +391,7 @@ export const INITIAL_PROFILE: Profile = {
   social: "",
   agencyName: "",
   hasPhoto: false,
+  photoUri: "",
 };
 
 // Preferencias de notificación (PATCH /user/:id/notification-preferences).

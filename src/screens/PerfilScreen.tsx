@@ -1,6 +1,8 @@
 import { Ionicons } from "@expo/vector-icons";
 import { Pressable, ScrollView, StyleSheet, View } from "react-native";
 import Text from "../components/AppText";
+import Avatar from "../components/Avatar";
+import PressableScale from "../ui/PressableScale";
 import { ToolList, Tool } from "../components/ToolRow";
 import VideoList from "../components/VideoList";
 import { currentClub, sortCareer } from "../career";
@@ -46,12 +48,6 @@ function InfoRow({ label, value }: { label: string; value: string }) {
 // planas con divisores finos, sin cajas ni negritas pesadas.
 export default function PerfilScreen({ user, profile, appliedCount, onEdit, onSettings, verified, onVerify, onOpenPages, onOpenCV, onOpenRepresentation, extraTools = [] }: Props) {
   const { t } = useTranslation();
-  const initials = user.name
-    .split(" ")
-    .map((part) => part[0])
-    .slice(0, 2)
-    .join("")
-    .toUpperCase();
   // Staff y agencia muestran su puesto (si es "Otro", el texto que escribió).
   const roleLabel = user.puesto
     ? t(`puesto.${user.puesto}`, { defaultValue: user.puesto })
@@ -71,9 +67,14 @@ export default function PerfilScreen({ user, profile, appliedCount, onEdit, onSe
       </View>
 
       <View style={styles.headerRow}>
-        <View style={styles.avatar}>
-          <Text style={styles.avatarText}>{initials}</Text>
-        </View>
+        <PressableScale onPress={onEdit} scaleTo={0.95} style={styles.avatarWrap}>
+          <Avatar name={user.name} uri={profile.photoUri} size={88} />
+          {!profile.photoUri && (
+            <View style={styles.avatarAdd}>
+              <Ionicons name="add" size={16} color={COLORS.white} />
+            </View>
+          )}
+        </PressableScale>
         <View style={styles.statsRow}>
           <Stat value={String(MY_PROFILE.views)} label={t("profile.views")} />
           <Stat value={String(MY_PROFILE.videoPlays)} label={t("profile.videos")} />
@@ -243,17 +244,20 @@ const styles = StyleSheet.create({
     paddingHorizontal: 16,
     gap: 20,
   },
-  avatar: {
-    width: 84,
-    height: 84,
-    borderRadius: 42,
-    backgroundColor: COLORS.primarySoft,
-    borderWidth: 1,
-    borderColor: COLORS.primaryBorder,
+  avatarWrap: { width: 88, height: 88 },
+  avatarAdd: {
+    position: "absolute",
+    right: 0,
+    bottom: 0,
+    width: 28,
+    height: 28,
+    borderRadius: 14,
+    backgroundColor: COLORS.primary,
+    borderWidth: 3,
+    borderColor: COLORS.white,
     alignItems: "center",
     justifyContent: "center",
   },
-  avatarText: { fontSize: 30, fontWeight: "400", color: COLORS.primaryDark },
   statsRow: { flex: 1, flexDirection: "row", justifyContent: "space-around" },
   stat: { alignItems: "center" },
   statValue: { fontSize: 18, fontWeight: "500", color: COLORS.ink },

@@ -136,6 +136,7 @@ export default function App() {
   const [reportPlayerId, setReportPlayerId] = useState<string | null>(null);
   const [compareIds, setCompareIds] = useState<string[]>([]);
   const [clubNeeds, setClubNeeds] = useState<ClubNeeds | null>(null);
+  const [editStart, setEditStart] = useState<"photo" | null>(null);
 
   const apply = (offerId: string) => {
     if (!appliedIds.includes(offerId)) feedback.success();
@@ -601,11 +602,14 @@ export default function App() {
         name={user.name}
         role={user.role}
         profile={profile}
-        onBack={() => setOverlay(null)}
+        startAt={editStart ?? undefined}
+        onBack={() => {
+          setEditStart(null);
+          setOverlay(null);
+        }}
         onSave={(name, next) => {
           setUser({ ...user, name });
           setProfile(next);
-          setOverlay(null);
         }}
       />
     );
@@ -768,7 +772,10 @@ export default function App() {
         name={user.name}
         profile={profile}
         status={verification}
-        onAddPhoto={() => setProfile((p) => ({ ...p, hasPhoto: true }))}
+        onAddPhoto={() => {
+          setEditStart("photo");
+          setOverlay("edit");
+        }}
         onEditProfile={() => setOverlay("edit")}
         onRequest={() => setVerification("pending")}
         onSimulateApproval={() => setVerification("verified")}
@@ -918,6 +925,8 @@ export default function App() {
           {!selectedOffer && !selectedPlayer && !overlay && tab !== "perfil" && (
             <TopBar
               initials={initials}
+              photoUri={profile.photoUri}
+              name={user.name}
               onAvatar={() => changeTab("perfil")}
               onSearch={() => changeTab("buscar")}
               onMessages={() => {
@@ -939,7 +948,7 @@ export default function App() {
           </Animated.View>
           {depth > 0 && <View style={styles.edge} {...edgeSwipe.panHandlers} />}
         </SafeAreaView>
-        <TabBar active={tab} onChange={changeTab} showPanel={user.role !== "player"} />
+        {overlay !== "edit" && <TabBar active={tab} onChange={changeTab} showPanel={user.role !== "player"} />}
       </View>
     </SafeAreaProvider>
   );
