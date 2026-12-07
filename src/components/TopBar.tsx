@@ -1,5 +1,6 @@
 import { Ionicons } from "@expo/vector-icons";
-import { Pressable, StyleSheet, View } from "react-native";
+import { StyleSheet, View } from "react-native";
+import PressableScale from "../ui/PressableScale";
 import Text from "./AppText";
 import { COLORS, RADIUS } from "../theme";
 import { useTranslation } from "react-i18next";
@@ -19,32 +20,32 @@ export default function TopBar({ initials, onAvatar, onSearch, onMessages, unrea
   const { t } = useTranslation();
   return (
     <View style={styles.bar}>
-      <Pressable onPress={onAvatar} style={styles.avatar} accessibilityLabel={t("top.myProfile")}>
+      <PressableScale onPress={onAvatar} style={styles.avatar} accessibilityLabel={t("top.myProfile")}>
         <Text style={styles.avatarText}>{initials}</Text>
-      </Pressable>
+      </PressableScale>
 
-      <Pressable onPress={onSearch} style={styles.search}>
+      <PressableScale onPress={onSearch} style={styles.search}>
         <Ionicons name="search-outline" size={16} color={COLORS.muted} />
         <Text style={styles.searchText}>{t("top.search")}</Text>
-      </Pressable>
+      </PressableScale>
 
-      <Pressable onPress={onNotifications} hitSlop={10} accessibilityLabel={t("notif.title")}>
+      <PressableScale onPress={onNotifications} hitSlop={10} accessibilityLabel={t("notif.title")}>
         <Ionicons name="notifications-outline" size={24} color={COLORS.ink} />
         {notificationCount > 0 && (
           <View style={styles.badge}>
             <Text style={styles.badgeText}>{notificationCount}</Text>
           </View>
         )}
-      </Pressable>
+      </PressableScale>
 
-      <Pressable onPress={onMessages} hitSlop={10} accessibilityLabel={t("top.messages")}>
+      <PressableScale onPress={onMessages} hitSlop={10} accessibilityLabel={t("top.messages")}>
         <Ionicons name="chatbubble-ellipses-outline" size={24} color={COLORS.ink} />
         {unreadCount > 0 && (
           <View style={styles.badge}>
             <Text style={styles.badgeText}>{unreadCount}</Text>
           </View>
         )}
-      </Pressable>
+      </PressableScale>
     </View>
   );
 }
@@ -57,8 +58,8 @@ const styles = StyleSheet.create({
     paddingHorizontal: 16,
     paddingVertical: 8,
     backgroundColor: COLORS.white,
-    borderBottomWidth: 1,
-    borderBottomColor: COLORS.divider,
+    borderBottomWidth: StyleSheet.hairlineWidth,
+    borderBottomColor: COLORS.border,
   },
   avatar: {
     width: 34,
@@ -73,13 +74,13 @@ const styles = StyleSheet.create({
   avatarText: { fontSize: 13, color: COLORS.primaryDark, fontWeight: "500" },
   search: {
     flex: 1,
-    height: 36,
+    height: 40,
+    borderRadius: 20,
     flexDirection: "row",
     alignItems: "center",
     gap: 8,
-    paddingHorizontal: 12,
-    borderRadius: RADIUS.sm,
-    backgroundColor: COLORS.divider,
+    paddingHorizontal: 14,
+    backgroundColor: COLORS.surface,
   },
   badge: {
     position: "absolute",
@@ -93,6 +94,6 @@ const styles = StyleSheet.create({
     alignItems: "center",
     justifyContent: "center",
   },
-  badgeText: { fontSize: 11, color: COLORS.white },
+  badgeText: { fontSize: 11, fontWeight: "600", color: COLORS.white },
   searchText: { fontSize: 14, color: COLORS.muted },
 });

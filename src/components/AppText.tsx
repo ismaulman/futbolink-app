@@ -7,8 +7,10 @@ export default function AppText({ style, ...props }: TextProps) {
   const flat = StyleSheet.flatten(style) ?? {};
   const weight = String(flat.fontWeight ?? "400");
   const fontFamily =
-    weight === "600" || weight === "700" || weight === "800" || weight === "bold"
-      ? FONT.semibold
+    weight === "700" || weight === "800" || weight === "900" || weight === "bold"
+      ? FONT.bold
+      : weight === "600"
+        ? FONT.semibold
       : weight === "500"
         ? FONT.medium
         : FONT.regular;

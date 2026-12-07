@@ -2,12 +2,15 @@ import {
   Inter_400Regular,
   Inter_500Medium,
   Inter_600SemiBold,
+  Inter_700Bold,
   useFonts,
 } from "@expo-google-fonts/inter";
 import { StatusBar } from "expo-status-bar";
 import { useTranslation } from "react-i18next";
-import { useState } from "react";
-import { StyleSheet, View } from "react-native";
+import { useEffect, useRef, useState } from "react";
+import { BackHandler, PanResponder, StyleSheet, View } from "react-native";
+import Animated, { FadeIn, SlideInLeft, SlideInRight } from "react-native-reanimated";
+import { feedback, haptic } from "./src/ui/feedback";
 import { SafeAreaProvider, SafeAreaView } from "react-native-safe-area-context";
 import "./src/i18n";
 import i18n from "./src/i18n";
@@ -92,6 +95,7 @@ export default function App() {
     Inter_400Regular,
     Inter_500Medium,
     Inter_600SemiBold,
+    Inter_700Bold,
   });
   const { t } = useTranslation();
   const [user, setUser] = useState<User | null>(null);
@@ -134,12 +138,14 @@ export default function App() {
   const [clubNeeds, setClubNeeds] = useState<ClubNeeds | null>(null);
 
   const apply = (offerId: string) => {
+    if (!appliedIds.includes(offerId)) feedback.success();
     setAppliedIds((current) =>
       current.includes(offerId) ? current : [...current, offerId],
     );
   };
 
   const toggleSave = (offerId: string) => {
+    feedback.toggled();
     setSavedIds((current) =>
       current.includes(offerId)
         ? current.filter((id) => id !== offerId)
@@ -148,6 +154,7 @@ export default function App() {
   };
 
   const toggleSavePlayer = (playerId: string) => {
+    feedback.toggled();
     setSavedPlayerIds((current) =>
       current.includes(playerId)
         ? current.filter((id) => id !== playerId)
@@ -291,6 +298,56 @@ export default function App() {
     setPrefs(INITIAL_PREFS);
   };
 
+  // ---------------------------------------------------------------- navegación
+  // Profundidad de la pantalla actual: 0 = pestaña, 1 = sección, 2 = detalle.
+  const depth = selectedPlayer || selectedOffer || openThreadId || activeOfferId ? 2 : overlay ? 1 : 0;
+  const screenKey = selectedPlayer
+    ? "player:" + selectedPlayer.id
+    : selectedOffer
+      ? "offer:" + selectedOffer.id
+      : openThreadId
+        ? "thread:" + openThreadId
+        : activeOfferId
+          ? "cand:" + activeOfferId
+          : overlay
+            ? "ov:" + overlay
+            : "tab:" + tab;
+  const nav = useRef<{ key: string; depth: number; entering: FadeIn | SlideInRight | SlideInLeft }>({ key: screenKey, depth, entering: FadeIn.duration(200) });
+  if (nav.current.key !== screenKey) {
+    // Hacia adentro entra desde la derecha, hacia atrás desde la izquierda; entre pestañas, fundido.
+    const from = nav.current.depth;
+    const entering =
+      depth > from ? SlideInRight.duration(280) : depth < from ? SlideInLeft.duration(260) : depth === 0 ? FadeIn.duration(200) : SlideInRight.duration(280);
+    nav.current = { key: screenKey, depth, entering };
+  }
+  const entering = nav.current.entering;
+
+  // Volver un nivel (gesto desde el borde izquierdo y botón atrás de Android).
+  const goBackRef = useRef<() => boolean>(() => false);
+  goBackRef.current = () => {
+    if (openThreadId) setOpenThreadId(null);
+    else if (selectedPlayer) setSelectedPlayer(null);
+    else if (selectedOffer) setSelectedOffer(null);
+    else if (activeOfferId) setActiveOfferId(null);
+    else if (overlay) setOverlay(null);
+    else return false;
+    return true;
+  };
+  useEffect(() => {
+    const sub = BackHandler.addEventListener("hardwareBackPress", () => goBackRef.current());
+    return () => sub.remove();
+  }, []);
+  const edgeSwipe = useRef(
+    PanResponder.create({
+      onMoveShouldSetPanResponder: (_, g) => g.dx > 12 && Math.abs(g.dy) < 20,
+      onPanResponderRelease: (_, g) => {
+        if (g.dx > 70 || g.vx > 0.6) {
+          if (goBackRef.current()) haptic.tap();
+        }
+      },
+    }),
+  ).current;
+
   if (!fontsLoaded) {
     return <View style={styles.root} />;
   }
@@ -299,7 +356,7 @@ export default function App() {
     return (
       <SafeAreaProvider>
         <StatusBar style="dark" />
-        <SafeAreaView style={styles.root}>
+        <View style={styles.root}>
           <AuthScreen
             onSubmit={(next) => {
               setUser(next);
@@ -311,7 +368,7 @@ export default function App() {
               }));
             }}
           />
-        </SafeAreaView>
+        </View>
       </SafeAreaProvider>
     );
   }
@@ -339,6 +396,7 @@ export default function App() {
         proposalSent={proposalIds.includes(selectedPlayer.id)}
         onToggleSave={() => toggleSavePlayer(selectedPlayer.id)}
         onSendProposal={() => {
+          feedback.sent();
           if (proposalIds.includes(selectedPlayer.id)) return;
           setProposalIds((c) => [...c, selectedPlayer.id]);
           setThreads((c) => [
@@ -384,7 +442,10 @@ export default function App() {
       <ThreadScreen
         thread={openThreadData}
         onBack={() => setOpenThreadId(null)}
-        onSend={(text) => addMessage(openThreadData.id, { body: text })}
+        onSend={(text) => {
+          feedback.sent();
+          addMessage(openThreadData.id, { body: text });
+        }}
         onCounter={(text) =>
           addMessage(openThreadData.id, { body: i18n.t("messages.counterPrefix") + text })
         }
@@ -449,6 +510,7 @@ export default function App() {
           draft: offerToDraft(publishedOffers.find((o) => o.id === m.id), m),
         }))}
         onPublish={(draft) => {
+          feedback.success();
           if (editing) {
             const updated = buildOffer(editing.id, draft);
             setMyOffers((c) => c.map((o) => (o.id === editing.id ? { ...o, type: draft.type, title: updated.title } : o)));
@@ -872,7 +934,10 @@ export default function App() {
               notificationCount={notifications.filter((n) => n.audience === myAudience && !n.read).length}
             />
           )}
-          {content}
+          <Animated.View key={screenKey} entering={entering} style={styles.content}>
+            {content}
+          </Animated.View>
+          {depth > 0 && <View style={styles.edge} {...edgeSwipe.panHandlers} />}
         </SafeAreaView>
         <TabBar active={tab} onChange={changeTab} showPanel={user.role !== "player"} />
       </View>
@@ -883,4 +948,6 @@ export default function App() {
 const styles = StyleSheet.create({
   root: { flex: 1, backgroundColor: COLORS.background },
   content: { flex: 1 },
+  // Franja invisible del borde izquierdo para el gesto de "volver" (como en iOS).
+  edge: { position: "absolute", left: 0, top: 0, bottom: 0, width: 22 },
 });

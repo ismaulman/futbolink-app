@@ -1,10 +1,13 @@
 import { Ionicons } from "@expo/vector-icons";
-import { ComponentProps } from "react";
-import { Pressable, StyleSheet, View } from "react-native";
-import Text from "./AppText";
+import { BlurView } from "expo-blur";
+import { ComponentProps, useEffect, useState } from "react";
+import { Platform, Pressable, StyleSheet, View } from "react-native";
+import Animated, { useAnimatedStyle, useSharedValue, withSequence, withSpring, withTiming } from "react-native-reanimated";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
-import { COLORS } from "../theme";
 import { useTranslation } from "react-i18next";
+import { COLORS } from "../theme";
+import { haptic } from "../ui/feedback";
+import Text from "./AppText";
 
 export type TabKey = "inicio" | "mercado" | "buscar" | "panel" | "perfil";
 
@@ -24,48 +27,88 @@ type Props = {
   showPanel: boolean;
 };
 
+const SPRING = { damping: 18, stiffness: 220, mass: 0.8 };
+
+function TabIcon({ tab, active }: { tab: (typeof TABS)[number]; active: boolean }) {
+  const scale = useSharedValue(1);
+  useEffect(() => {
+    if (active) scale.value = withSequence(withTiming(0.82, { duration: 90 }), withSpring(1, { damping: 9, stiffness: 300 }));
+  }, [active, scale]);
+  const anim = useAnimatedStyle(() => ({ transform: [{ scale: scale.value }] }));
+  return (
+    <Animated.View style={anim}>
+      <Ionicons name={active ? tab.iconActive : tab.icon} size={24} color={active ? COLORS.primaryDark : COLORS.subtle} />
+    </Animated.View>
+  );
+}
+
+// Barra de abajo: fondo translúcido con desenfoque (iOS), una píldora verde suave que
+// se desliza hasta la pestaña activa, el ícono "rebota" y el teléfono vibra al cambiar.
 export default function TabBar({ active, onChange, showPanel }: Props) {
   const { t } = useTranslation();
   const insets = useSafeAreaInsets();
+  const tabs = TABS.filter((tab) => showPanel || tab.key !== "panel");
+  const [width, setWidth] = useState(0);
+  const tabW = width / tabs.length;
+  const index = Math.max(0, tabs.findIndex((tab) => tab.key === active));
+  const x = useSharedValue(0);
 
-  return (
-    <View style={[styles.bar, { paddingBottom: Math.max(insets.bottom, 8) }]}>
-      {TABS.filter((tab) => showPanel || tab.key !== "panel").map((tab) => {
+  useEffect(() => {
+    if (tabW > 0) x.value = withSpring(index * tabW, SPRING);
+  }, [index, tabW, x]);
+
+  const pill = useAnimatedStyle(() => ({ transform: [{ translateX: x.value }] }));
+
+  const inner = (
+    <View style={styles.row} onLayout={(e) => setWidth(e.nativeEvent.layout.width)}>
+      {tabW > 0 && (
+        <Animated.View style={[styles.pillWrap, { width: tabW }, pill]} pointerEvents="none">
+          <View style={styles.pill} />
+        </Animated.View>
+      )}
+      {tabs.map((tab) => {
         const isActive = tab.key === active;
         return (
           <Pressable
             key={tab.key}
-            onPress={() => onChange(tab.key)}
+            onPress={() => {
+              if (!isActive) haptic.select();
+              onChange(tab.key);
+            }}
             style={styles.tab}
+            accessibilityRole="tab"
+            accessibilityState={{ selected: isActive }}
+            accessibilityLabel={t(tab.label)}
           >
-            <Ionicons
-              name={isActive ? tab.iconActive : tab.icon}
-              size={22}
-              color={isActive ? COLORS.primary : COLORS.subtle}
-            />
-            <Text style={[styles.label, isActive && styles.labelActive]}>
-              {t(tab.label)}
-            </Text>
+            <TabIcon tab={tab} active={isActive} />
+            <Text style={[styles.label, isActive && styles.labelActive]}>{t(tab.label)}</Text>
           </Pressable>
         );
       })}
     </View>
   );
+
+  const pad = { paddingBottom: Math.max(insets.bottom - 6, 8) };
+  return Platform.OS === "ios" ? (
+    <BlurView intensity={80} tint="systemChromeMaterialLight" style={[styles.bar, pad]}>
+      {inner}
+    </BlurView>
+  ) : (
+    <View style={[styles.bar, styles.solid, pad]}>{inner}</View>
+  );
 }
 
 const styles = StyleSheet.create({
   bar: {
-    flexDirection: "row",
-    backgroundColor: COLORS.white,
-    borderTopWidth: 1,
+    borderTopWidth: StyleSheet.hairlineWidth,
     borderTopColor: COLORS.border,
-    paddingTop: 8,
+    paddingTop: 6,
   },
-  tab: {
-    flex: 1,
-    alignItems: "center",
-    gap: 3,
-  },
-  label: { fontSize: 11, color: COLORS.muted, fontWeight: "500" },
-  labelActive: { color: COLORS.primary },
+  solid: { backgroundColor: COLORS.white },
+  row: { flexDirection: "row" },
+  pillWrap: { position: "absolute", top: 0, bottom: 0, left: 0, alignItems: "center" },
+  pill: { width: 58, height: 32, borderRadius: 16, backgroundColor: COLORS.primarySoft },
+  tab: { flex: 1, alignItems: "center", gap: 2, paddingTop: 4 },
+  label: { fontSize: 11, color: COLORS.subtle, fontWeight: "500" },
+  labelActive: { color: COLORS.primaryDark, fontWeight: "600" },
 });

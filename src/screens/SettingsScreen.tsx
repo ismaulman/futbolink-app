@@ -1,6 +1,7 @@
 import { Ionicons } from "@expo/vector-icons";
 import { useState } from "react";
 import { Pressable, ScrollView, StyleSheet, Switch, View } from "react-native";
+import { feedback, haptic, hapticsEnabled, setHapticsEnabled, setSoundsEnabled, soundsEnabled } from "../ui/feedback";
 import { useTranslation } from "react-i18next";
 import Text from "../components/AppText";
 import ScreenHeader from "../components/ScreenHeader";
@@ -80,6 +81,8 @@ export default function SettingsScreen({
   onBack,
 }: Props) {
   const { t } = useTranslation();
+  const [sounds, setSounds] = useState(soundsEnabled());
+  const [haptics, setHaptics] = useState(hapticsEnabled());
   const [confirmDelete, setConfirmDelete] = useState(false);
 
   return (
@@ -116,6 +119,28 @@ export default function SettingsScreen({
           description={t("settings.notifyAlertsDesc")}
           value={prefs.emailNotifyTalentAlerts}
           onChange={(v) => onPrefsChange({ ...prefs, emailNotifyTalentAlerts: v })}
+        />
+
+        <Text style={styles.section}>{t("settings.feel")}</Text>
+        <ToggleRow
+          title={t("settings.sounds")}
+          description={t("settings.soundsDesc")}
+          value={sounds}
+          onChange={(v) => {
+            setSoundsEnabled(v);
+            setSounds(v);
+            if (v) feedback.success();
+          }}
+        />
+        <ToggleRow
+          title={t("settings.haptics")}
+          description={t("settings.hapticsDesc")}
+          value={haptics}
+          onChange={(v) => {
+            setHapticsEnabled(v);
+            setHaptics(v);
+            if (v) haptic.success();
+          }}
         />
 
         <Text style={styles.section}>{t("settings.account")}</Text>

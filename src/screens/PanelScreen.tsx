@@ -1,11 +1,13 @@
 import { Ionicons } from "@expo/vector-icons";
+import { LinearGradient } from "expo-linear-gradient";
 import { Pressable, ScrollView, StyleSheet, View } from "react-native";
+import Button from "../ui/Button";
 import { useTranslation } from "react-i18next";
 import Text from "../components/AppText";
 import { ToolList, Tool } from "../components/ToolRow";
 import { Folder, MyOffer } from "../data";
 import { timeAgo } from "../i18n/format";
-import { COLORS, RADIUS } from "../theme";
+import { COLORS, RADIUS, SHADOW } from "../theme";
 
 type Props = {
   offers: MyOffer[];
@@ -50,19 +52,13 @@ export default function PanelScreen({
         <Text style={styles.heading}>{t("panel.title")}</Text>
       </View>
 
-      <View style={styles.stats}>
+      <LinearGradient colors={[COLORS.primary, COLORS.brand]} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={styles.stats}>
         <Stat value={offers.filter((o) => o.status === "ACTIVE").length} label={t("panel.activeOffers")} />
         <Stat value={allCandidates.length} label={t("panel.candidates")} />
         <Stat value={allCandidates.filter((c) => c.interested).length} label={t("panel.interested")} />
-      </View>
+      </LinearGradient>
 
-      <Pressable
-        onPress={onPublish}
-        style={({ pressed }) => [styles.publish, pressed && { opacity: 0.85 }]}
-      >
-        <Ionicons name="add" size={20} color={COLORS.white} />
-        <Text style={styles.publishText}>{t("panel.publish")}</Text>
-      </Pressable>
+      <Button title={t("panel.publish")} icon="add" variant="outline" onPress={onPublish} style={styles.publish} />
 
       <Text style={styles.section}>{t("panel.myOffers")}</Text>
       {offers.length === 0 ? (
@@ -112,32 +108,21 @@ export default function PanelScreen({
 }
 
 const styles = StyleSheet.create({
-  content: { padding: 16, paddingBottom: 32 },
+  content: { padding: 20, paddingBottom: 40 },
   titleRow: { marginBottom: 4 },
-  heading: { fontSize: 22, fontWeight: "500", color: COLORS.ink },
+  heading: { fontSize: 30, fontWeight: "700", color: COLORS.ink, letterSpacing: -0.8 },
   stats: {
     flexDirection: "row",
-    marginTop: 14,
-    paddingVertical: 14,
-    borderTopWidth: 1,
-    borderBottomWidth: 1,
-    borderColor: COLORS.divider,
+    marginTop: 16,
+    paddingVertical: 20,
+    borderRadius: RADIUS.lg,
+    ...SHADOW.float,
   },
   stat: { flex: 1, alignItems: "center" },
-  statValue: { fontSize: 22, fontWeight: "500", color: COLORS.ink },
-  statLabel: { fontSize: 12, color: COLORS.muted, marginTop: 2 },
-  publish: {
-    marginTop: 16,
-    height: 44,
-    borderRadius: RADIUS.sm,
-    backgroundColor: COLORS.primary,
-    flexDirection: "row",
-    alignItems: "center",
-    justifyContent: "center",
-    gap: 6,
-  },
-  publishText: { fontSize: 15, fontWeight: "500", color: COLORS.white },
-  section: { fontSize: 16, fontWeight: "500", color: COLORS.ink, marginTop: 24, marginBottom: 4 },
+  statValue: { fontSize: 30, fontWeight: "700", color: COLORS.white, letterSpacing: -0.5 },
+  statLabel: { fontSize: 12, fontWeight: "500", color: COLORS.primaryBorder, marginTop: 2 },
+  publish: { marginTop: 16 },
+  section: { fontSize: 20, fontWeight: "700", color: COLORS.ink, letterSpacing: -0.4, marginTop: 30, marginBottom: 6 },
   empty: { fontSize: 14, color: COLORS.muted, marginTop: 8 },
   list: { borderTopWidth: 1, borderTopColor: COLORS.divider },
   row: {
@@ -150,6 +135,6 @@ const styles = StyleSheet.create({
   },
   rowPressed: { backgroundColor: COLORS.surface },
   rowBody: { flex: 1 },
-  rowTitle: { fontSize: 15, color: COLORS.ink },
+  rowTitle: { fontSize: 16, fontWeight: "500", color: COLORS.ink },
   rowMeta: { fontSize: 13, color: COLORS.muted, marginTop: 2 },
 });

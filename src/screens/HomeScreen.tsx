@@ -1,10 +1,13 @@
 import { Ionicons } from "@expo/vector-icons";
-import { Pressable, ScrollView, StyleSheet, View } from "react-native";
+import { LinearGradient } from "expo-linear-gradient";
+import { ScrollView, StyleSheet, View } from "react-native";
+import Animated, { FadeInDown } from "react-native-reanimated";
+import PressableScale from "../ui/PressableScale";
 import { useTranslation } from "react-i18next";
 import Text from "../components/AppText";
 import { ApplicationStatus, AppNotification, MyOffer, Offer, Plans, Profile, Role, User } from "../data";
 import { timeAgo } from "../i18n/format";
-import { COLORS, RADIUS } from "../theme";
+import { COLORS, RADIUS, SHADOW } from "../theme";
 import { StatusPill } from "./MyApplicationsScreen";
 import { NotificationRow } from "./NotificationsScreen";
 import { MONTH_REVIEW } from "../growth";
@@ -89,7 +92,8 @@ export default function HomeScreen(props: Props) {
       </View>
       <Text style={styles.subtitle}>{t(isAgency ? "home.subtitleAgency" : "home.subtitleSeeker")}</Text>
 
-      <View style={styles.stats}>
+      <Animated.View entering={FadeInDown.delay(80).duration(450)}>
+      <LinearGradient colors={[COLORS.primary, COLORS.brand]} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={styles.stats}>
         {isAgency ? (
           <>
             <Stat value={myOffers.filter((o) => o.status === "ACTIVE").length} label={t("panel.activeOffers")} />
@@ -103,10 +107,11 @@ export default function HomeScreen(props: Props) {
             <Stat value={notifications.filter((n) => n.type === "APPLICATION_INTEREST").length} label={t("panel.interested")} />
           </>
         )}
-      </View>
+      </LinearGradient>
+      </Animated.View>
 
       {percent < 100 && (
-        <Pressable onPress={props.onEditProfile} style={styles.card}>
+        <PressableScale onPress={props.onEditProfile} style={styles.card}>
           <View style={styles.cardTop}>
             <Text style={styles.cardTitle}>{t("home.profileComplete", { percent })}</Text>
             <Ionicons name="chevron-forward" size={18} color={COLORS.subtle} />
@@ -117,20 +122,20 @@ export default function HomeScreen(props: Props) {
           <Text style={styles.cardHint}>
             {t("home.missing", { items: missing.slice(0, 3).map((m) => t(`home.item_${m.key}`)).join(", ") })}
           </Text>
-        </Pressable>
+        </PressableScale>
       )}
 
       {isAgency ? (
         <>
           <View style={styles.sectionRow}>
             <Text style={styles.section}>{t("panel.myOffers")}</Text>
-            <Pressable onPress={props.onPublish} hitSlop={8}>
+            <PressableScale onPress={props.onPublish} hitSlop={8}>
               <Text style={styles.link}>{t("panel.publish")}</Text>
-            </Pressable>
+            </PressableScale>
           </View>
           {myOffers.length === 0 && <Text style={styles.empty}>{t("panel.noOffers")}</Text>}
           {myOffers.slice(0, 3).map((offer) => (
-            <Pressable key={offer.id} onPress={() => props.onOpenMyOffer(offer)} style={styles.row}>
+            <PressableScale key={offer.id} onPress={() => props.onOpenMyOffer(offer)} style={styles.row}>
               <View style={styles.rowBody}>
                 <Text style={styles.rowTitle} numberOfLines={1}>
                   {offer.title}
@@ -140,7 +145,7 @@ export default function HomeScreen(props: Props) {
                 </Text>
               </View>
               <Ionicons name="chevron-forward" size={18} color={COLORS.subtle} />
-            </Pressable>
+            </PressableScale>
           ))}
           <Text style={styles.cardHint}>{t("home.credits", { count: props.creditsLeft })}</Text>
         </>
@@ -148,15 +153,15 @@ export default function HomeScreen(props: Props) {
         <>
           <View style={styles.sectionRow}>
             <Text style={styles.section}>{t("home.sent")}</Text>
-            <Pressable onPress={applied.length ? props.onOpenApplications : props.onSearchOffers} hitSlop={8}>
+            <PressableScale onPress={applied.length ? props.onOpenApplications : props.onSearchOffers} hitSlop={8}>
               <Text style={styles.link}>{applied.length ? t("home.seeAllApps") : t("home.searchOffers")}</Text>
-            </Pressable>
+            </PressableScale>
           </View>
           {applied.length === 0 ? (
             <Text style={styles.empty}>{t("home.noApplications")}</Text>
           ) : (
             applied.slice(0, 5).map((offer) => (
-              <Pressable key={offer.id} onPress={() => props.onOpenOffer(offer)} style={styles.row}>
+              <PressableScale key={offer.id} onPress={() => props.onOpenOffer(offer)} style={styles.row}>
                 <View style={styles.rowBody}>
                   <Text style={styles.rowTitle} numberOfLines={1}>
                     {offer.title}
@@ -167,7 +172,7 @@ export default function HomeScreen(props: Props) {
                 </View>
                 <StatusPill status={props.appStatuses[offer.id] ?? "PENDING"} />
                 <Ionicons name="chevron-forward" size={18} color={COLORS.subtle} />
-              </Pressable>
+              </PressableScale>
             ))
           )}
         </>
@@ -175,16 +180,16 @@ export default function HomeScreen(props: Props) {
 
       <View style={styles.sectionRow}>
         <Text style={styles.section}>{t("home.recentNotices")}</Text>
-        <Pressable onPress={props.onOpenNotifications} hitSlop={8}>
+        <PressableScale onPress={props.onOpenNotifications} hitSlop={8}>
           <Text style={styles.link}>{t("home.seeAll")}</Text>
-        </Pressable>
+        </PressableScale>
       </View>
       {feed.length === 0 && <Text style={styles.empty}>{t("notif.empty")}</Text>}
       {feed.slice(0, 4).map((item) => (
         <NotificationRow key={item.id} item={item} />
       ))}
 
-      <Pressable onPress={props.onOpenPlan} style={[styles.card, styles.planCard]}>
+      <PressableScale onPress={props.onOpenPlan} style={[styles.card, styles.planCard]}>
         <View style={styles.cardTop}>
           <View>
             <Text style={styles.cardHint}>{t("plan.title")}</Text>
@@ -192,10 +197,10 @@ export default function HomeScreen(props: Props) {
           </View>
           <Ionicons name="chevron-forward" size={18} color={COLORS.subtle} />
         </View>
-      </Pressable>
+      </PressableScale>
 
       {props.onOpenReview && (
-        <Pressable onPress={props.onOpenReview} style={[styles.card, styles.planCard]}>
+        <PressableScale onPress={props.onOpenReview} style={[styles.card, styles.planCard]}>
           <View style={styles.cardTop}>
             <View style={styles.teaserBody}>
               <Text style={styles.cardHint}>{t("month.teaserTitle")}</Text>
@@ -208,11 +213,11 @@ export default function HomeScreen(props: Props) {
             </View>
             <Ionicons name="stats-chart-outline" size={20} color={COLORS.primaryDark} />
           </View>
-        </Pressable>
+        </PressableScale>
       )}
 
       {props.onOpenTryouts && (
-        <Pressable onPress={props.onOpenTryouts} style={[styles.card, styles.planCard]}>
+        <PressableScale onPress={props.onOpenTryouts} style={[styles.card, styles.planCard]}>
           <View style={styles.cardTop}>
             <View style={styles.teaserBody}>
               <Text style={styles.cardHint}>{t("tryouts.kicker")}</Text>
@@ -220,10 +225,10 @@ export default function HomeScreen(props: Props) {
             </View>
             <Ionicons name="chevron-forward" size={18} color={COLORS.subtle} />
           </View>
-        </Pressable>
+        </PressableScale>
       )}
 
-      <Pressable onPress={props.onOpenSuccess} style={[styles.card, styles.planCard]}>
+      <PressableScale onPress={props.onOpenSuccess} style={[styles.card, styles.planCard]}>
         <View style={styles.cardTop}>
           <View>
             <Text style={styles.cardHint}>{t("success.badge")}</Text>
@@ -231,55 +236,56 @@ export default function HomeScreen(props: Props) {
           </View>
           <Ionicons name="chevron-forward" size={18} color={COLORS.subtle} />
         </View>
-      </Pressable>
+      </PressableScale>
     </ScrollView>
   );
 }
 
 const styles = StyleSheet.create({
   teaserBody: { flex: 1, paddingRight: 10 },
-  teaserCta: { fontSize: 13, fontWeight: "500", color: COLORS.primaryDark, marginTop: 6 },
-  content: { padding: 16, paddingBottom: 32 },
+  teaserCta: { fontSize: 14, fontWeight: "600", color: COLORS.primaryDark, marginTop: 8 },
+  content: { padding: 20, paddingBottom: 40 },
   hello: { flexDirection: "row", alignItems: "center", gap: 6 },
-  heading: { fontSize: 22, fontWeight: "500", color: COLORS.ink },
-  subtitle: { fontSize: 13, color: COLORS.muted, marginTop: 4 },
+  heading: { fontSize: 30, fontWeight: "700", color: COLORS.ink, letterSpacing: -0.8 },
+  subtitle: { fontSize: 15, color: COLORS.muted, marginTop: 4 },
   stats: {
     flexDirection: "row",
-    marginTop: 16,
-    paddingVertical: 14,
-    borderTopWidth: 1,
-    borderBottomWidth: 1,
-    borderColor: COLORS.divider,
+    marginTop: 20,
+    paddingVertical: 20,
+    borderRadius: RADIUS.lg,
+    ...SHADOW.float,
   },
-  stat: { flex: 1, alignItems: "center" },
-  statValue: { fontSize: 22, fontWeight: "500", color: COLORS.ink },
-  statLabel: { fontSize: 12, color: COLORS.muted, marginTop: 2, textAlign: "center" },
+  stat: { flex: 1, alignItems: "center", paddingHorizontal: 4 },
+  statValue: { fontSize: 30, fontWeight: "700", color: COLORS.white, letterSpacing: -0.5 },
+  statLabel: { fontSize: 12, color: COLORS.primaryBorder, marginTop: 2, textAlign: "center", fontWeight: "500" },
   card: {
     marginTop: 16,
-    padding: 14,
+    padding: 18,
     borderRadius: RADIUS.md,
+    backgroundColor: COLORS.white,
     borderWidth: 1,
     borderColor: COLORS.border,
+    ...SHADOW.card,
   },
-  planCard: { marginTop: 24 },
+  planCard: { marginTop: 14 },
   cardTop: { flexDirection: "row", alignItems: "center", justifyContent: "space-between" },
-  cardTitle: { fontSize: 15, fontWeight: "500", color: COLORS.ink },
-  cardHint: { fontSize: 12, color: COLORS.muted, marginTop: 8, lineHeight: 17 },
-  track: { height: 6, borderRadius: 3, backgroundColor: COLORS.divider, marginTop: 10, overflow: "hidden" },
-  fill: { height: 6, borderRadius: 3, backgroundColor: COLORS.primary },
-  sectionRow: { flexDirection: "row", alignItems: "center", justifyContent: "space-between", marginTop: 24, marginBottom: 4 },
-  section: { fontSize: 16, fontWeight: "500", color: COLORS.ink },
-  link: { fontSize: 13, fontWeight: "500", color: COLORS.primaryDark },
-  empty: { fontSize: 14, color: COLORS.muted, marginTop: 8 },
+  cardTitle: { fontSize: 17, fontWeight: "600", color: COLORS.ink, marginTop: 2 },
+  cardHint: { fontSize: 13, color: COLORS.muted, marginTop: 8, lineHeight: 18 },
+  track: { height: 8, borderRadius: 4, backgroundColor: COLORS.divider, marginTop: 12, overflow: "hidden" },
+  fill: { height: 8, borderRadius: 4, backgroundColor: COLORS.primary },
+  sectionRow: { flexDirection: "row", alignItems: "center", justifyContent: "space-between", marginTop: 30, marginBottom: 6 },
+  section: { fontSize: 20, fontWeight: "700", color: COLORS.ink, letterSpacing: -0.4 },
+  link: { fontSize: 14, fontWeight: "600", color: COLORS.primaryDark },
+  empty: { fontSize: 15, color: COLORS.muted, marginTop: 8 },
   row: {
     flexDirection: "row",
     alignItems: "center",
     gap: 12,
-    paddingVertical: 12,
-    borderBottomWidth: 1,
-    borderBottomColor: COLORS.divider,
+    paddingVertical: 14,
+    borderBottomWidth: StyleSheet.hairlineWidth,
+    borderBottomColor: COLORS.border,
   },
   rowBody: { flex: 1 },
-  rowTitle: { fontSize: 15, color: COLORS.ink },
-  rowMeta: { fontSize: 13, color: COLORS.muted, marginTop: 2 },
+  rowTitle: { fontSize: 16, fontWeight: "500", color: COLORS.ink },
+  rowMeta: { fontSize: 13, color: COLORS.muted, marginTop: 3 },
 });

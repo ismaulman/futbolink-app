@@ -10,9 +10,12 @@ export const COLORS = {
   ink: "#10241a", // títulos y texto fuerte (nunca negro puro)
   muted: "#5c6b60", // texto secundario
   subtle: "#9ca3af", // placeholders, íconos inactivos
-  border: "#e5e7eb",
+  border: "#eceef0",
   divider: "#f3f4f6",
-  surface: "#f9fafb", // inputs y chips inactivos
+  surface: "#f5f6f7", // inputs y chips inactivos
+  black: "#000000", // botón "Continuar con Apple"
+  google: "#4285F4", // la "G" de Google
+  scrim: "rgba(16,36,26,0.04)",
   background: "#ffffff",
   white: "#ffffff",
   warning: "#f59e0b",
@@ -23,14 +26,37 @@ export const COLORS = {
 };
 
 export const RADIUS = {
-  sm: 8, // botones e inputs
-  md: 12, // tarjetas
-  pill: 999, // chips
+  sm: 12, // botones e inputs
+  md: 18, // tarjetas
+  lg: 28, // hojas y tarjetas grandes
+  pill: 999, // chips y botones principales
 };
+
+// Sombras suaves (estilo premium claro). En Android se usa elevation.
+export const SHADOW = {
+  card: {
+    shadowColor: "#0b1f14",
+    shadowOpacity: 0.06,
+    shadowRadius: 16,
+    shadowOffset: { width: 0, height: 6 },
+    elevation: 2,
+  },
+  float: {
+    shadowColor: "#0b1f14",
+    shadowOpacity: 0.12,
+    shadowRadius: 24,
+    shadowOffset: { width: 0, height: 10 },
+    elevation: 6,
+  },
+};
+
+// Duraciones de animación (ms).
+export const MOTION = { fast: 160, base: 260, slow: 420 };
 
 // Inter (la misma fuente de la web). Se carga en App.tsx.
 export const FONT = {
   regular: "Inter_400Regular",
   medium: "Inter_500Medium",
   semibold: "Inter_600SemiBold",
+  bold: "Inter_700Bold",
 };

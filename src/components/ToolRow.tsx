@@ -1,6 +1,7 @@
 import { Ionicons } from "@expo/vector-icons";
 import { ComponentProps } from "react";
-import { Pressable, StyleSheet, View } from "react-native";
+import { StyleSheet, View } from "react-native";
+import PressableScale from "../ui/PressableScale";
 import { COLORS } from "../theme";
 import Text from "./AppText";
 
@@ -15,14 +16,16 @@ export type Tool = {
 // Fila de acceso a una herramienta (Panel, Perfil): ícono, título, detalle y flecha.
 export default function ToolRow({ icon, title, meta, onPress }: Omit<Tool, "key">) {
   return (
-    <Pressable onPress={onPress} style={({ pressed }) => [styles.row, pressed && styles.pressed]}>
-      <Ionicons name={icon} size={22} color={COLORS.ink} />
+    <PressableScale onPress={onPress} scaleTo={0.98} style={styles.row}>
+      <View style={styles.iconBox}>
+        <Ionicons name={icon} size={20} color={COLORS.primaryDark} />
+      </View>
       <View style={styles.body}>
         <Text style={styles.title}>{title}</Text>
         {!!meta && <Text style={styles.meta}>{meta}</Text>}
       </View>
       <Ionicons name="chevron-forward" size={18} color={COLORS.subtle} />
-    </Pressable>
+    </PressableScale>
   );
 }
 
@@ -39,17 +42,18 @@ export function ToolList({ tools }: { tools: Tool[] }) {
 }
 
 const styles = StyleSheet.create({
-  list: { borderTopWidth: 1, borderTopColor: COLORS.divider },
+  list: { borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: COLORS.border },
+  iconBox: { width: 40, height: 40, borderRadius: 12, backgroundColor: COLORS.primarySoft, alignItems: "center", justifyContent: "center" },
   row: {
     flexDirection: "row",
     alignItems: "center",
     gap: 12,
     paddingVertical: 14,
-    borderBottomWidth: 1,
-    borderBottomColor: COLORS.divider,
+    borderBottomWidth: StyleSheet.hairlineWidth,
+    borderBottomColor: COLORS.border,
   },
   pressed: { backgroundColor: COLORS.surface },
   body: { flex: 1 },
-  title: { fontSize: 15, color: COLORS.ink },
+  title: { fontSize: 16, fontWeight: "500", color: COLORS.ink },
   meta: { fontSize: 13, color: COLORS.muted, marginTop: 2 },
 });
