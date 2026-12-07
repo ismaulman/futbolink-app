@@ -149,6 +149,7 @@ export default function App() {
   const [editStart, setEditStart] = useState<"photo" | null>(null);
   const [celebrate, setCelebrate] = useState<CelebrationData | null>(null);
   const [onboarding, setOnboarding] = useState(false);
+  const allOffersRef = useRef<Offer[]>([]);
   const [selectedLeague, setSelectedLeague] = useState<League | null>(null);
   const [selectedClub, setSelectedClub] = useState<Club | null>(null);
   const endCelebrate = useCallback(() => setCelebrate(null), []);
@@ -156,7 +157,8 @@ export default function App() {
   const apply = (offerId: string) => {
     if (!appliedIds.includes(offerId)) {
       feedback.success();
-      setCelebrate({ title: t("celebrate.appliedTitle"), subtitle: t("celebrate.appliedSub") });
+      const o = allOffersRef.current.find((x) => x.id === offerId);
+      setCelebrate({ title: t("celebrate.appliedTitle"), subtitle: o ? `${o.title} · ${o.club}` : t("celebrate.appliedSub") });
     }
     setAppliedIds((current) =>
       current.includes(offerId) ? current : [...current, offerId],
@@ -427,6 +429,7 @@ export default function App() {
   // Puede reclutar (Panel, buscar jugadores): agencias y cuerpo técnico que recluta o hace las dos cosas.
   const canRecruit = user.role === "agency" || (user.role === "staff" && user.intent !== "JOB");
   const allOffers = [...publishedOffers, ...MOCK_OFFERS];
+  allOffersRef.current = allOffers;
   const myAudience = user.role === "agency" ? "offerer" : "seeker";
   const initials = user.name
     .split(" ")
