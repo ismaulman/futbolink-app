@@ -7,7 +7,7 @@ import { tc } from "../i18n";
 import { COLORS, FONT, RADIUS } from "../theme";
 
 type Tab = "latest" | "views" | "loans" | "free";
-const TABS: Tab[] = ["latest", "views", "loans", "free"];
+const TABS: Tab[] = ["latest", "free"];
 
 // Fichajes confirmados por las dos partes: traspasos, cesiones y agentes libres.
 export default function FichajesScreen() {
@@ -64,7 +64,7 @@ export default function FichajesScreen() {
             <Text style={styles.type}>{t(`signings.type_${item.type}`)}</Text>
           </View>
           <Text style={styles.meta}>
-            {tc(item.position)} · {t("player.age", { count: item.age })}
+            {tc(item.position)}{item.age ? ` · ${t("player.age", { count: item.age })}` : ""}
           </Text>
           <Text style={styles.move}>
             {item.fromClub ?? t("signings.freeAgent")} → {item.toClub}

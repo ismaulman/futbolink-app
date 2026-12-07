@@ -933,6 +933,7 @@ export default function App() {
         onOpenNotifications={() => setOverlay("notifications")}
         onOpenApplications={() => setOverlay("applications")}
         onOpenSuccess={() => setOverlay("success")}
+        onOpenSignings={() => setOverlay("signings")}
         appStatuses={appStatuses}
         onOpenMyOffer={openOfferCandidates}
         onPublish={() => setOverlay("publish")}

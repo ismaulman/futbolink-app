@@ -1423,5 +1423,10 @@
   "pp.careerEmptyOwn": "Aggiungi i club in cui hai giocato da Modifica profilo.",
   "pp.photos": "Foto",
   "pp.physical": "Fisico",
-  "pp.body": "Struttura fisica"
+  "pp.body": "Struttura fisica",
+  "home.latestSignings": "Ultimi trasferimenti",
+  "home.free": "SVINC.",
+  "home.trust": "Club su FutboLink",
+  "success.from": "Proveniente da",
+  "success.to": "Ha firmato con"
 }
