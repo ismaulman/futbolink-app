@@ -17,6 +17,9 @@ export const COLORS = {
   google: "#4285F4", // la "G" de Google
   scrim: "rgba(16,36,26,0.04)",
   overlay: "rgba(16,36,26,0.35)", // fondo oscuro detrás de avisos
+  pitch: "#2f6b22", // cancha
+  pitchLine: "rgba(255,255,255,0.35)",
+  pitchSpot: "rgba(255,255,255,0.18)",
   background: "#ffffff",
   white: "#ffffff",
   warning: "#f59e0b",
