@@ -1,6 +1,7 @@
 import { Ionicons } from "@expo/vector-icons";
 import { Pressable, ScrollView, StyleSheet, View } from "react-native";
 import Text from "../components/AppText";
+import { ToolList, Tool } from "../components/ToolRow";
 import VideoList from "../components/VideoList";
 import { currentClub, sortCareer } from "../career";
 import { MY_PROFILE, Profile, User } from "../data";
@@ -19,6 +20,8 @@ type Props = {
   onOpenPages?: () => void;
   onOpenCV?: () => void;
   onOpenRepresentation?: () => void;
+  // Más accesos (invitar, tu mes…), al final de la lista de accesos.
+  extraTools?: Tool[];
 };
 
 function Stat({ value, label }: { value: string; label: string }) {
@@ -41,7 +44,7 @@ function InfoRow({ label, value }: { label: string; value: string }) {
 
 // Perfil estilo Instagram/LinkedIn: avatar + números arriba, datos en listas
 // planas con divisores finos, sin cajas ni negritas pesadas.
-export default function PerfilScreen({ user, profile, appliedCount, onEdit, onSettings, verified, onVerify, onOpenPages, onOpenCV, onOpenRepresentation }: Props) {
+export default function PerfilScreen({ user, profile, appliedCount, onEdit, onSettings, verified, onVerify, onOpenPages, onOpenCV, onOpenRepresentation, extraTools = [] }: Props) {
   const { t } = useTranslation();
   const initials = user.name
     .split(" ")
@@ -139,6 +142,12 @@ export default function PerfilScreen({ user, profile, appliedCount, onEdit, onSe
         </Pressable>
       )}
 
+      {extraTools.length > 0 && (
+        <View style={styles.extraTools}>
+          <ToolList tools={extraTools} />
+        </View>
+      )}
+
       {isPlayer ? (
         <>
           <Text style={styles.sectionTitle}>{t("profile.info")}</Text>
@@ -217,6 +226,7 @@ const styles = StyleSheet.create({
   },
   pagesBody: { flex: 1 },
   pagesTitle: { fontSize: 15, color: COLORS.ink },
+  extraTools: { marginTop: 16 },
   pagesSub: { fontSize: 12, color: COLORS.muted, marginTop: 2 },
   nameRow: { flexDirection: "row", alignItems: "center", gap: 6 },
   topRow: {

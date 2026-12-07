@@ -6,6 +6,7 @@ export const COLORS = {
   primarySoft: "#f0fdf4", // chips activos, fondo de íconos, avisos
   primaryBorder: "#bbf7d0",
   brand: "#3e7b26", // verde del logo: login y registro
+  onBrandLine: "rgba(255,255,255,0.2)", // separadores sobre fondo verde
   ink: "#10241a", // títulos y texto fuerte (nunca negro puro)
   muted: "#5c6b60", // texto secundario
   subtle: "#9ca3af", // placeholders, íconos inactivos

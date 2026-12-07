@@ -71,6 +71,8 @@ import PortfolioScreen from "./src/screens/PortfolioScreen";
 import PanelScreen from "./src/screens/PanelScreen";
 import PublishOfferScreen from "./src/screens/PublishOfferScreen";
 import ProposalsScreen from "./src/screens/ProposalsScreen";
+import InviteScreen from "./src/screens/InviteScreen";
+import ReviewScreen from "./src/screens/ReviewScreen";
 import { INITIAL_SENT_PROPOSALS } from "./src/proposals";
 import ExploreScreen from "./src/screens/ExploreScreen";
 import OfertaScreen from "./src/screens/OfertaScreen";
@@ -101,7 +103,7 @@ export default function App() {
   const [savedPlayerIds, setSavedPlayerIds] = useState<string[]>([]);
   const [proposalIds, setProposalIds] = useState<string[]>([]);
   const [overlay, setOverlay] = useState<
-    "edit" | "settings" | "messages" | "publish" | "candidates" | "folders" | "portfolio" | "match" | "plan" | "verification" | "pages" | "pageForm" | "pageDetail" | "notifications" | "applications" | "help" | "success" | "cv" | "representation" | "proposals" | null
+    "edit" | "settings" | "messages" | "publish" | "candidates" | "folders" | "portfolio" | "match" | "plan" | "verification" | "pages" | "pageForm" | "pageDetail" | "notifications" | "applications" | "help" | "success" | "cv" | "representation" | "proposals" | "invite" | "review" | null
   >(null);
   const [myOffers, setMyOffers] = useState<MyOffer[]>(INITIAL_MY_OFFERS);
   const [activeOfferId, setActiveOfferId] = useState<string | null>(null);
@@ -559,6 +561,10 @@ export default function App() {
         onBack={() => setOverlay(null)}
       />
     );
+  } else if (overlay === "invite") {
+    content = <InviteScreen role={user.role} onBack={() => setOverlay(null)} />;
+  } else if (overlay === "review") {
+    content = <ReviewScreen role={user.role} name={user.name} onBack={() => setOverlay(null)} />;
   } else if (overlay === "success") {
     content = <SuccessCasesScreen onBack={() => setOverlay(null)} />;
   } else if (overlay === "help") {
@@ -758,6 +764,10 @@ export default function App() {
         onOpenPages={user.role !== "player" ? () => setOverlay("pages") : undefined}
         onOpenCV={user.role !== "agency" ? () => setOverlay("cv") : undefined}
         onOpenRepresentation={user.role === "player" ? () => setOverlay("representation") : undefined}
+        extraTools={[
+          { key: "review", icon: "stats-chart-outline", title: t("review.open"), meta: t("review.openDesc"), onPress: () => setOverlay("review") },
+          { key: "invite", icon: "gift-outline", title: t("invite.open"), meta: t("invite.openDesc"), onPress: () => setOverlay("invite") },
+        ]}
       />
     );
   }
