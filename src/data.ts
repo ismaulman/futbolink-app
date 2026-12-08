@@ -622,6 +622,8 @@ export type MyOffer = {
   status: MyOfferStatus;
   postedHoursAgo: number;
   candidates: Candidate[];
+  logo?: string | null;
+  alerted?: number; // a cuántas personas se les avisó al publicar (como la web)
 };
 
 export const INITIAL_MY_OFFERS: MyOffer[] = [

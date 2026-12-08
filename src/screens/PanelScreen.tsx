@@ -1,6 +1,11 @@
 import { Ionicons } from "@expo/vector-icons";
 import { LinearGradient } from "expo-linear-gradient";
-import { Pressable, ScrollView, StyleSheet, View } from "react-native";
+import { ComponentProps, useState } from "react";
+import { Alert, Modal, Pressable, ScrollView, StyleSheet, View } from "react-native";
+import Animated, { FadeInDown, LinearTransition } from "react-native-reanimated";
+import Crest from "../components/Crest";
+import PressableScale from "../ui/PressableScale";
+import { haptic } from "../ui/feedback";
 import Button from "../ui/Button";
 import { useTranslation } from "react-i18next";
 import Text from "../components/AppText";
@@ -14,6 +19,8 @@ type Props = {
   folders: Folder[];
   onPublish: () => void;
   onOpenOffer: (offer: MyOffer) => void;
+  onEditOffer?: (offer: MyOffer) => void;
+  onDeleteOffer?: (offer: MyOffer) => Promise<void> | void;
   onOpenFolders: () => void;
   // Solo agencias: acceso al portafolio de jugadores representados.
   portfolioCount?: number;
@@ -22,6 +29,15 @@ type Props = {
   // Herramientas que se suman al final (propuestas, scouting…).
   extraTools?: Tool[];
 };
+
+function SheetItem({ icon, label, danger, onPress }: { icon: ComponentProps<typeof Ionicons>["name"]; label: string; danger?: boolean; onPress: () => void }) {
+  return (
+    <Pressable onPress={onPress} style={({ pressed }) => [styles.sheetItem, pressed && styles.rowPressed]}>
+      <Ionicons name={icon} size={21} color={danger ? COLORS.danger : COLORS.ink} />
+      <Text style={[styles.sheetLabel, danger && { color: COLORS.danger }]}>{label}</Text>
+    </Pressable>
+  );
+}
 
 function Stat({ value, label }: { value: number; label: string }) {
   return (
@@ -37,6 +53,8 @@ export default function PanelScreen({
   folders,
   onPublish,
   onOpenOffer,
+  onEditOffer,
+  onDeleteOffer,
   onOpenFolders,
   portfolioCount,
   onOpenPortfolio,
@@ -45,6 +63,33 @@ export default function PanelScreen({
 }: Props) {
   const { t } = useTranslation();
   const allCandidates = offers.flatMap((o) => o.candidates);
+  // "Perfiles sin abrir": postulantes cuyo perfil todavía no abriste (como la web).
+  const unopened = allCandidates.filter((c) => !c.viewed).length;
+  const firstPending = offers.find((o) => o.candidates.some((c) => !c.viewed));
+  const [menuFor, setMenuFor] = useState<MyOffer | null>(null);
+  const [deleting, setDeleting] = useState<string | null>(null);
+
+  const askDelete = (offer: MyOffer) => {
+    setMenuFor(null);
+    Alert.alert(t("panel.deleteTitle"), t("panel.deleteText", { title: offer.title }), [
+      { text: t("apps.cancel"), style: "cancel" },
+      {
+        text: t("panel.delete"),
+        style: "destructive",
+        onPress: async () => {
+          setDeleting(offer.id);
+          try {
+            await onDeleteOffer?.(offer);
+            haptic.success();
+          } catch (e) {
+            Alert.alert(t("api.errServer"), (e as Error)?.message ?? "");
+          } finally {
+            setDeleting(null);
+          }
+        },
+      },
+    ]);
+  };
 
   return (
     <ScrollView contentContainerStyle={styles.content} showsVerticalScrollIndicator={false}>
@@ -53,10 +98,20 @@ export default function PanelScreen({
       </View>
 
       <LinearGradient colors={[COLORS.primary, COLORS.brand]} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={styles.stats}>
-        <Stat value={offers.filter((o) => o.status === "ACTIVE").length} label={t("panel.activeOffers")} />
-        <Stat value={allCandidates.length} label={t("panel.candidates")} />
+        <Stat value={unopened} label={t("panel.unopened")} />
+        <Stat value={offers.length} label={t("panel.published")} />
         <Stat value={allCandidates.filter((c) => c.interested).length} label={t("panel.interested")} />
       </LinearGradient>
+
+      {unopened > 0 && firstPending && (
+        <Animated.View entering={FadeInDown.duration(260)}>
+          <PressableScale onPress={() => onOpenOffer(firstPending)} scaleTo={0.98} style={styles.attention}>
+            <View style={styles.attentionDot} />
+            <Text style={styles.attentionText}>{t("panel.attnUnopened", { count: unopened })}</Text>
+            <Text style={styles.attentionAction}>{t("panel.review")}</Text>
+          </PressableScale>
+        </Animated.View>
+      )}
 
       <Button title={t("panel.publish")} icon="add" variant="outline" onPress={onPublish} style={styles.publish} />
 
@@ -67,30 +122,71 @@ export default function PanelScreen({
         <View style={styles.list}>
           {offers.map((offer) => {
             const unreviewed = offer.candidates.filter((c) => !c.viewed).length;
+            const tone = offer.status === "ACTIVE" ? styles.pillOk : offer.status === "PENDING" ? styles.pillWait : styles.pillOff;
             return (
-              <Pressable
-                key={offer.id}
-                onPress={() => onOpenOffer(offer)}
-                style={({ pressed }) => [styles.row, pressed && styles.rowPressed]}
-              >
-                <View style={styles.rowBody}>
-                  <Text style={styles.rowTitle} numberOfLines={1}>
-                    {offer.title}
-                  </Text>
-                  <Text style={styles.rowMeta}>
-                    {t("myStatus." + offer.status)} · {timeAgo(t, offer.postedHoursAgo)}
-                  </Text>
-                  <Text style={styles.rowMeta}>
-                    {t("panel.candidatesCount", { count: offer.candidates.length })}
-                    {unreviewed > 0 ? ` · ${t("panel.unreviewed", { count: unreviewed })}` : ""}
-                  </Text>
-                </View>
-                <Ionicons name="chevron-forward" size={18} color={COLORS.subtle} />
-              </Pressable>
+              <Animated.View key={offer.id} layout={LinearTransition} style={deleting === offer.id && { opacity: 0.4 }}>
+                <Pressable onPress={() => onOpenOffer(offer)} style={({ pressed }) => [styles.row, pressed && styles.rowPressed]}>
+                  <Crest name={offer.title} logo={offer.logo ?? null} size={44} />
+                  <View style={styles.rowBody}>
+                    <Text style={styles.rowTitle} numberOfLines={2}>
+                      {offer.title}
+                    </Text>
+                    <View style={styles.rowLine}>
+                      <Text style={[styles.pill, tone]}>{t("myStatus." + offer.status)}</Text>
+                      <Text style={styles.rowMeta}>
+                        {timeAgo(t, offer.postedHoursAgo)}
+                        {offer.alerted ? ` · ${t("panel.alerted", { count: offer.alerted })}` : ""}
+                      </Text>
+                    </View>
+                    <Text style={styles.rowMeta}>
+                      {t("panel.candidatesCount", { count: offer.candidates.length })}
+                      {unreviewed > 0 ? " · " : ""}
+                      {unreviewed > 0 && <Text style={styles.unreviewed}>{t("panel.unreviewed", { count: unreviewed })}</Text>}
+                    </Text>
+                  </View>
+                  {(onEditOffer || onDeleteOffer) && (
+                    <Pressable onPress={() => setMenuFor(offer)} hitSlop={10} style={styles.more} accessibilityLabel={t("panel.moreActions")}>
+                      <Ionicons name="ellipsis-horizontal" size={20} color={COLORS.muted} />
+                    </Pressable>
+                  )}
+                </Pressable>
+              </Animated.View>
             );
           })}
         </View>
       )}
+
+      <Modal visible={!!menuFor} transparent animationType="fade" onRequestClose={() => setMenuFor(null)}>
+        <Pressable style={styles.backdrop} onPress={() => setMenuFor(null)}>
+          <Pressable style={styles.sheet} onPress={() => undefined}>
+            <View style={styles.grabber} />
+            <Text style={styles.sheetTitle} numberOfLines={2}>
+              {menuFor?.title}
+            </Text>
+            <SheetItem
+              icon="people-outline"
+              label={t("panel.applicants")}
+              onPress={() => {
+                const o = menuFor;
+                setMenuFor(null);
+                if (o) onOpenOffer(o);
+              }}
+            />
+            {onEditOffer && (
+              <SheetItem
+                icon="create-outline"
+                label={t("panel.edit")}
+                onPress={() => {
+                  const o = menuFor;
+                  setMenuFor(null);
+                  if (o) onEditOffer(o);
+                }}
+              />
+            )}
+            {onDeleteOffer && <SheetItem icon="trash-outline" label={t("panel.delete")} danger onPress={() => menuFor && askDelete(menuFor)} />}
+          </Pressable>
+        </Pressable>
+      </Modal>
 
       <Text style={styles.section}>{t("panel.tools")}</Text>
       <ToolList
@@ -135,6 +231,23 @@ const styles = StyleSheet.create({
   },
   rowPressed: { backgroundColor: COLORS.surface },
   rowBody: { flex: 1 },
-  rowTitle: { fontSize: 16, fontWeight: "500", color: COLORS.ink },
+  rowLine: { flexDirection: "row", alignItems: "center", gap: 8, marginTop: 4 },
+  pill: { fontSize: 11, fontWeight: "600", paddingHorizontal: 8, paddingVertical: 2, borderRadius: RADIUS.pill, overflow: "hidden" },
+  pillOk: { color: COLORS.primaryDark, backgroundColor: COLORS.primarySoft },
+  pillWait: { color: "#92400E", backgroundColor: "#FEF3C7" },
+  pillOff: { color: COLORS.muted, backgroundColor: COLORS.divider },
+  unreviewed: { fontSize: 13, fontWeight: "600", color: COLORS.primaryDark },
+  more: { width: 36, height: 36, borderRadius: 18, alignItems: "center", justifyContent: "center", backgroundColor: COLORS.surface },
+  attention: { flexDirection: "row", alignItems: "center", gap: 10, marginTop: 14, padding: 14, borderRadius: RADIUS.md, backgroundColor: COLORS.primarySoft, borderWidth: 1, borderColor: COLORS.primaryBorder },
+  attentionDot: { width: 8, height: 8, borderRadius: 4, backgroundColor: COLORS.primary },
+  attentionText: { flex: 1, fontSize: 14, color: COLORS.ink, lineHeight: 19 },
+  attentionAction: { fontSize: 14, fontWeight: "700", color: COLORS.primaryDark },
+  backdrop: { flex: 1, backgroundColor: "rgba(0,0,0,0.35)", justifyContent: "flex-end" },
+  sheet: { backgroundColor: COLORS.white, borderTopLeftRadius: 22, borderTopRightRadius: 22, paddingHorizontal: 20, paddingBottom: 34, paddingTop: 10 },
+  grabber: { alignSelf: "center", width: 40, height: 5, borderRadius: 3, backgroundColor: COLORS.divider, marginBottom: 12 },
+  sheetTitle: { fontSize: 16, fontWeight: "700", color: COLORS.ink, marginBottom: 6 },
+  sheetItem: { flexDirection: "row", alignItems: "center", gap: 14, paddingVertical: 15, borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: COLORS.divider },
+  sheetLabel: { fontSize: 16, fontWeight: "500", color: COLORS.ink },
+  rowTitle: { fontSize: 16, fontWeight: "600", color: COLORS.ink },
   rowMeta: { fontSize: 13, color: COLORS.muted, marginTop: 2 },
 });

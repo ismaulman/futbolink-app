@@ -1717,5 +1717,18 @@
   "pw.orgType_TOURNAMENT_ORGANIZER": "Tournament organiser",
   "pw.orgType_FORMATION_SCHOOL": "Training school",
   "pw.orgType_NATIONAL_TEAM": "National team",
-  "apps.repRequestFailed": "Could not send the request. Try again."
+  "apps.repRequestFailed": "Could not send the request. Try again.",
+  "panel.unopened": "Unopened profiles",
+  "panel.published": "Published offers",
+  "panel.attnUnopened_one": "You have 1 unopened profile in your offers",
+  "panel.attnUnopened_other": "You have {{count}} unopened profiles in your offers",
+  "panel.review": "Review",
+  "panel.alerted_one": "{{count}} notified",
+  "panel.alerted_other": "{{count}} notified",
+  "panel.moreActions": "More actions",
+  "panel.applicants": "Applicants",
+  "panel.edit": "Edit",
+  "panel.delete": "Delete",
+  "panel.deleteTitle": "Delete the offer?",
+  "panel.deleteText": "“{{title}}” will be removed from FutboLink with its applications. This can't be undone."
 }

@@ -822,13 +822,19 @@ const appStatus = (s: any): AppStatus => APP_STATUS[String(s ?? "PENDING")] ?? "
 export async function fetchMyDashboard() {
   const r = await request<any>("GET", "/jobs/my/with-candidates");
   const out: Record<string, { playerId: string; hoursAgo: number; status: AppStatus }[]> = {};
+  const alerted: Record<string, number> = r?.alertedByJob ?? {};
   for (const [jobId, list] of Object.entries<any[]>(r?.candidatesByJob ?? {})) {
     const seen = new Set<string>();
     out[jobId] = (list ?? [])
       .filter((a) => a?.player?.id && !seen.has(a.player.id) && (seen.add(a.player.id), true))
       .map((a) => ({ playerId: a.player.id, hoursAgo: hoursSince(a.appliedAt), status: appStatus(a.status) }));
   }
-  return out;
+  return { byJob: out, alerted };
+}
+
+// Eliminar una oferta propia (DELETE /jobs/:id, igual que "Eliminar" en la web).
+export async function deleteJob(jobId: string) {
+  return request("DELETE", `/jobs/${encodeURIComponent(jobId)}`);
 }
 
 export type Applicant = {

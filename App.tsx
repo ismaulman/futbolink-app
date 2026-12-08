@@ -220,7 +220,7 @@ export default function App() {
 
   // Mis ofertas reales (las que publicó en la web o desde la app).
   const reloadMyJobs = useCallback(() => {
-    Promise.all([api.fetchMyJobs({ salaryOpen: t("api.salaryOpen") }), api.fetchMyDashboard().catch(() => ({}) as Awaited<ReturnType<typeof api.fetchMyDashboard>>)])
+    Promise.all([api.fetchMyJobs({ salaryOpen: t("api.salaryOpen") }), api.fetchMyDashboard().catch(() => ({ byJob: {}, alerted: {} }) as Awaited<ReturnType<typeof api.fetchMyDashboard>>)])
       .then(([list, dash]) => {
         setPublishedOffers(list.map((x) => x.offer));
         setMyOffers(
@@ -231,7 +231,9 @@ export default function App() {
             status: x.status,
             postedHoursAgo: x.offer.postedHoursAgo,
             // Estado real de cada postulante (como el panel de la web).
-            candidates: (dash[x.offer.id] ?? []).map((c) => ({
+            logo: x.offer.logo,
+            alerted: dash.alerted[x.offer.id] ?? 0,
+            candidates: (dash.byJob[x.offer.id] ?? []).map((c) => ({
               playerId: c.playerId,
               hoursAgo: c.hoursAgo,
               inReview: c.status !== "PENDING",
@@ -1359,6 +1361,20 @@ export default function App() {
         folders={folders}
         onPublish={() => setOverlay("publish")}
         onOpenOffer={openOfferCandidates}
+        onEditOffer={(o) => {
+          setActiveOfferId(o.id);
+          setEditingOfferId(o.id);
+          setOverlay("publish");
+        }}
+        onDeleteOffer={async (o) => {
+          if (session) {
+            await api.deleteJob(o.id);
+            reloadMyJobs();
+            api.fetchOffers({ salaryOpen: t("api.salaryOpen") }).then(setLiveOffers).catch(() => undefined);
+          }
+          setMyOffers((c) => c.filter((x) => x.id !== o.id));
+          setPublishedOffers((c) => c.filter((x) => x.id !== o.id));
+        }}
         onOpenFolders={() => setOverlay("folders")}
         onOpenMatch={() => setOverlay("match")}
         portfolioCount={user.role === "agency" ? portfolio.filter((e) => e.status === "active").length : undefined}

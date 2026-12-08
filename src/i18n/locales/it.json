@@ -1717,5 +1717,18 @@
   "pw.orgType_TOURNAMENT_ORGANIZER": "Organizzatore di tornei",
   "pw.orgType_FORMATION_SCHOOL": "Scuola calcio",
   "pw.orgType_NATIONAL_TEAM": "Nazionale",
-  "apps.repRequestFailed": "Impossibile inviare la richiesta. Riprova."
+  "apps.repRequestFailed": "Impossibile inviare la richiesta. Riprova.",
+  "panel.unopened": "Profili non aperti",
+  "panel.published": "Offerte pubblicate",
+  "panel.attnUnopened_one": "Hai 1 profilo non aperto nelle tue offerte",
+  "panel.attnUnopened_other": "Hai {{count}} profili non aperti nelle tue offerte",
+  "panel.review": "Rivedi",
+  "panel.alerted_one": "{{count}} avvisato",
+  "panel.alerted_other": "{{count}} avvisati",
+  "panel.moreActions": "Altre azioni",
+  "panel.applicants": "Candidati",
+  "panel.edit": "Modifica",
+  "panel.delete": "Elimina",
+  "panel.deleteTitle": "Eliminare l'offerta?",
+  "panel.deleteText": "«{{title}}» verrà eliminata da FutboLink con le sue candidature. Non si può annullare."
 }

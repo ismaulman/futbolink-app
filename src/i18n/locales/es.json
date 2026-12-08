@@ -1702,5 +1702,18 @@
   "pw.orgType_TOURNAMENT_ORGANIZER": "Organizador de torneos",
   "pw.orgType_FORMATION_SCHOOL": "Escuela de formación",
   "pw.orgType_NATIONAL_TEAM": "Selección",
-  "apps.repRequestFailed": "No se pudo enviar la solicitud. Probá de nuevo."
+  "apps.repRequestFailed": "No se pudo enviar la solicitud. Probá de nuevo.",
+  "panel.unopened": "Perfiles sin abrir",
+  "panel.published": "Ofertas publicadas",
+  "panel.attnUnopened_one": "Tenés 1 perfil sin abrir en tus ofertas",
+  "panel.attnUnopened_other": "Tenés {{count}} perfiles sin abrir en tus ofertas",
+  "panel.review": "Revisar",
+  "panel.alerted_one": "{{count}} avisado",
+  "panel.alerted_other": "{{count}} avisados",
+  "panel.moreActions": "Más acciones",
+  "panel.applicants": "Postulantes",
+  "panel.edit": "Editar",
+  "panel.delete": "Eliminar",
+  "panel.deleteTitle": "¿Eliminar la oferta?",
+  "panel.deleteText": "«{{title}}» se borra de FutboLink con sus postulaciones. No se puede deshacer."
 }
