@@ -41,7 +41,7 @@ export default function AlertsCard({ alerts, offers, positionOptions, countryOpt
       </View>
       {alerts.length === 0 && <Text style={styles.empty}>{t("forYou.alertsEmpty")}</Text>}
       {alerts.map((a) => {
-        const n = newThisWeek(a, offers);
+        const n = a.newThisWeek ?? newThisWeek(a, offers);
         return (
           <View key={a.id} style={styles.row}>
             <Ionicons name="notifications-outline" size={18} color={COLORS.primary} />

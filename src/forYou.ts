@@ -75,6 +75,7 @@ export type JobAlert = {
   kind: "AUTO" | "CUSTOM";
   position: string;
   country: string | null; // null = cualquier país
+  newThisWeek?: number; // lo trae el servidor
 };
 
 export const MAX_CUSTOM_ALERTS = 3;

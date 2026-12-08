@@ -1,5 +1,6 @@
 // Conexión con el servidor de FutboLink (la misma API que usa futbolink.net).
 // La app no toca la base de datos: le pide las cosas al servidor como la web.
+import type { OfferDraft } from "./offerDraft";
 import { ChatMessage, Offer, Profile, Role, Thread, User } from "./data";
 import { flagOf } from "./playerProfile";
 import { PlayerView, viewOfProfile } from "./playerView";
@@ -26,7 +27,7 @@ export class ApiError extends Error {
   }
 }
 
-async function request<T>(method: "GET" | "POST" | "PUT", path: string, body?: unknown): Promise<T> {
+async function request<T>(method: "GET" | "POST" | "PUT" | "DELETE", path: string, body?: unknown): Promise<T> {
   const controller = new AbortController();
   const timer = setTimeout(() => controller.abort(), 20000);
   try {
@@ -174,7 +175,7 @@ export function offerFromApi(j: any, labels: { salaryOpen: string }): Offer {
   const currency = j.currencyType || j.moneda || "";
   return {
     id: j.id,
-    type: "player",
+    type: !listed.length && j.position && j.position !== "Jugador" ? "staff" : "player",
     flag: flagOf(j.nationality ?? ""),
     country: j.nationality ?? "",
     region: j.location ?? "",
@@ -536,4 +537,219 @@ export async function saveProfile(userId: string, role: Role, fullName: string, 
   for (const k of Object.keys(body)) if (body[k] === undefined) delete body[k];
   await request("PUT", `/user/${userId}`, body);
   return { ...p, photoUri, extraPhotos, hasPhoto: !!photoUri };
+}
+
+// ---------------------------------------------------------------- Mercado (igual que la web)
+export type MarketQuery = {
+  page: number;
+  search?: string;
+  contractType?: string;
+  position?: string;
+  country?: string;
+  leagueId?: string;
+  sort?: "newest" | "oldest";
+};
+
+// "Todo el mercado": paginado y filtrado en el servidor (GET /jobs con los mismos filtros de la web).
+export async function fetchMarketPage(q: MarketQuery, labels: { salaryOpen: string }) {
+  const params = new URLSearchParams();
+  params.set("page", String(q.page));
+  params.set("limit", "21");
+  if (q.search) params.set("search", q.search);
+  if (q.contractType) params.set("contractType", q.contractType);
+  if (q.position) params.set("position", q.position);
+  if (q.country) params.set("country", q.country);
+  if (q.leagueId) params.set("leagueId", q.leagueId);
+  if (q.sort && q.sort !== "newest") params.set("sort", q.sort);
+  const res = await request<any>("GET", `/jobs?${params.toString()}`);
+  const list: any[] = Array.isArray(res) ? res : (res?.data ?? []);
+  const seen = new Set<string>();
+  const offers = list
+    .filter((j) => j?.id && !seen.has(j.id) && (seen.add(j.id), true))
+    .map((j) => offerFromApi(j, labels));
+  return { offers, total: Number(res?.total ?? offers.length), totalPages: Number(res?.totalPages ?? 1) };
+}
+
+export type TopLeague = { id: string; name: string; logo: string | null; jobCount: number };
+export async function fetchTopLeagues(female: boolean): Promise<TopLeague[]> {
+  const list = await request<any[]>("GET", `/jobs/top-leagues?limit=10${female ? "&genre=Femenino" : ""}`);
+  return (Array.isArray(list) ? list : [])
+    .filter((l) => l?.id)
+    .map((l) => ({ id: l.id, name: l.name ?? "", logo: l.logoUrl ?? null, jobCount: Number(l.jobCount ?? 0) }));
+}
+
+// "Para vos": el servidor ordena por posición, edad, pasaporte y zona.
+const REASON_MAP: Record<string, "position" | "secondaryPosition" | "country" | "recent"> = {
+  POSITION: "position",
+  SECONDARY_POSITION: "secondaryPosition",
+  COUNTRY: "country",
+  REGION: "country",
+  RECENT: "recent",
+};
+export async function fetchForYouFeed(labels: { salaryOpen: string }) {
+  const res = await request<any>("GET", "/market/for-you?limit=60");
+  const seen = new Set<string>();
+  const items = (Array.isArray(res?.items) ? res.items : [])
+    .filter((it: any) => it?.job?.id && !seen.has(it.job.id) && (seen.add(it.job.id), true))
+    .map((it: any) => ({
+      offer: offerFromApi(it.job, labels),
+      score: Number(it.score ?? 0),
+      reasons: Array.from(new Set((it.reasons ?? []).map((r: string) => REASON_MAP[r]).filter(Boolean))) as (
+        "position" | "secondaryPosition" | "country" | "recent"
+      )[],
+    }));
+  return { items, fallback: !!res?.fallback, profileComplete: res?.profileComplete !== false };
+}
+
+// Ofertas guardadas (las mismas que en "Guardadas" de la web).
+export async function fetchSavedJobIds(): Promise<string[]> {
+  const ids = await request<string[]>("GET", "/market/saved/ids");
+  return Array.isArray(ids) ? Array.from(new Set(ids)) : [];
+}
+export async function setJobSaved(jobId: string, saved: boolean) {
+  return request(saved ? "POST" : "DELETE", `/market/saved/${encodeURIComponent(jobId)}`);
+}
+
+// Alertas de empleo: la automática (tu posición) y las que creás vos.
+export type ServerAlert = { id: string; kind: "AUTO" | "CUSTOM"; position: string; country: string | null; newThisWeek?: number };
+const alertsFrom = (list: any[]): ServerAlert[] =>
+  (Array.isArray(list) ? list : []).map((a, i) => ({
+    id: a.id == null ? `auto-${i}` : String(a.id),
+    kind: a.kind === "CUSTOM" ? "CUSTOM" : "AUTO",
+    position: a.position ?? "",
+    country: a.country ?? null,
+    newThisWeek: typeof a.newThisWeek === "number" ? a.newThisWeek : undefined,
+  }));
+export async function fetchJobAlerts() {
+  const panel = await request<any>("GET", "/market/seeker-panel");
+  return { alerts: alertsFrom(panel?.alerts), max: Number(panel?.maxCustomAlerts ?? 3) };
+}
+export async function createJobAlert(position: string, country: string | null) {
+  return alertsFrom(await request<any[]>("POST", "/market/alerts", { position, country }));
+}
+export async function deleteJobAlert(id: string) {
+  return alertsFrom(await request<any[]>("DELETE", `/market/alerts/${encodeURIComponent(id)}`));
+}
+export async function fetchSavedJobs(labels: { salaryOpen: string }): Promise<Offer[]> {
+  const list = await request<any[]>("GET", "/market/saved");
+  const seen = new Set<string>();
+  return (Array.isArray(list) ? list : [])
+    .map((it) => it?.job ?? it)
+    .filter((j) => j?.id && !seen.has(j.id) && (seen.add(j.id), true))
+    .map((j) => offerFromApi(j, labels));
+}
+
+// ---------------------------------------------------------------- verificación (mismo flujo que la web)
+export type VerificationState = {
+  status: "none" | "pending" | "verified";
+  applies: boolean;
+  missing: string[];
+  priority: boolean;
+};
+export async function fetchVerification(userId: string): Promise<VerificationState> {
+  const [s, list] = await Promise.all([
+    request<any>("GET", "/user/manager-profile-status").catch(() => null),
+    request<any[]>("GET", `/user/${userId}/verification-requests`).catch(() => []),
+  ]);
+  const pending = Array.isArray(list) ? list.find((r) => r?.status === "PENDING") : undefined;
+  return {
+    status: s?.isVerified ? "verified" : pending || s?.verificationPending ? "pending" : "none",
+    applies: !!s?.applies,
+    missing: Array.isArray(s?.missing) ? s.missing : [],
+    priority: !!pending?.isPriority,
+  };
+}
+
+// Documento de respaldo opcional: se sube como en la web (carpeta "verifications").
+export async function uploadVerificationFile(file: { uri: string; name: string; mimeType?: string | null }): Promise<string> {
+  const form = new FormData();
+  form.append("file", { uri: file.uri, name: file.name, type: file.mimeType || "application/octet-stream" } as any);
+  const res = await fetch(`${API_URL}/upload/file?folder=verifications`, {
+    method: "POST",
+    headers: token ? { Authorization: `Bearer ${token}` } : undefined,
+    body: form,
+  });
+  if (!res.ok) throw new ApiError(res.status, `upload ${res.status}`);
+  return (await res.json())?.url;
+}
+
+// Devuelve "sent", "incomplete" (con lo que falta) o "already" (ya había una pendiente / ya verificado).
+export async function requestVerification(userId: string, message: string, attachmentUrl?: string) {
+  try {
+    await request("POST", `/user/${userId}/verification-request`, { message: message || undefined, attachmentUrl });
+    return { result: "sent" as const, missing: [] as string[] };
+  } catch (e) {
+    if (e instanceof ApiError && (e.status === 400 || e.status === 409 || e.status === 403)) {
+      const st = await fetchVerification(userId);
+      if (st.status !== "none") return { result: "already" as const, missing: [] };
+      if (st.missing.length) return { result: "incomplete" as const, missing: st.missing };
+    }
+    throw e;
+  }
+}
+
+// ---------------------------------------------------------------- publicar oferta (POST /jobs, mismo cuerpo que la web)
+const MONEDA: Record<string, string> = { "€": "EUR", "US$": "USD", "£": "GBP" };
+function jobBody(d: OfferDraft, imgUrl: string) {
+  const isPlayer = d.type === "player";
+  const positions = isPlayer ? d.positions : [];
+  const role = isPlayer
+    ? positions.includes("__ALL_POSITIONS__")
+      ? "Todas las posiciones"
+      : positions.join(" / ") || "Jugador"
+    : d.position || "Profesional";
+  const country = d.country.trim();
+  const moneda = MONEDA[d.currency] ?? "EUR";
+  return {
+    title: d.title.trim() || [role, country].filter(Boolean).join(" – "),
+    location: d.city.trim(),
+    description: d.description.trim(),
+    category: d.category,
+    sportGenres: d.genre,
+    sport: d.sport,
+    contractTypes: d.contractType,
+    contractDurations: d.contract,
+    ...(isPlayer ? {} : { position: d.position }),
+    positions,
+    nationality: country,
+    countries: country ? [country] : [],
+    salary: d.salary.trim(),
+    minAge: parseInt(d.minAge || "0", 10),
+    maxAge: parseInt(d.maxAge || "0", 10),
+    availabilityToTravel: d.travel,
+    euPassport: d.euPassport,
+    imgUrl,
+    minExperience: d.minExperience,
+    offerType: "",
+    moneda,
+    currencyType: moneda,
+    competencies: d.extras,
+    ...(d.extras.length ? { extra: d.extras } : {}),
+  };
+}
+
+export async function publishJob(d: OfferDraft): Promise<{ id: string; status: string }> {
+  const imgUrl = d.logo && !isRemote(d.logo) ? await uploadImage(d.logo) : d.logo;
+  const created = await request<any>("POST", "/jobs", jobBody(d, imgUrl));
+  return { id: created?.id ?? "", status: String(created?.status ?? "PENDING") };
+}
+
+export async function updateJob(id: string, d: OfferDraft) {
+  const imgUrl = d.logo && !isRemote(d.logo) ? await uploadImage(d.logo) : d.logo;
+  return request<any>("PUT", `/jobs/${encodeURIComponent(id)}`, jobBody(d, imgUrl));
+}
+
+// Mis ofertas publicadas (GET /jobs/my), con su estado real.
+export async function fetchMyJobs(labels: { salaryOpen: string }) {
+  const res = await request<any>("GET", "/jobs/my?page=1&limit=50");
+  const list: any[] = Array.isArray(res) ? res : (res?.data ?? []);
+  const seen = new Set<string>();
+  return list
+    .filter((j) => j?.id && !seen.has(j.id) && (seen.add(j.id), true))
+    .map((j) => {
+      const offer = offerFromApi(j, labels);
+      const st = String(j.status ?? "OPEN");
+      const status: "ACTIVE" | "PENDING" | "CLOSED" = st === "OPEN" ? "ACTIVE" : st === "PENDING" || st === "SCHEDULED" ? "PENDING" : "CLOSED";
+      return { offer, status, applications: Number(j.applicationsCount ?? j.applications?.length ?? 0) };
+    });
 }

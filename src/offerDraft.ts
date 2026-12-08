@@ -16,7 +16,31 @@ export type OfferDraft = {
   maxAge: string;
   description: string;
   extras: string[];
+  // Campos de la web (CreateJob): posiciones de jugador, deporte, contrato, requisitos y logo.
+  positions: string[];
+  sport: string;
+  contractType: string;
+  minExperience: string;
+  euPassport: "Si" | "No";
+  travel: "Si" | "No";
+  logo: string;
 };
+
+// Mismas listas que el formulario de la web.
+export const OFFER_SPORTS = ["Fútbol 11", "Futsal", "Fútbol Base", "Fútbol Playa", "Pruebas"];
+export const OFFER_CATEGORIES = ["Amateur", "Semiprofesional", "Profesional", "Fútbol base"];
+export const OFFER_CONTRACT_TYPES = ["Contrato Profesional", "Semiprofesional", "Amateur", "Contrato de cesión", "Prueba"];
+export const OFFER_DURATIONS = [
+  "Contrato Temporal",
+  "Por temporada",
+  "Contrato indefinido",
+  "Pasantía/Prácticas",
+  "Freelance",
+  "Autónomo",
+  "Otro tipo de contrato",
+];
+export const OFFER_EXPERIENCE = ["Amateur", "Semiprofesional", "Profesional", "Experiencia en ligas similares"];
+export const ALL_POSITIONS = "__ALL_POSITIONS__";
 
 export const EMPTY_DRAFT: OfferDraft = {
   type: "player",
@@ -33,6 +57,13 @@ export const EMPTY_DRAFT: OfferDraft = {
   maxAge: "",
   description: "",
   extras: [],
+  positions: [],
+  sport: "Fútbol 11",
+  contractType: "",
+  minExperience: "Amateur",
+  euPassport: "Si",
+  travel: "Si",
+  logo: "",
 };
 
 // Arma el formulario a partir de una oferta publicada; sin ella, usa lo básico de la oferta propia.
@@ -58,5 +89,12 @@ export function offerToDraft(offer: Offer | null | undefined, my?: MyOffer): Off
     maxAge: offer.maxAge ? String(offer.maxAge) : "",
     description: offer.description,
     extras: offer.extras ?? [],
+    positions: offer.type === "player" ? offer.positions : [],
+    sport: EMPTY_DRAFT.sport,
+    contractType: offer.contractTypes ?? "",
+    minExperience: offer.minExperience || EMPTY_DRAFT.minExperience,
+    euPassport: offer.euPassport,
+    travel: offer.availabilityToTravel,
+    logo: offer.logo ?? "",
   };
 }

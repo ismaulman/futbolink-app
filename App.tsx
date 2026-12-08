@@ -136,6 +136,8 @@ export default function App() {
   const [appStatuses, setAppStatuses] = useState<Record<string, ApplicationStatus>>({});
   const [appliedOffers, setAppliedOffers] = useState<Offer[]>([]);
   const [savedIds, setSavedIds] = useState<string[]>([]);
+  const savedIdsRef = useRef<string[]>([]);
+  savedIdsRef.current = savedIds;
   const [selectedPlayer, setSelectedPlayer] = useState<Player | null>(null);
   const [savedPlayerIds, setSavedPlayerIds] = useState<string[]>([]);
   const [proposalIds, setProposalIds] = useState<string[]>([]);
@@ -202,11 +204,58 @@ export default function App() {
 
   const toggleSave = (offerId: string) => {
     feedback.toggled();
+    const willSave = !savedIdsRef.current.includes(offerId);
     setSavedIds((current) =>
       current.includes(offerId)
         ? current.filter((id) => id !== offerId)
         : [...current, offerId],
     );
+    // Con sesión real se guarda en el servidor (aparece también en "Guardadas" de la web).
+    if (session) {
+      api.setJobSaved(offerId, willSave).catch(() =>
+        setSavedIds((current) => (willSave ? current.filter((id) => id !== offerId) : [...current, offerId])),
+      );
+    }
+  };
+
+  // Mis ofertas reales (las que publicó en la web o desde la app).
+  const reloadMyJobs = useCallback(() => {
+    api
+      .fetchMyJobs({ salaryOpen: t("api.salaryOpen") })
+      .then((list) => {
+        setPublishedOffers(list.map((x) => x.offer));
+        setMyOffers(
+          list.map((x) => ({
+            id: x.offer.id,
+            type: x.offer.type,
+            title: x.offer.title,
+            status: x.status,
+            postedHoursAgo: x.offer.postedHoursAgo,
+            candidates: [],
+          })),
+        );
+      })
+      .catch(() => undefined);
+  }, [t]);
+  const [publishBusy, setPublishBusy] = useState(false);
+  const [publishError, setPublishError] = useState<string | null>(null);
+
+  // Alertas de empleo en vivo: se crean y borran en el servidor, como en la web.
+  const [serverAlerts, setServerAlerts] = useState<JobAlert[] | null>(null);
+  const changeAlerts = (nextCustom: JobAlert[]) => {
+    if (!session || !serverAlerts) {
+      setCustomAlerts(nextCustom);
+      return;
+    }
+    const current = serverAlerts.filter((a) => a.kind === "CUSTOM");
+    const added = nextCustom.find((a) => !current.some((c) => c.id === a.id));
+    const removed = current.find((c) => !nextCustom.some((a) => a.id === c.id));
+    const call = added
+      ? api.createJobAlert(added.position, added.country)
+      : removed
+        ? api.deleteJobAlert(removed.id)
+        : null;
+    call?.then(setServerAlerts).catch((e: Error) => Alert.alert(t("api.errServer"), e.message));
   };
 
   const toggleSavePlayer = (playerId: string) => {
@@ -391,6 +440,7 @@ export default function App() {
     setFolders(INITIAL_FOLDERS);
     setActiveOfferId(null);
     setSavedIds([]);
+    setServerAlerts(null);
     setSavedPlayerIds([]);
     setProposalIds([]);
     setSelectedPlayer(null);
@@ -460,6 +510,15 @@ export default function App() {
   useEffect(() => {
     if (!session) return;
     let alive = true;
+    api.fetchSavedJobIds().then((ids) => alive && setSavedIds(ids)).catch(() => undefined);
+    api.fetchVerification(session.userId).then((v) => alive && setVerification(v.status)).catch(() => undefined);
+    if (user?.role === "agency" || (user?.role === "staff" && user.intent !== "JOB")) {
+      setMyOffers([]);
+      setPublishedOffers([]);
+      reloadMyJobs();
+    }
+    if (user?.role !== "agency")
+      api.fetchJobAlerts().then((r) => alive && setServerAlerts(r.alerts)).catch(() => undefined);
     api
       .fetchOffers({ salaryOpen: t("api.salaryOpen") })
       .then((list) => alive && setLiveOffers(list))
@@ -833,6 +892,7 @@ export default function App() {
         onBack={() => {
           setOverlay(editing ? "candidates" : null);
           setEditingOfferId(null);
+          setPublishError(null);
         }}
         initial={editing ? offerToDraft(publishedOffers.find((o) => o.id === editing.id), editing) : undefined}
         reusable={myOffers.map((m) => ({
@@ -840,7 +900,34 @@ export default function App() {
           title: m.title,
           draft: offerToDraft(publishedOffers.find((o) => o.id === m.id), m),
         }))}
+        defaultLogo={session ? (profile.photoUri && /^https?:/.test(profile.photoUri) ? profile.photoUri : undefined) : undefined}
+        busy={publishBusy}
+        requireLogo={!!session}
+        error={publishError}
         onPublish={(draft) => {
+          if (session) {
+            // Con sesión real: se crea (o edita) la oferta en la web, con las mismas reglas.
+            setPublishBusy(true);
+            setPublishError(null);
+            const call = editing ? api.updateJob(editing.id, draft).then(() => ({ status: "SAME" })) : api.publishJob(draft);
+            call
+              .then((r) => {
+                feedback.success();
+                reloadMyJobs();
+                setEditingOfferId(null);
+                if (r.status === "OPEN") {
+                  setCelebrate({ title: t("publish.doneLive"), subtitle: t("publish.doneLiveSub") });
+                  api.fetchOffers({ salaryOpen: t("api.salaryOpen") }).then(setLiveOffers).catch(() => undefined);
+                } else if (r.status !== "SAME") {
+                  setCelebrate({ title: t("publish.doneReview"), subtitle: t("publish.doneReviewSub") });
+                }
+                setOverlay(editing ? "candidates" : null);
+                if (!editing) setTab("panel");
+              })
+              .catch((e: Error) => setPublishError(e.message || t("api.errServer")))
+              .finally(() => setPublishBusy(false));
+            return;
+          }
           feedback.success();
           if (editing) {
             const updated = buildOffer(editing.id, draft);
@@ -1161,6 +1248,8 @@ export default function App() {
         onRequest={() => setVerification("pending")}
         onSimulateApproval={() => setVerification("verified")}
         onBack={() => setOverlay("settings")}
+        liveUserId={session?.userId}
+        onStatusChange={setVerification}
       />
     );
   } else if (overlay === "settings") {
@@ -1235,8 +1324,10 @@ export default function App() {
         user={user}
         profile={profile}
         customAlerts={customAlerts}
-        onAlertsChange={setCustomAlerts}
+        onAlertsChange={changeAlerts}
         onEditProfile={() => setOverlay("edit")}
+        live={!!session}
+        serverAlerts={session ? serverAlerts : null}
       />
     );
   } else if (tab === "panel" && canRecruit) {
