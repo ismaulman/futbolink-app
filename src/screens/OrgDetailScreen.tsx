@@ -94,9 +94,11 @@ export default function OrgDetailScreen(props: Props) {
             <Image source={{ uri: (league?.banner ?? club?.banner)! }} style={StyleSheet.absoluteFill} resizeMode="cover" />
           )}
           {isLeague && !league?.banner && (
-            <Animated.Text entering={FadeIn.duration(500)} style={styles.coverFlag}>
+            <Animated.View entering={FadeIn.duration(500)} style={styles.coverFlagWrap}>
+              <Text style={styles.coverFlag}>
               {league!.flag}
-            </Animated.Text>
+            </Text>
+            </Animated.View>
           )}
         </LinearGradient>
 
@@ -240,7 +242,8 @@ const styles = StyleSheet.create({
   flex: { flex: 1, minWidth: 0 },
   cover: { height: 150, paddingTop: 10, paddingHorizontal: 14 },
   back: { width: 38, height: 38, borderRadius: 19, backgroundColor: COLORS.onBrandLine, alignItems: "center", justifyContent: "center" },
-  coverFlag: { position: "absolute", right: 20, top: 46, fontSize: 48, opacity: 0.9 },
+  coverFlagWrap: { position: "absolute", right: 20, top: 46 },
+  coverFlag: { fontSize: 48, opacity: 0.9 },
   head: { alignItems: "center", paddingHorizontal: 20, marginTop: -48 },
   logoWrap: { borderRadius: 30, borderWidth: 4, borderColor: COLORS.white, backgroundColor: COLORS.white, ...SHADOW.float },
   leagueLogo: { width: 88, height: 88, borderRadius: 26, backgroundColor: COLORS.primarySoft, alignItems: "center", justifyContent: "center" },

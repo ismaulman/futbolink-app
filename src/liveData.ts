@@ -78,15 +78,22 @@ function signingFrom(f: any): Signing {
 }
 
 async function pages(type: "LEAGUE" | "CLUB", maxPages: number) {
-  const out: any[] = [];
+  // Sin repetidos: si el servidor devuelve la misma página dos veces, se corta ahí.
+  const byId = new Map<string, any>();
   for (let page = 1; page <= maxPages; page++) {
     const res = await get(`/organization-pages?type=${type}&limit=100&page=${page}`);
     const data: any[] = res?.data ?? [];
-    out.push(...data);
-    if (data.length < 100) break;
+    const before = byId.size;
+    for (const p of data) if (p?.id && !byId.has(p.id)) byId.set(p.id, p);
+    if (data.length < 100 || byId.size === before) break;
   }
-  return out;
+  return [...byId.values()];
 }
+
+const uniqueById = <T extends { id?: string }>(list: T[]) => {
+  const seen = new Set<string>();
+  return list.filter((x) => !!x?.id && !seen.has(x.id) && (seen.add(x.id), true));
+};
 
 const replace = <T,>(target: T[], items: T[]) => target.splice(0, target.length, ...items);
 
@@ -107,7 +114,7 @@ export async function loadLiveOrgs(): Promise<boolean> {
   if (fichajes.status === "fulfilled") {
     const items: any[] = fichajes.value?.items ?? [];
     if (items.length) {
-      replace(MOCK_SIGNINGS, items.map(signingFrom));
+      replace(MOCK_SIGNINGS, uniqueById(items).map(signingFrom));
       changed = true;
     }
   }
@@ -117,7 +124,7 @@ export async function loadLiveOrgs(): Promise<boolean> {
 // Clubes de una liga (la lista general no trae todos).
 export async function loadClubsOfLeague(leagueId: string): Promise<Club[]> {
   const res = await get(`/organization-pages?type=CLUB&leagueId=${leagueId}&limit=100`);
-  const list: Club[] = (res?.data ?? []).map(clubFrom);
+  const list: Club[] = uniqueById(res?.data ?? []).map(clubFrom);
   for (const c of list) if (!CLUBS.some((x) => x.id === c.id)) CLUBS.push(c);
   return list;
 }

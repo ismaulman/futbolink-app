@@ -196,7 +196,10 @@ export function offerFromApi(j: any, labels: { salaryOpen: string }): Offer {
 export async function fetchOffers(labels: { salaryOpen: string }): Promise<Offer[]> {
   const res = await request<any>("GET", "/jobs?page=1&limit=50");
   const list: any[] = Array.isArray(res) ? res : (res?.data ?? []);
-  return list.filter((j) => !j.status || j.status === "OPEN").map((j) => offerFromApi(j, labels));
+  const seen = new Set<string>();
+  return list
+    .filter((j) => j?.id && (!j.status || j.status === "OPEN") && !seen.has(j.id) && (seen.add(j.id), true))
+    .map((j) => offerFromApi(j, labels));
 }
 
 // Completa una oferta con todos sus datos (el listado trae solo lo básico).
@@ -211,13 +214,15 @@ export async function applyToOffer(userId: string, jobId: string, message: strin
 
 export async function fetchMyApplications(userId: string): Promise<string[]> {
   const list = await request<any[]>("GET", `/applications/player/${userId}`);
-  return (Array.isArray(list) ? list : []).map((a) => a.job?.id ?? a.jobId).filter(Boolean);
+  return [...new Set((Array.isArray(list) ? list : []).map((a) => a.job?.id ?? a.jobId).filter(Boolean))] as string[];
 }
 
 // ---------------------------------------------------------------- notificaciones
 export async function fetchNotifications(audience: "seeker" | "offerer") {
   const list = await request<any[]>("GET", "/notifications/user");
+  const seen = new Set<string>();
   return (Array.isArray(list) ? list : [])
+    .filter((n) => n?.id && !seen.has(String(n.id)) && (seen.add(String(n.id)), true))
     .sort((a, b) => String(b.createdAt).localeCompare(String(a.createdAt)))
     .slice(0, 60)
     .map((n) => ({
