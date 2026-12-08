@@ -887,3 +887,107 @@ export async function fetchUserView(userId: string, presentLabel: string): Promi
   const raw = await request<any>("GET", `/user/${encodeURIComponent(userId)}`);
   return viewFromSearch(searchUserFrom(raw), presentLabel);
 }
+
+// ---------------------------------------------------------------- agencia: cartera y representación (como la web)
+export type PortfolioPlayerLive = {
+  id: string;
+  name: string;
+  photo: string | null;
+  position: string;
+  age: number | null;
+  nationality: string;
+  club: string; // "" = jugador libre
+  clubLogo: string | null;
+  contractUntil: string | null; // fecha de fin del contrato vigente
+  claimed: boolean; // false = la agencia todavía gestiona el perfil
+  user: SearchUser;
+};
+
+function currentTrajectory(u: any) {
+  const list: any[] = Array.isArray(u.trayectorias) ? u.trayectorias.filter((x: any) => x?.club?.trim()) : [];
+  const now = Date.now();
+  return (
+    list
+      .filter((x) => !x.fechaFinalizacion || isNaN(new Date(x.fechaFinalizacion).getTime()) || new Date(x.fechaFinalizacion).getTime() >= now)
+      .sort((a, b) => new Date(b.fechaInicio ?? 0).getTime() - new Date(a.fechaInicio ?? 0).getTime())[0] ?? null
+  );
+}
+
+export async function fetchPortfolio(myId: string): Promise<PortfolioPlayerLive[]> {
+  const list = await request<any[]>("GET", `/user/${encodeURIComponent(myId)}/portfolio`);
+  const seen = new Set<string>();
+  return (Array.isArray(list) ? list : [])
+    .filter((u) => u?.id && !seen.has(u.id) && (seen.add(u.id), true))
+    .map((u) => {
+      const cur = currentTrajectory(u);
+      const su = searchUserFrom(u);
+      return {
+        id: u.id,
+        name: [u.name, u.lastname].filter(Boolean).join(" ").trim(),
+        photo: u.imgUrl ?? null,
+        position: u.primaryPosition || u.puesto || u.secondaryPosition || "",
+        age: su.age,
+        nationality: u.nationality ?? "",
+        club: cur?.club?.trim() ?? "",
+        clubLogo: cur?.clubPageLogo ?? cur?.clubLogo ?? cur?.logo ?? null,
+        contractUntil: cur?.fechaFinalizacion ?? null,
+        claimed: u.isClaimed !== false,
+        user: su,
+      };
+    });
+}
+
+export async function removeFromPortfolio(myId: string, playerId: string) {
+  return request("DELETE", `/user/${encodeURIComponent(myId)}/portfolio/${encodeURIComponent(playerId)}`);
+}
+
+export type RepRequestLive = {
+  id: string;
+  status: "PENDING" | "ACCEPTED" | "REJECTED";
+  message: string;
+  hoursAgo: number;
+  byPlayer: boolean; // true = el jugador le pidió a la agencia
+  player: { id: string; name: string; photo: string | null; position: string; nationality: string } | null;
+};
+export async function fetchRepRequests(myId: string): Promise<RepRequestLive[]> {
+  const list = await request<any[]>("GET", `/user/${encodeURIComponent(myId)}/sent-requests`);
+  return (Array.isArray(list) ? list : [])
+    .filter((r) => r?.id)
+    .map((r) => ({
+      id: r.id,
+      status: r.status === "ACCEPTED" || r.status === "REJECTED" ? r.status : "PENDING",
+      message: r.message ?? "",
+      hoursAgo: hoursSince(r.createdAt),
+      byPlayer: !!r.initiatedByPlayer,
+      player: r.player
+        ? {
+            id: r.player.id,
+            name: [r.player.name, r.player.lastname].filter(Boolean).join(" ").trim(),
+            photo: r.player.imgUrl ?? null,
+            position: r.player.primaryPosition || r.player.puesto || "",
+            nationality: r.player.nationality ?? "",
+          }
+        : null,
+    }));
+}
+
+export async function answerRepRequest(id: string, status: "ACCEPTED" | "REJECTED", reason?: string | null) {
+  return request("PUT", `/user/representation-request/${encodeURIComponent(id)}`, reason ? { status, rejectionReason: reason } : { status });
+}
+
+// Créditos del plan Recruit para postular jugadores de la cartera.
+export async function fetchRecruitCredits() {
+  const e = await request<any>("GET", "/recruit-entitlements/me").catch(() => null);
+  if (!e) return null;
+  const c = e.credits ?? {};
+  return {
+    remaining: (c.balance ?? c.remaining ?? null) as number | null,
+    monthly: (c.monthlyAllowance ?? e.capabilities?.monthlyCredits ?? null) as number | null,
+    free: e.plan?.tier === "FREE",
+  };
+}
+
+// La agencia postula a un jugador de su cartera (POST /applications/recruiter-apply).
+export async function recruiterApply(playerId: string, jobId: string, playerMessage: string, message: string) {
+  return request("POST", "/applications/recruiter-apply", { playerId, jobId, playerMessage, message });
+}

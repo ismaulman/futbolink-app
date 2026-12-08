@@ -74,6 +74,7 @@ import OrgPageScreen from "./src/screens/OrgPageScreen";
 import OrgPagesScreen from "./src/screens/OrgPagesScreen";
 import PlanScreen from "./src/screens/PlanScreen";
 import VerificationScreen from "./src/screens/VerificationScreen";
+import AgencyPortfolioScreen from "./src/screens/AgencyPortfolioScreen";
 import PortfolioScreen from "./src/screens/PortfolioScreen";
 import PanelScreen from "./src/screens/PanelScreen";
 import PublishOfferScreen from "./src/screens/PublishOfferScreen";
@@ -338,6 +339,25 @@ export default function App() {
         .catch(() => undefined);
   };
 
+  // Abrir un perfil sabiendo solo su id (pedidos de representación, notificaciones…).
+  const openUserById = (id: string) => {
+    if (!session) return;
+    api
+      .fetchUserView(id, t("career.present"))
+      .then((v) => {
+        setSelectedPlayerView(v);
+        setSelectedPlayer(v);
+      })
+      .catch((e: Error) => Alert.alert(t("api.errServer"), e.message));
+  };
+
+  // Jugadores reales en la cartera de la agencia (para "Mi panel").
+  const [livePortfolioCount, setLivePortfolioCount] = useState<number | null>(null);
+  const refreshPortfolioCount = () => {
+    if (!session || user?.role !== "agency") return;
+    api.fetchPortfolio(session.userId).then((l) => setLivePortfolioCount(l.length)).catch(() => undefined);
+  };
+
   const openThread = (thread: Thread) => {
     setThreads((current) =>
       current.map((th) => (th.id === thread.id ? { ...th, unread: false } : th)),
@@ -534,6 +554,8 @@ export default function App() {
       setMyOffers([]);
       setPublishedOffers([]);
       reloadMyJobs();
+      if (user?.role === "agency")
+        api.fetchPortfolio(session.userId).then((l) => alive && setLivePortfolioCount(l.length)).catch(() => undefined);
     }
     if (user?.role !== "agency")
       api.fetchJobAlerts().then((r) => alive && setServerAlerts(r.alerts)).catch(() => undefined);
@@ -1002,6 +1024,19 @@ export default function App() {
         onStatusesChange={reloadMyJobs}
       />
     );
+  } else if (overlay === "portfolio" && user.role === "agency" && session) {
+    content = (
+      <AgencyPortfolioScreen
+        myId={session.userId}
+        offers={liveOffers ?? []}
+        onOpenUser={openSearchUser}
+        onOpenUserId={openUserById}
+        onBack={() => {
+          setOverlay(null);
+          refreshPortfolioCount();
+        }}
+      />
+    );
   } else if (overlay === "portfolio" && user.role === "agency") {
     content = (
       <PortfolioScreen
@@ -1377,7 +1412,7 @@ export default function App() {
         }}
         onOpenFolders={() => setOverlay("folders")}
         onOpenMatch={() => setOverlay("match")}
-        portfolioCount={user.role === "agency" ? portfolio.filter((e) => e.status === "active").length : undefined}
+        portfolioCount={user.role === "agency" ? (session ? (livePortfolioCount ?? 0) : portfolio.filter((e) => e.status === "active").length) : undefined}
         onOpenPortfolio={user.role === "agency" ? () => setOverlay("portfolio") : undefined}
         extraTools={[
           {
