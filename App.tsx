@@ -903,6 +903,7 @@ export default function App() {
         defaultLogo={session ? (profile.photoUri && /^https?:/.test(profile.photoUri) ? profile.photoUri : undefined) : undefined}
         busy={publishBusy}
         requireLogo={!!session}
+        live={!!session}
         error={publishError}
         onPublish={(draft) => {
           if (session) {
@@ -1453,7 +1454,7 @@ export default function App() {
           </Animated.View>
           {depth > 0 && <View style={styles.edge} {...edgeSwipe.panHandlers} />}
         </SafeAreaView>
-        {overlay !== "edit" && <TabBar active={tab} onChange={changeTab} showPanel={canRecruit} />}
+        {overlay !== "edit" && overlay !== "publish" && <TabBar active={tab} onChange={changeTab} showPanel={canRecruit} />}
         <Celebration data={celebrate} onDone={endCelebrate} />
       </View>
     </SafeAreaProvider>

@@ -1,356 +1,1093 @@
 import { Ionicons } from "@expo/vector-icons";
 import * as ImagePicker from "expo-image-picker";
-import { useRef, useState } from "react";
-import { ActivityIndicator, Image, Pressable, ScrollView, StyleSheet, View } from "react-native";
-import type { ScrollViewInstance } from "react-native";
-import CountryField from "../ui/CountryField";
+import { ComponentProps, ReactNode, useEffect, useMemo, useState } from "react";
+import {
+  ActivityIndicator,
+  Image,
+  KeyboardAvoidingView,
+  Platform,
+  Pressable,
+  ScrollView,
+  StyleSheet,
+  TextInput,
+  View,
+} from "react-native";
+import Animated, { FadeIn, FadeInLeft, FadeInRight, LinearTransition } from "react-native-reanimated";
+import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { useTranslation } from "react-i18next";
-import ChipGroup from "../components/ChipGroup";
+import * as api from "../api";
 import Text from "../components/AppText";
-import Field from "../components/Field";
+import Crest from "../components/Crest";
+import Flag from "../components/Flag";
+import { abbrOf, MiniPitch } from "../components/PositionField";
 import ScreenHeader from "../components/ScreenHeader";
-import {
-  CURRENCIES,
-  EXTRAS,
-  OfferType,
-  POSITIONS,
-  SPORT_GENRES,
-  STAFF_ROLES,
-} from "../data";
+import { EXTRAS, OfferType, POSITIONS, SPORT_GENRES, STAFF_ROLES } from "../data";
+import { countryCode } from "../flags";
 import { tc } from "../i18n";
-import {
-  ALL_POSITIONS,
-  EMPTY_DRAFT,
-  OFFER_CATEGORIES,
-  OFFER_CONTRACT_TYPES,
-  OFFER_DURATIONS,
-  OFFER_EXPERIENCE,
-  OFFER_SPORTS,
-  OfferDraft,
-} from "../offerDraft";
-import { COLORS, RADIUS } from "../theme";
-
-export type { OfferDraft };
+import { ALL_POSITIONS, EMPTY_DRAFT, OFFER_EXPERIENCE, OfferDraft } from "../offerDraft";
+import { REGIONS_BY_ISO } from "../regionsByIso";
+import { COLORS, FONT, RADIUS, SHADOW } from "../theme";
+import Button from "../ui/Button";
+import CountryField from "../ui/CountryField";
+import PressableScale from "../ui/PressableScale";
+import { feedback, haptic } from "../ui/feedback";
 
 type Props = {
   onPublish: (draft: OfferDraft) => void;
   onBack: () => void;
   initial?: OfferDraft; // editar una oferta existente
   reusable?: { id: string; title: string; draft: OfferDraft }[]; // ofertas propias para duplicar
-  defaultLogo?: string; // logo/foto del perfil, para no tener que subirlo cada vez
+  defaultLogo?: string; // logo/foto del perfil
   busy?: boolean; // publicando en el servidor
   error?: string | null;
   requireLogo?: boolean; // con sesión real, como en la web
+  live?: boolean; // memoria del ofertante, IA y páginas de organizaciones
 };
 
-const digits = (v: string) => v.replace(/[^0-9]/g, "").slice(0, 2);
-type Errors = Partial<Record<"position" | "country" | "city" | "salary" | "minAge" | "maxAge" | "ages" | "logo", boolean>>;
+// Mismos pasos que el asistente de la web (Perfil, Posición, Ubicación, Condiciones, Presentación),
+// pero de a una pregunta por pantalla, como "Editar perfil".
+type StepKey = "role" | "position" | "location" | "org" | "pay" | "reqs" | "benefits" | "description" | "logo" | "review";
+const STEPS: StepKey[] = ["role", "position", "location", "org", "pay", "reqs", "benefits", "description", "logo", "review"];
+const OPTIONAL: StepKey[] = ["org", "benefits"];
+type Icon = ComponentProps<typeof Ionicons>["name"];
+const STEP_ICON: Record<StepKey, Icon> = {
+  role: "people-outline",
+  position: "football-outline",
+  location: "location-outline",
+  org: "shield-outline",
+  pay: "cash-outline",
+  reqs: "checkmark-done-outline",
+  benefits: "gift-outline",
+  description: "document-text-outline",
+  logo: "image-outline",
+  review: "eye-outline",
+};
+const GENRE_ICON: Record<string, string> = { Masculino: "♂", Femenino: "♀", Ambos: "⚥", Indistinto: "◉" };
+const PLAYER_POSITIONS = POSITIONS.filter((p) => p !== "Todas");
+const DESC_MAX = 1500;
 
-export default function PublishOfferScreen({ onPublish, onBack, initial, reusable = [], defaultLogo, busy, error, requireLogo }: Props) {
+type Mode = "chooser" | "write" | "duplicate" | "wizard";
+
+export default function PublishOfferScreen({
+  onPublish,
+  onBack,
+  initial,
+  reusable = [],
+  defaultLogo,
+  busy,
+  error,
+  requireLogo,
+  live,
+}: Props) {
   const { t } = useTranslation();
+  const insets = useSafeAreaInsets();
   const editing = !!initial;
   const [draft, setDraft] = useState<OfferDraft>(initial ?? { ...EMPTY_DRAFT, logo: defaultLogo ?? "" });
-  const [pickOpen, setPickOpen] = useState(false);
-  const [errors, setErrors] = useState<Errors>({});
-  const scrollRef = useRef<ScrollViewInstance>(null);
+  const [mode, setMode] = useState<Mode>(editing ? "wizard" : "chooser");
+  const [step, setStep] = useState(editing ? STEPS.indexOf("review") : 0);
+  const [dir, setDir] = useState<1 | -1>(1);
+  const [titleEdited, setTitleEdited] = useState(!!initial?.title);
+  const [aiNote, setAiNote] = useState<{ missing: string[]; question: string } | null>(null);
+  const [memory, setMemory] = useState<Awaited<ReturnType<typeof api.fetchOfferMemory>> | null>(null);
 
   const update = (patch: Partial<OfferDraft>) => setDraft((d) => ({ ...d, ...patch }));
   const isPlayer = draft.type === "player";
-  const allPositions = draft.positions.includes(ALL_POSITIONS);
-  const togglePosition = (p: string) =>
-    update({
-      positions: p === ALL_POSITIONS
-        ? (allPositions ? [] : [ALL_POSITIONS])
-        : draft.positions.includes(p)
-          ? draft.positions.filter((x) => x !== p)
-          : [...draft.positions.filter((x) => x !== ALL_POSITIONS), p],
-    });
 
-  const toggleExtra = (extra: string) =>
-    update({
-      extras: draft.extras.includes(extra)
-        ? draft.extras.filter((e) => e !== extra)
-        : [...draft.extras, extra],
-    });
+  // Como la web: se arranca con el país, los beneficios y la organización de la última oferta.
+  useEffect(() => {
+    if (!live || editing) return;
+    api
+      .fetchOfferMemory()
+      .then((m) => {
+        setMemory(m);
+        setDraft((d) => ({
+          ...d,
+          country: d.country || m.country,
+          extras: d.extras.length ? d.extras : m.extras,
+          ...(m.orgPageId && !d.orgPageId ? { orgPageId: m.orgPageId, orgName: m.orgName, logo: m.orgLogo || d.logo } : {}),
+        }));
+      })
+      .catch(() => undefined);
+  }, [live, editing]);
 
-  const pickLogo = async () => {
-    const res = await ImagePicker.launchImageLibraryAsync({ mediaTypes: ["images"], quality: 0.8, allowsEditing: true, aspect: [1, 1] });
-    if (!res.canceled && res.assets?.[0]?.uri) update({ logo: res.assets[0].uri });
+  // Título automático: rol/posición – organización o país (se puede editar en la revisión).
+  const roleLabel = isPlayer
+    ? draft.positions.includes(ALL_POSITIONS)
+      ? t("publish.allPositions")
+      : draft.positions.map((p) => tc(p)).join(" / ") || t("pw.player")
+    : draft.position
+      ? tc(draft.position)
+      : t("pw.staff");
+  const suggestedTitle = [roleLabel, draft.orgName || tc(draft.country)].filter(Boolean).join(" – ");
+  const title = titleEdited ? draft.title : suggestedTitle;
+
+  const minAge = parseInt(draft.minAge || "0", 10);
+  const maxAge = parseInt(draft.maxAge || "0", 10);
+  const done: Record<StepKey, boolean> = {
+    role: true,
+    position: isPlayer ? draft.positions.length > 0 : !!draft.position,
+    location: !!draft.country.trim() && !!draft.city.trim(),
+    org: !!draft.orgPageId,
+    pay: !!draft.salary.trim() && minAge > 0 && maxAge > 0 && minAge <= maxAge,
+    reqs: true,
+    benefits: draft.extras.length > 0,
+    description: true,
+    logo: !requireLogo || !!draft.logo,
+    review: true,
   };
+  const required = STEPS.filter((k) => !OPTIONAL.includes(k) && k !== "review");
+  const missing = required.filter((k) => !done[k]);
+  const percent = Math.round(((step + 1) / STEPS.length) * 100);
 
-  // Mismas validaciones que el formulario de la web.
-  const submit = () => {
-    const minAge = parseInt(draft.minAge || "0", 10);
-    const maxAge = parseInt(draft.maxAge || "0", 10);
-    const next: Errors = {
-      position: isPlayer ? draft.positions.length === 0 : draft.position === "",
-      country: draft.country.trim() === "",
-      city: draft.city.trim() === "",
-      salary: draft.salary.trim() === "",
-      minAge: !minAge,
-      maxAge: !maxAge,
-      ages: !!minAge && !!maxAge && minAge > maxAge,
-      logo: !!requireLogo && !draft.logo,
-    };
-    setErrors(next);
-    if (Object.values(next).some(Boolean)) {
-      scrollRef.current?.scrollTo({ y: 0, animated: true });
+  const goStep = (i: number, d: 1 | -1 = 1) => {
+    setDir(d);
+    setStep(i);
+  };
+  const k = STEPS[step];
+  const next = () => {
+    haptic.tap();
+    if (k === "review") {
+      if (missing.length) {
+        haptic.warning();
+        goStep(STEPS.indexOf(missing[0]), -1);
+        return;
+      }
+      feedback.success();
+      onPublish({
+        ...draft,
+        title,
+        position: isPlayer ? (draft.positions.find((p) => p !== ALL_POSITIONS) ?? "") : draft.position,
+      });
       return;
     }
-    onPublish({ ...draft, position: isPlayer ? (draft.positions.find((p) => p !== ALL_POSITIONS) ?? "") : draft.position });
+    goStep(step + 1);
+  };
+  const back = () => {
+    if (step === 0 || (editing && k === "review")) {
+      if (editing) onBack();
+      else setMode("chooser");
+      return;
+    }
+    goStep(step - 1, -1);
   };
 
-  const err = (k: keyof Errors, text: string) => (errors[k] ? <Text style={styles.error}>{text}</Text> : null);
-  const opts = (list: string[]) => list.map((v) => ({ value: v, label: tc(v) }));
-
-  return (
-    <View style={styles.screen}>
-      <ScreenHeader title={editing ? t("publish.editTitle") : t("publish.title")} onBack={onBack} />
-      <ScrollView
-        ref={scrollRef}
-        contentContainerStyle={styles.content}
-        keyboardShouldPersistTaps="handled"
-        showsVerticalScrollIndicator={false}
-      >
-        {!editing && reusable.length > 0 && (
-          <View style={styles.reuse}>
-            <Pressable onPress={() => setPickOpen((v) => !v)}>
-              <Text style={styles.reuseTitle}>{t("publish.duplicateTitle")}</Text>
-              <Text style={styles.reuseDesc}>{t("publish.duplicateDesc")}</Text>
-            </Pressable>
-            {pickOpen &&
-              reusable.map((r) => (
-                <View key={r.id} style={styles.reuseRow}>
-                  <Text style={styles.reuseName} numberOfLines={1}>
-                    {r.title}
-                  </Text>
-                  <Pressable
-                    onPress={() => {
-                      setDraft({ ...r.draft, logo: r.draft.logo || defaultLogo || "" });
-                      setPickOpen(false);
-                    }}
-                    hitSlop={8}
-                  >
-                    <Text style={styles.reuseUse}>{t("publish.duplicateUse")}</Text>
-                  </Pressable>
-                </View>
-              ))}
-          </View>
-        )}
-
-        {Object.values(errors).some(Boolean) && (
-          <View style={styles.errBox}>
-            <Ionicons name="alert-circle" size={18} color={COLORS.danger} />
-            <Text style={styles.errBoxText}>{t("publish.errFix")}</Text>
-          </View>
-        )}
-        {!!error && (
-          <View style={styles.errBox}>
-            <Ionicons name="alert-circle" size={18} color={COLORS.danger} />
-            <Text style={styles.errBoxText}>{error}</Text>
-          </View>
-        )}
-
-        <Text style={styles.step}>{t("publish.stepRole")}</Text>
-        <ChipGroup
-          label=""
-          options={[
-            { value: "player", label: t("publish.forPlayer") },
-            { value: "staff", label: t("publish.forStaff") },
-          ]}
-          value={draft.type}
-          onChange={(v) => update({ type: v as OfferType, position: "", positions: [] })}
-        />
-        {isPlayer ? (
-          <>
-            <Text style={styles.label}>{t("publish.positions")}</Text>
-            <View style={styles.chips}>
-              {[ALL_POSITIONS, ...POSITIONS.filter((p) => p !== "Todas")].map((p) => {
-                const active = draft.positions.includes(p);
-                return (
-                  <Pressable key={p} onPress={() => togglePosition(p)} style={[styles.chip, active && styles.chipActive]}>
-                    <Text style={[styles.chipText, active && styles.chipTextActive]}>
-                      {p === ALL_POSITIONS ? t("publish.allPositions") : tc(p)}
-                    </Text>
-                  </Pressable>
-                );
-              })}
-            </View>
-            <View style={{ height: 14 }} />
-          </>
-        ) : (
-          <ChipGroup label={t("publish.position")} options={opts(STAFF_ROLES)} value={draft.position} onChange={(v) => update({ position: v })} />
-        )}
-        {err("position", t("publish.errPosition"))}
-
-        <Text style={styles.step}>{t("publish.stepLocation")}</Text>
-        <CountryField label={t("publish.country")} value={draft.country} onChange={(v: string) => update({ country: v })} />
-        {err("country", t("publish.errCountry"))}
-        <Field label={t("publish.city")} value={draft.city} onChangeText={(v) => update({ city: v })} />
-        {err("city", t("publish.errCity"))}
-
-        <Text style={styles.step}>{t("publish.stepConditions")}</Text>
-        <ChipGroup label={t("publish.sport")} options={opts(OFFER_SPORTS)} value={draft.sport} onChange={(v) => update({ sport: v })} />
-        <ChipGroup label={t("offer.category")} options={opts(OFFER_CATEGORIES)} value={draft.category} onChange={(v) => update({ category: v })} />
-        <ChipGroup label={t("publish.gender")} options={opts(SPORT_GENRES)} value={draft.genre} onChange={(v) => update({ genre: v })} />
-        <ChipGroup
-          label={t("market.contractType")}
-          options={OFFER_CONTRACT_TYPES.map((c) => ({ value: c, label: tc(c) }))}
-          value={draft.contractType}
-          onChange={(v) => update({ contractType: draft.contractType === v ? "" : v })}
-        />
-        <ChipGroup label={t("publish.contract")} options={opts(OFFER_DURATIONS)} value={draft.contract} onChange={(v) => update({ contract: draft.contract === v ? "" : v })} />
-
-        <View style={styles.twoCols}>
-          <View style={styles.col}>
-            <Field
-              label={t("publish.salary")}
-              value={draft.salary}
-              keyboardType="numeric"
-              onChangeText={(v) => update({ salary: v.replace(/[^0-9]/g, "") })}
-            />
-          </View>
-          <View style={styles.col}>
-            <ChipGroup
-              label={t("publish.currency")}
-              options={CURRENCIES.map((c) => ({ value: c, label: c }))}
-              value={draft.currency}
-              onChange={(v) => update({ currency: v })}
-            />
-          </View>
-        </View>
-        {err("salary", t("publish.errSalary"))}
-        <View style={styles.twoCols}>
-          <View style={styles.col}>
-            <Field label={t("publish.minAge")} value={draft.minAge} keyboardType="numeric" onChangeText={(v) => update({ minAge: digits(v) })} />
-          </View>
-          <View style={styles.col}>
-            <Field label={t("publish.maxAge")} value={draft.maxAge} keyboardType="numeric" onChangeText={(v) => update({ maxAge: digits(v) })} />
-          </View>
-        </View>
-        {(errors.minAge || errors.maxAge) && <Text style={styles.error}>{t("publish.errAges")}</Text>}
-        {err("ages", t("publish.errAgesOrder"))}
-        <ChipGroup label={t("publish.minExperience")} options={opts(OFFER_EXPERIENCE)} value={draft.minExperience} onChange={(v) => update({ minExperience: v })} />
-        <ChipGroup
-          label={t("publish.euPassport")}
-          options={[
-            { value: "Si", label: t("publish.euRequired") },
-            { value: "No", label: t("publish.euNotRequired") },
-          ]}
-          value={draft.euPassport}
-          onChange={(v) => update({ euPassport: v as "Si" | "No" })}
-        />
-        <ChipGroup
-          label={t("publish.travel")}
-          options={[
-            { value: "Si", label: t("common.yes") },
-            { value: "No", label: t("common.no") },
-          ]}
-          value={draft.travel}
-          onChange={(v) => update({ travel: v as "Si" | "No" })}
-        />
-
-        <Text style={styles.step}>{t("publish.stepDetails")}</Text>
-        <Text style={styles.label}>{t("publish.logo")}</Text>
-        <Pressable onPress={pickLogo} style={[styles.logoBox, errors.logo && { borderColor: COLORS.danger }]}>
-          {draft.logo ? (
-            <Image source={{ uri: draft.logo }} style={styles.logoImg} resizeMode="contain" />
-          ) : (
-            <Ionicons name="image-outline" size={26} color={COLORS.muted} />
+  // ------------------------------------------------------------ elegir cómo cargarla
+  if (mode === "chooser") {
+    return (
+      <View style={styles.screen}>
+        <ScreenHeader title={t("pw.title")} onBack={onBack} />
+        <ScrollView contentContainerStyle={styles.content} showsVerticalScrollIndicator={false}>
+          <Text style={styles.kicker}>{t("pw.kicker")}</Text>
+          <Text style={styles.h1}>{t("pw.chooserTitle")}</Text>
+          <Text style={styles.lead}>{t("pw.chooserLead")}</Text>
+          <ChoiceCard
+            icon="list-outline"
+            title={t("pw.wizardTitle")}
+            desc={t("pw.wizardDesc")}
+            badge={t("pw.recommended")}
+            onPress={() => {
+              setMode("wizard");
+              goStep(0);
+            }}
+          />
+          {live && (
+            <ChoiceCard icon="sparkles-outline" title={t("pw.writeTitle")} desc={t("pw.writeDesc")} onPress={() => setMode("write")} />
           )}
-          <View style={{ flex: 1 }}>
-            <Text style={styles.logoTitle}>{draft.logo ? t("publish.logoChange") : t("publish.logoAdd")}</Text>
-            <Text style={styles.reuseDesc}>{t("publish.logoHint")}</Text>
+          {reusable.length > 0 && (
+            <ChoiceCard icon="copy-outline" title={t("pw.duplicateTitle")} desc={t("pw.duplicateDesc")} onPress={() => setMode("duplicate")} />
+          )}
+          <View style={styles.tip}>
+            <Ionicons name="bulb-outline" size={18} color={COLORS.primaryDark} />
+            <Text style={styles.tipText}>{t("pw.tip")}</Text>
           </View>
-        </Pressable>
-        {err("logo", t("publish.errLogo"))}
-        <View style={{ height: 14 }} />
-        <Field label={t("publish.offerTitle")} value={draft.title} onChangeText={(v) => update({ title: v })} />
-        <Field
-          label={t("publish.description")}
-          value={draft.description}
-          onChangeText={(v) => update({ description: v })}
-          multiline
-          style={styles.multiline}
-        />
+        </ScrollView>
+      </View>
+    );
+  }
 
-        <Text style={styles.label}>{t("publish.benefits")}</Text>
-        <View style={styles.chips}>
-          {EXTRAS.map((extra) => {
-            const active = draft.extras.includes(extra);
+  // ------------------------------------------------------------ duplicar una oferta propia
+  if (mode === "duplicate") {
+    return (
+      <View style={styles.screen}>
+        <ScreenHeader title={t("pw.duplicateTitle")} onBack={() => setMode("chooser")} />
+        <ScrollView contentContainerStyle={styles.content}>
+          <Text style={styles.lead}>{t("pw.duplicateLead")}</Text>
+          <View style={styles.groupCard}>
+            {reusable.map((r, i) => (
+              <PressableScale
+                key={r.id}
+                scaleTo={0.99}
+                onPress={() => {
+                  haptic.select();
+                  setDraft({ ...r.draft, logo: r.draft.logo || defaultLogo || "" });
+                  setTitleEdited(false);
+                  setMode("wizard");
+                  goStep(STEPS.indexOf("review"));
+                }}
+                style={[styles.item, i < reusable.length - 1 && styles.itemDivider]}
+              >
+                <Crest name={r.draft.orgName || r.title} logo={r.draft.logo || null} size={36} />
+                <Text style={styles.itemText} numberOfLines={2}>
+                  {r.title}
+                </Text>
+                <Text style={styles.use}>{t("publish.duplicateUse")}</Text>
+              </PressableScale>
+            ))}
+          </View>
+        </ScrollView>
+      </View>
+    );
+  }
+
+  // ------------------------------------------------------------ escribir y que la IA complete
+  if (mode === "write") {
+    return (
+      <WriteStep
+        onBack={() => setMode("chooser")}
+        onDone={(r) => {
+          setDraft((d) => ({ ...d, ...r.draft, logo: r.draft.logo || d.logo }));
+          setTitleEdited(!!r.draft.title);
+          setAiNote({ missing: r.missing, question: r.question });
+          setMode("wizard");
+          goStep(STEPS.indexOf("review"));
+        }}
+      />
+    );
+  }
+
+  // ------------------------------------------------------------ pasos
+  let body: ReactNode = null;
+  let heading = t(`pw.q_${k}`);
+  let desc = t(`pw.d_${k}`);
+  let canNext = k === "review" || done[k] || OPTIONAL.includes(k);
+  let showNext = true;
+
+  switch (k) {
+    case "role":
+      showNext = false;
+      body = (
+        <View style={styles.stack}>
+          {(["player", "staff"] as OfferType[]).map((type) => {
+            const on = draft.type === type;
             return (
-              <Pressable key={extra} onPress={() => toggleExtra(extra)} style={[styles.chip, active && styles.chipActive]}>
-                <Text style={[styles.chipText, active && styles.chipTextActive]}>{tc(extra)}</Text>
-              </Pressable>
+              <PressableScale
+                key={type}
+                scaleTo={0.98}
+                onPress={() => {
+                  haptic.select();
+                  if (draft.type !== type) update({ type, position: "", positions: [] });
+                  goStep(step + 1);
+                }}
+                style={[styles.bigChoice, on && styles.bigChoiceOn]}
+              >
+                <View style={[styles.bigIcon, on && styles.bigIconOn]}>
+                  <Ionicons name={type === "player" ? "football" : "clipboard"} size={24} color={on ? COLORS.white : COLORS.primaryDark} />
+                </View>
+                <View style={styles.flex}>
+                  <Text style={styles.bigTitle}>{t(type === "player" ? "pw.player" : "pw.staff")}</Text>
+                  <Text style={styles.bigDesc}>{t(type === "player" ? "pw.playerDesc" : "pw.staffDesc")}</Text>
+                </View>
+                <Ionicons name="chevron-forward" size={20} color={COLORS.subtle} />
+              </PressableScale>
             );
           })}
         </View>
+      );
+      break;
 
-        {!editing && <Text style={styles.hint}>{t("publish.hint")}</Text>}
-      </ScrollView>
+    case "position":
+      if (!isPlayer) {
+        heading = t("pw.q_staff");
+        desc = t("pw.d_staff");
+        showNext = false;
+        body = (
+          <View style={styles.chips}>
+            {STAFF_ROLES.map((role) => {
+              const on = draft.position === role;
+              return (
+                <PressableScale
+                  key={role}
+                  scaleTo={0.96}
+                  onPress={() => {
+                    haptic.select();
+                    update({ position: role });
+                    goStep(step + 1);
+                  }}
+                  style={[styles.chip, on && styles.chipOn]}
+                >
+                  <Text style={[styles.chipText, on && styles.chipTextOn]}>{tc(role)}</Text>
+                </PressableScale>
+              );
+            })}
+          </View>
+        );
+      } else {
+        const all = draft.positions.includes(ALL_POSITIONS);
+        const toggle = (p: string) => {
+          haptic.select();
+          if (p === ALL_POSITIONS) return update({ positions: all ? [] : [ALL_POSITIONS] });
+          const cur = draft.positions.filter((x) => x !== ALL_POSITIONS);
+          if (cur.includes(p)) return update({ positions: cur.filter((x) => x !== p) });
+          update({ positions: cur.length >= 2 ? [cur[1], p] : [...cur, p] });
+        };
+        body = (
+          <View>
+            <PressableScale onPress={() => toggle(ALL_POSITIONS)} scaleTo={0.98} style={[styles.option, all && styles.optionOn]}>
+              <Ionicons name="apps-outline" size={20} color={all ? COLORS.primaryDark : COLORS.muted} />
+              <Text style={[styles.optionText, all && styles.optionTextOn]}>{t("publish.allPositions")}</Text>
+              {all && <Ionicons name="checkmark-circle" size={22} color={COLORS.primary} />}
+            </PressableScale>
+            {!all && (
+              <Animated.View entering={FadeIn} style={{ marginTop: 16 }}>
+                <MiniPitch primary={draft.positions[0] ?? ""} secondary={draft.positions[1]} onPick={toggle} />
+                <View style={[styles.chips, { marginTop: 16 }]}>
+                  {PLAYER_POSITIONS.map((p) => {
+                    const on = draft.positions.includes(p);
+                    return (
+                      <PressableScale key={p} scaleTo={0.96} onPress={() => toggle(p)} style={[styles.chip, on && styles.chipOn]}>
+                        <Text style={[styles.abbr, on && styles.chipTextOn]}>{abbrOf(p)}</Text>
+                        <Text style={[styles.chipText, on && styles.chipTextOn]}>{tc(p)}</Text>
+                      </PressableScale>
+                    );
+                  })}
+                </View>
+              </Animated.View>
+            )}
+          </View>
+        );
+      }
+      break;
 
-      <View style={styles.footer}>
-        <Pressable
-          onPress={submit}
-          disabled={busy}
-          style={({ pressed }) => [styles.submit, (pressed || busy) && { opacity: 0.85 }]}
-        >
-          {busy ? (
-            <ActivityIndicator color={COLORS.white} />
-          ) : (
-            <Text style={styles.submitText}>{editing ? t("publish.saveChanges") : t("publish.submit")}</Text>
+    case "location":
+      body = (
+        <LocationStep
+          country={draft.country}
+          city={draft.city}
+          onCountry={(c) => update({ country: c, city: "", orgPageId: "", orgName: "" })}
+          onCity={(c) => update({ city: c })}
+        />
+      );
+      break;
+
+    case "org":
+      body = live ? (
+        <OrgStep
+          country={draft.country}
+          value={draft.orgPageId}
+          onChange={(o) =>
+            update(
+              o
+                ? { orgPageId: o.id, orgName: o.name, logo: o.logo || draft.logo }
+                : { orgPageId: "", orgName: "", logo: draft.orgPageId && draft.logo === memory?.orgLogo ? defaultLogo ?? "" : draft.logo },
+            )
+          }
+        />
+      ) : (
+        <Text style={styles.muted}>{t("pw.orgDemo")}</Text>
+      );
+      break;
+
+    case "pay":
+      body = (
+        <View>
+          <Text style={styles.label}>{t("pw.salary")}</Text>
+          <TextInput
+            value={draft.salary}
+            onChangeText={(v) => update({ salary: v })}
+            placeholder={t("pw.salaryPh")}
+            placeholderTextColor={COLORS.subtle}
+            style={styles.input}
+          />
+          <View style={[styles.row2, { marginTop: 20 }]}>
+            <AgeBox label={t("publish.minAge")} value={draft.minAge} onChange={(v) => update({ minAge: v })} />
+            <AgeBox label={t("publish.maxAge")} value={draft.maxAge} onChange={(v) => update({ maxAge: v })} />
+          </View>
+          {minAge > 0 && maxAge > 0 && minAge > maxAge && <Text style={styles.error}>{t("publish.errAgesOrder")}</Text>}
+          {minAge > 0 && maxAge >= minAge && (
+            <Animated.View entering={FadeIn}>
+              <Text style={styles.ageText}>{t("pw.ageRange", { min: minAge, max: maxAge })}</Text>
+            </Animated.View>
           )}
+        </View>
+      );
+      break;
+
+    case "reqs":
+      body = (
+        <View>
+          <Text style={styles.label}>{t("publish.minExperience")}</Text>
+          <View style={styles.stack}>
+            {OFFER_EXPERIENCE.map((x) => {
+              const on = draft.minExperience === x;
+              return (
+                <PressableScale key={x} scaleTo={0.98} onPress={() => (haptic.select(), update({ minExperience: x }))} style={[styles.option, on && styles.optionOn]}>
+                  <Text style={[styles.optionText, on && styles.optionTextOn]}>{tc(x)}</Text>
+                  {on && <Ionicons name="checkmark-circle" size={22} color={COLORS.primary} />}
+                </PressableScale>
+              );
+            })}
+          </View>
+          <Text style={[styles.label, styles.mtLg]}>{t("publish.gender")}</Text>
+          <View style={styles.grid2}>
+            {SPORT_GENRES.map((g) => {
+              const on = draft.genre === g;
+              return (
+                <PressableScale key={g} scaleTo={0.97} onPress={() => (haptic.select(), update({ genre: g }))} style={[styles.genre, on && styles.optionOn]}>
+                  <View style={[styles.genreIcon, on && styles.bigIconOn]}>
+                    <Text style={[styles.genreGlyph, on && { color: COLORS.white }]}>{GENRE_ICON[g]}</Text>
+                  </View>
+                  <Text style={[styles.genreText, on && styles.optionTextOn]}>{tc(g)}</Text>
+                </PressableScale>
+              );
+            })}
+          </View>
+          <Text style={[styles.label, styles.mtLg]}>{t("publish.euPassport")}</Text>
+          <View style={styles.stack}>
+            {(["Si", "No"] as const).map((v) => {
+              const on = draft.euPassport === v;
+              return (
+                <PressableScale key={v} scaleTo={0.98} onPress={() => (haptic.select(), update({ euPassport: v }))} style={[styles.option, on && styles.optionOn]}>
+                  <View style={styles.flex}>
+                    <Text style={[styles.optionText, on && styles.optionTextOn]}>{v === "Si" ? t("common.yes") : t("common.no")}</Text>
+                    <Text style={styles.optionSub}>{t(v === "Si" ? "pw.euYes" : "pw.euNo")}</Text>
+                  </View>
+                  {on && <Ionicons name="checkmark-circle" size={22} color={COLORS.primary} />}
+                </PressableScale>
+              );
+            })}
+          </View>
+        </View>
+      );
+      break;
+
+    case "benefits":
+      body = (
+        <View style={styles.chips}>
+          {EXTRAS.map((x) => {
+            const on = draft.extras.includes(x);
+            return (
+              <PressableScale
+                key={x}
+                scaleTo={0.96}
+                onPress={() => {
+                  haptic.select();
+                  update({ extras: on ? draft.extras.filter((e) => e !== x) : [...draft.extras, x] });
+                }}
+                style={[styles.chip, on && styles.chipOn]}
+              >
+                {on && <Ionicons name="checkmark" size={15} color={COLORS.primaryDark} />}
+                <Text style={[styles.chipText, on && styles.chipTextOn]}>{tc(x)}</Text>
+              </PressableScale>
+            );
+          })}
+        </View>
+      );
+      break;
+
+    case "description":
+      body = (
+        <View>
+          <TextInput
+            value={draft.description}
+            onChangeText={(v) => update({ description: v.slice(0, DESC_MAX) })}
+            placeholder={t("pw.descPh")}
+            placeholderTextColor={COLORS.subtle}
+            multiline
+            style={[styles.input, styles.textarea]}
+          />
+          <Text style={styles.counter}>
+            {draft.description.length}/{DESC_MAX}
+          </Text>
+          <View style={styles.safe}>
+            <Ionicons name="shield-checkmark-outline" size={20} color="#B45309" />
+            <View style={styles.flex}>
+              <Text style={styles.safeTitle}>{t("pw.safeTitle")}</Text>
+              <Text style={styles.safeText}>{t("pw.safeText")}</Text>
+            </View>
+          </View>
+        </View>
+      );
+      break;
+
+    case "logo": {
+      const pick = async () => {
+        const res = await ImagePicker.launchImageLibraryAsync({ mediaTypes: ["images"], quality: 0.8, allowsEditing: true, aspect: [1, 1] });
+        if (!res.canceled && res.assets?.[0]?.uri) {
+          feedback.success();
+          update({ logo: res.assets[0].uri });
+        }
+      };
+      body = (
+        <View style={styles.center}>
+          <PressableScale onPress={pick} scaleTo={0.97} style={styles.logoCircle}>
+            {draft.logo ? (
+              <Image source={{ uri: draft.logo }} style={styles.logoImg} resizeMode="contain" />
+            ) : (
+              <Ionicons name="image-outline" size={46} color={COLORS.subtle} />
+            )}
+          </PressableScale>
+          {!!draft.orgName && draft.logo && (
+            <Text style={styles.orgUsed}>{t("pw.logoFromOrg", { name: draft.orgName })}</Text>
+          )}
+          <Button title={draft.logo ? t("publish.logoChange") : t("publish.logoAdd")} icon="cloud-upload-outline" variant="outline" onPress={pick} style={styles.logoBtn} />
+        </View>
+      );
+      break;
+    }
+
+    case "review":
+      body = (
+        <ReviewStep
+          draft={draft}
+          title={title}
+          onTitle={(v) => {
+            setTitleEdited(true);
+            update({ title: v });
+          }}
+          done={done}
+          aiNote={aiNote}
+          error={error ?? null}
+          onEdit={(key) => goStep(STEPS.indexOf(key), -1)}
+          roleLabel={roleLabel}
+        />
+      );
+      break;
+  }
+
+  const last = k === "review";
+  return (
+    <View style={styles.screen}>
+      <View style={styles.wizHeader}>
+        <PressableScale onPress={back} style={styles.round} scaleTo={0.9}>
+          <Ionicons name="chevron-back" size={22} color={COLORS.ink} />
+        </PressableScale>
+        <View style={styles.track}>
+          <Animated.View layout={LinearTransition} style={[styles.fill, { width: `${percent}%` }]} />
+        </View>
+        <PressableScale onPress={onBack} style={styles.round} scaleTo={0.9}>
+          <Ionicons name="close" size={22} color={COLORS.ink} />
+        </PressableScale>
+      </View>
+
+      <KeyboardAvoidingView style={styles.flex} behavior={Platform.OS === "ios" ? "padding" : undefined}>
+        <ScrollView contentContainerStyle={styles.stepContent} keyboardShouldPersistTaps="handled" showsVerticalScrollIndicator={false}>
+          <Animated.View key={k} entering={dir === 1 ? FadeInRight.duration(260) : FadeInLeft.duration(260)}>
+            <Text style={styles.stepOf}>
+              {t("wiz.step", { n: step + 1, total: STEPS.length })}
+              {OPTIONAL.includes(k) ? ` · ${t("wiz.optional")}` : ""}
+            </Text>
+            <Text style={styles.h1}>{heading}</Text>
+            {!!desc && desc !== `pw.d_${k}` && <Text style={styles.desc}>{desc}</Text>}
+            {body}
+          </Animated.View>
+        </ScrollView>
+
+        {showNext && (
+          <View style={[styles.footer, { paddingBottom: Math.max(insets.bottom, 12) }]}>
+            {OPTIONAL.includes(k) && !done[k] && <Button title={t("wiz.skip")} variant="ghost" onPress={next} style={styles.skip} />}
+            <Button
+              title={last ? (editing ? t("publish.saveChanges") : t("publish.submit")) : t("wiz.next")}
+              icon={last ? "paper-plane-outline" : undefined}
+              onPress={next}
+              disabled={!canNext}
+              loading={last && busy}
+              style={styles.flex}
+            />
+          </View>
+        )}
+      </KeyboardAvoidingView>
+    </View>
+  );
+}
+
+// ------------------------------------------------------------ piezas
+
+function ChoiceCard({ icon, title, desc, badge, onPress }: { icon: Icon; title: string; desc: string; badge?: string; onPress: () => void }) {
+  return (
+    <PressableScale onPress={() => (haptic.tap(), onPress())} scaleTo={0.98} style={styles.choice}>
+      <View style={styles.bigIcon}>
+        <Ionicons name={icon} size={22} color={COLORS.primaryDark} />
+      </View>
+      <View style={styles.flex}>
+        <View style={styles.choiceTop}>
+          <Text style={styles.bigTitle}>{title}</Text>
+          {!!badge && (
+            <View style={styles.badge}>
+              <Text style={styles.badgeText}>{badge}</Text>
+            </View>
+          )}
+        </View>
+        <Text style={styles.bigDesc}>{desc}</Text>
+      </View>
+      <Ionicons name="chevron-forward" size={20} color={COLORS.subtle} />
+    </PressableScale>
+  );
+}
+
+function AgeBox({ label, value, onChange }: { label: string; value: string; onChange: (v: string) => void }) {
+  const n = parseInt(value || "0", 10);
+  const set = (v: number) => {
+    haptic.select();
+    onChange(v > 0 ? String(Math.min(v, 60)) : "");
+  };
+  return (
+    <View style={styles.ageBox}>
+      <Text style={styles.label}>{label}</Text>
+      <View style={styles.stepper}>
+        <Pressable onPress={() => set((n || 18) - 1)} hitSlop={6} style={styles.stepBtn}>
+          <Ionicons name="remove" size={20} color={COLORS.ink} />
+        </Pressable>
+        <TextInput
+          value={value}
+          onChangeText={(v) => onChange(v.replace(/[^0-9]/g, "").slice(0, 2))}
+          keyboardType="number-pad"
+          placeholder="—"
+          placeholderTextColor={COLORS.subtle}
+          style={styles.ageInput}
+        />
+        <Pressable onPress={() => set((n || 17) + 1)} hitSlop={6} style={styles.stepBtn}>
+          <Ionicons name="add" size={20} color={COLORS.ink} />
         </Pressable>
       </View>
     </View>
   );
 }
 
+function LocationStep({ country, city, onCountry, onCity }: { country: string; city: string; onCountry: (c: string) => void; onCity: (c: string) => void }) {
+  const { t } = useTranslation();
+  const regions = REGIONS_BY_ISO[countryCode(country) ?? ""] ?? [];
+  const q = city.trim().toLowerCase();
+  const shown = regions.filter((r) => !q || r.toLowerCase().includes(q)).slice(0, 40);
+  return (
+    <View>
+      <CountryField label={t("publish.country")} value={country} onChange={onCountry} />
+      {!!country && (
+        <Animated.View entering={FadeIn}>
+          <Text style={[styles.label, { marginTop: 18 }]}>{t("pw.region")}</Text>
+          {!regions.includes(city) && (
+          <TextInput
+            value={city}
+            onChangeText={onCity}
+            placeholder={regions.length ? t("pw.regionSearch") : t("pw.regionWrite")}
+            placeholderTextColor={COLORS.subtle}
+            style={styles.input}
+          />
+          )}
+          {shown.length > 0 && !regions.includes(city) && (
+            <View style={[styles.chips, { marginTop: 12 }]}>
+              {shown.map((r) => (
+                <PressableScale key={r} scaleTo={0.96} onPress={() => (haptic.select(), onCity(r))} style={styles.chip}>
+                  <Text style={styles.chipText}>{r}</Text>
+                </PressableScale>
+              ))}
+            </View>
+          )}
+          {regions.includes(city) && (
+            <View style={[styles.picked, { marginTop: 0 }]}>
+              <Flag country={country} size={18} />
+              <Text style={styles.pickedText}>
+                {city}, {tc(country)}
+              </Text>
+              <Pressable onPress={() => onCity("")} hitSlop={8}>
+                <Ionicons name="close-circle" size={20} color={COLORS.muted} />
+              </Pressable>
+            </View>
+          )}
+        </Animated.View>
+      )}
+    </View>
+  );
+}
+
+function OrgStep({ country, value, onChange }: { country: string; value: string; onChange: (o: api.OrgOption | null) => void }) {
+  const { t } = useTranslation();
+  const [q, setQ] = useState("");
+  const [list, setList] = useState<api.OrgOption[] | null>(null);
+  useEffect(() => {
+    if (!country) return;
+    let alive = true;
+    const id = setTimeout(() => {
+      api
+        .fetchOrgPagesOfCountry(country, q.trim())
+        .then((r) => alive && setList(r))
+        .catch(() => alive && setList([]));
+    }, 300);
+    return () => {
+      alive = false;
+      clearTimeout(id);
+    };
+  }, [country, q]);
+  const selected = list?.find((o) => o.id === value);
+  return (
+    <View>
+      <View style={styles.searchBox}>
+        <Ionicons name="search" size={17} color={COLORS.muted} />
+        <TextInput
+          value={q}
+          onChangeText={setQ}
+          placeholder={t("pw.orgSearch", { country: tc(country) })}
+          placeholderTextColor={COLORS.muted}
+          style={styles.searchInput}
+          autoCorrect={false}
+        />
+      </View>
+      {list === null ? (
+        <ActivityIndicator color={COLORS.primary} style={{ marginTop: 24 }} />
+      ) : list.length === 0 ? (
+        <Text style={[styles.muted, { marginTop: 16 }]}>{t("pw.orgEmpty")}</Text>
+      ) : (
+        <View style={[styles.groupCard, { marginTop: 14 }]}>
+          {list.slice(0, 60).map((o, i) => {
+            const on = o.id === value;
+            return (
+              <PressableScale
+                key={o.id}
+                scaleTo={0.99}
+                onPress={() => (haptic.select(), onChange(on ? null : o))}
+                style={[styles.item, i < Math.min(list.length, 60) - 1 && styles.itemDivider, on && { backgroundColor: COLORS.primarySoft }]}
+              >
+                <Crest name={o.name} logo={o.logo} size={34} />
+                <View style={styles.flex}>
+                  <Text style={styles.itemText} numberOfLines={1}>
+                    {o.name}
+                  </Text>
+                  <Text style={styles.optionSub}>{t(`pw.orgType_${o.type}`, { defaultValue: o.type })}</Text>
+                </View>
+                {on && <Ionicons name="checkmark-circle" size={22} color={COLORS.primary} />}
+              </PressableScale>
+            );
+          })}
+        </View>
+      )}
+      {!!value && !selected && list !== null && (
+        <Pressable onPress={() => onChange(null)} style={{ marginTop: 12 }}>
+          <Text style={styles.link}>{t("pw.orgClear")}</Text>
+        </Pressable>
+      )}
+    </View>
+  );
+}
+
+function WriteStep({ onBack, onDone }: { onBack: () => void; onDone: (r: api.ExtractResult) => void }) {
+  const { t } = useTranslation();
+  const insets = useSafeAreaInsets();
+  const [text, setText] = useState("");
+  const [busy, setBusy] = useState(false);
+  const [err, setErr] = useState("");
+  const go = () => {
+    if (text.trim().length < 15 || busy) return;
+    haptic.press();
+    setBusy(true);
+    setErr("");
+    api
+      .extractJob(text.trim())
+      .then((r) => {
+        feedback.success();
+        onDone(r);
+      })
+      .catch((e: Error) => {
+        haptic.error();
+        setErr(e.message || t("pw.extractError"));
+      })
+      .finally(() => setBusy(false));
+  };
+  return (
+    <View style={styles.screen}>
+      <ScreenHeader title={t("pw.writeTitle")} onBack={onBack} />
+      <KeyboardAvoidingView style={styles.flex} behavior={Platform.OS === "ios" ? "padding" : undefined}>
+        <ScrollView contentContainerStyle={styles.content} keyboardShouldPersistTaps="handled">
+          <Text style={styles.lead}>{t("pw.writeLead")}</Text>
+          <TextInput
+            value={text}
+            onChangeText={setText}
+            placeholder={t("pw.writePh")}
+            placeholderTextColor={COLORS.subtle}
+            multiline
+            autoFocus
+            style={[styles.input, styles.textarea]}
+          />
+          {!!err && <Text style={styles.error}>{err}</Text>}
+          {busy && (
+            <Animated.View entering={FadeIn} style={styles.extracting}>
+              <ActivityIndicator color={COLORS.primary} />
+              <Text style={styles.muted}>{t("pw.extracting")}</Text>
+            </Animated.View>
+          )}
+        </ScrollView>
+        <View style={[styles.footer, { paddingBottom: Math.max(insets.bottom, 12) }]}>
+          <Button title={t("pw.extract")} icon="sparkles-outline" onPress={go} loading={busy} disabled={text.trim().length < 15} style={styles.flex} />
+        </View>
+      </KeyboardAvoidingView>
+    </View>
+  );
+}
+
+function ReviewStep({
+  draft,
+  title,
+  onTitle,
+  done,
+  aiNote,
+  error,
+  onEdit,
+  roleLabel,
+}: {
+  draft: OfferDraft;
+  title: string;
+  onTitle: (v: string) => void;
+  done: Record<StepKey, boolean>;
+  aiNote: { missing: string[]; question: string } | null;
+  error: string | null;
+  onEdit: (k: StepKey) => void;
+  roleLabel: string;
+}) {
+  const { t } = useTranslation();
+  const rows: { k: StepKey; value: string }[] = useMemo(
+    () => [
+      { k: "role", value: t(draft.type === "player" ? "pw.player" : "pw.staff") },
+      { k: "position", value: roleLabel },
+      { k: "location", value: [draft.city, tc(draft.country)].filter(Boolean).join(", ") },
+      { k: "org", value: draft.orgName },
+      {
+        k: "pay",
+        value: [draft.salary, draft.minAge && draft.maxAge ? t("pw.ageRange", { min: draft.minAge, max: draft.maxAge }) : ""].filter(Boolean).join(" · "),
+      },
+      {
+        k: "reqs",
+        value: [tc(draft.minExperience), tc(draft.genre), `${t("publish.euPassport")}: ${draft.euPassport === "Si" ? t("common.yes") : t("common.no")}`].join(" · "),
+      },
+      { k: "benefits", value: draft.extras.map((x) => tc(x)).join(", ") },
+      { k: "description", value: draft.description },
+      { k: "logo", value: draft.logo ? t("pw.logoReady") : "" },
+    ],
+    [draft, roleLabel, t],
+  );
+  return (
+    <View>
+      {(error || (aiNote && (aiNote.question || aiNote.missing.length > 0))) && (
+        <View style={styles.warnBox}>
+          <Ionicons name="alert-circle-outline" size={20} color="#B45309" />
+          <Text style={styles.warnText}>{error || aiNote?.question || t("pw.reviewLead")}</Text>
+        </View>
+      )}
+      {/* Vista previa como se verá en el Mercado */}
+      <View style={styles.preview}>
+        {draft.logo ? (
+          <Image source={{ uri: draft.logo }} style={styles.previewLogo} resizeMode="contain" />
+        ) : (
+          <Crest name={title} size={52} />
+        )}
+        <View style={styles.flex}>
+          <TextInput value={title} onChangeText={onTitle} style={styles.previewTitle} multiline maxLength={80} />
+          <View style={styles.previewMeta}>
+            {!!draft.country && <Flag country={draft.country} size={14} />}
+            <Text style={styles.optionSub} numberOfLines={1}>
+              {[draft.city, tc(draft.country)].filter(Boolean).join(", ")}
+            </Text>
+          </View>
+          <Text style={styles.previewHint}>{t("pw.titleHint")}</Text>
+        </View>
+      </View>
+      <View style={[styles.groupCard, { marginTop: 18 }]}>
+        {rows.map((r, i) => {
+          const ok = done[r.k] || OPTIONAL.includes(r.k);
+          return (
+            <PressableScale
+              key={r.k}
+              onPress={() => onEdit(r.k)}
+              scaleTo={0.99}
+              style={[styles.item, i < rows.length - 1 && styles.itemDivider, !ok && styles.itemWarn]}
+            >
+              <Ionicons name={STEP_ICON[r.k]} size={20} color={ok ? COLORS.muted : "#B45309"} />
+              <View style={styles.flex}>
+                <Text style={styles.itemLabel}>{t(`pw.s_${r.k}`)}</Text>
+                {r.value ? (
+                  <Text style={styles.itemValue} numberOfLines={2}>
+                    {r.value}
+                  </Text>
+                ) : (
+                  <Text style={ok ? styles.itemOptional : styles.itemPending}>{ok ? t("wiz.optional") : t("pw.missing")}</Text>
+                )}
+              </View>
+              <Ionicons name="chevron-forward" size={18} color={COLORS.subtle} />
+            </PressableScale>
+          );
+        })}
+      </View>
+      <Text style={styles.hint}>{t("publish.hint")}</Text>
+    </View>
+  );
+}
+
 const styles = StyleSheet.create({
-  screen: { flex: 1 },
-  reuse: { padding: 14, borderRadius: RADIUS.md, borderWidth: 1, borderColor: COLORS.border, marginBottom: 16 },
-  reuseTitle: { fontSize: 14, fontWeight: "500", color: COLORS.ink },
-  reuseDesc: { fontSize: 12, color: COLORS.muted, marginTop: 2 },
-  reuseRow: { flexDirection: "row", alignItems: "center", gap: 12, paddingTop: 12, marginTop: 10, borderTopWidth: 1, borderTopColor: COLORS.divider },
-  reuseName: { flex: 1, fontSize: 14, color: COLORS.ink },
-  reuseUse: { fontSize: 13, fontWeight: "500", color: COLORS.primaryDark },
-  content: { padding: 16, paddingBottom: 24 },
-  twoCols: { flexDirection: "row", gap: 12 },
-  col: { flex: 1 },
-  error: { fontSize: 13, color: COLORS.danger, marginBottom: 12 },
-  multiline: { height: 110, paddingTop: 12, textAlignVertical: "top" },
-  label: { fontSize: 12, fontWeight: "500", color: COLORS.ink, marginBottom: 6 },
-  chips: { flexDirection: "row", flexWrap: "wrap", gap: 8 },
-  chip: {
-    paddingHorizontal: 12,
-    paddingVertical: 8,
-    borderRadius: RADIUS.pill,
+  screen: { flex: 1, backgroundColor: COLORS.background },
+  flex: { flex: 1 },
+  content: { padding: 20, paddingBottom: 40 },
+  kicker: { fontSize: 12, fontWeight: "700", color: COLORS.primaryDark, textTransform: "uppercase", letterSpacing: 1 },
+  h1: { fontSize: 30, lineHeight: 36, fontWeight: "700", color: COLORS.ink, letterSpacing: -0.8, marginBottom: 22, marginTop: 4 },
+  lead: { fontSize: 15, color: COLORS.muted, lineHeight: 21, marginTop: -12, marginBottom: 22 },
+  desc: { fontSize: 15, color: COLORS.muted, lineHeight: 21, marginTop: -14, marginBottom: 22 },
+  muted: { fontSize: 14, color: COLORS.muted, lineHeight: 20 },
+  choice: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 14,
+    padding: 16,
+    marginBottom: 12,
+    borderRadius: RADIUS.md,
     borderWidth: 1,
     borderColor: COLORS.border,
     backgroundColor: COLORS.white,
+    ...SHADOW.card,
   },
-  chipActive: { backgroundColor: COLORS.primarySoft, borderColor: COLORS.primaryBorder },
-  chipText: { fontSize: 13, color: COLORS.muted },
-  chipTextActive: { color: COLORS.primaryDark },
-  step: { fontSize: 16, fontWeight: "700", color: COLORS.ink, marginTop: 10, marginBottom: 12 },
-  errBox: { flexDirection: "row", alignItems: "center", gap: 8, padding: 12, borderRadius: RADIUS.md, backgroundColor: "#FEF2F2", marginBottom: 14 },
-  errBoxText: { flex: 1, fontSize: 13, color: COLORS.danger, lineHeight: 18 },
-  logoBox: { flexDirection: "row", alignItems: "center", gap: 12, padding: 12, borderRadius: RADIUS.md, borderWidth: 1, borderColor: COLORS.border, borderStyle: "dashed" },
-  logoImg: { width: 52, height: 52 },
-  logoTitle: { fontSize: 14, fontWeight: "600", color: COLORS.primaryDark },
-  hint: { fontSize: 12, color: COLORS.muted, marginTop: 16, lineHeight: 18 },
+  choiceTop: { flexDirection: "row", alignItems: "center", gap: 8, flexWrap: "wrap" },
+  badge: { paddingHorizontal: 8, paddingVertical: 2, borderRadius: RADIUS.pill, backgroundColor: COLORS.primarySoft },
+  badgeText: { fontSize: 11, fontWeight: "700", color: COLORS.primaryDark },
+  tip: { flexDirection: "row", gap: 10, padding: 14, marginTop: 8, borderRadius: RADIUS.md, backgroundColor: COLORS.surface },
+  tipText: { flex: 1, fontSize: 13, color: COLORS.muted, lineHeight: 19 },
+  wizHeader: { flexDirection: "row", alignItems: "center", gap: 10, paddingHorizontal: 12, height: 56 },
+  round: { width: 38, height: 38, borderRadius: 19, backgroundColor: COLORS.surface, alignItems: "center", justifyContent: "center" },
+  track: { flex: 1, height: 6, borderRadius: 3, backgroundColor: COLORS.divider, overflow: "hidden" },
+  fill: { height: 6, borderRadius: 3, backgroundColor: COLORS.primary },
+  stepContent: { padding: 24, paddingTop: 12, paddingBottom: 40 },
+  stepOf: { fontSize: 13, fontWeight: "500", color: COLORS.muted, marginBottom: 6 },
+  stack: { gap: 10 },
+  bigChoice: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 14,
+    padding: 18,
+    borderRadius: RADIUS.md,
+    borderWidth: 1.5,
+    borderColor: COLORS.border,
+    backgroundColor: COLORS.white,
+  },
+  bigChoiceOn: { borderColor: COLORS.primary, backgroundColor: COLORS.primarySoft },
+  bigIcon: { width: 48, height: 48, borderRadius: 14, backgroundColor: COLORS.primarySoft, alignItems: "center", justifyContent: "center" },
+  bigIconOn: { backgroundColor: COLORS.primary },
+  bigTitle: { fontSize: 17, fontWeight: "700", color: COLORS.ink },
+  bigDesc: { fontSize: 14, color: COLORS.muted, marginTop: 2, lineHeight: 19 },
+  chips: { flexDirection: "row", flexWrap: "wrap", gap: 8 },
+  chip: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 6,
+    paddingHorizontal: 14,
+    height: 40,
+    borderRadius: RADIUS.pill,
+    borderWidth: 1.5,
+    borderColor: COLORS.border,
+    backgroundColor: COLORS.white,
+  },
+  chipOn: { borderColor: COLORS.primary, backgroundColor: COLORS.primarySoft },
+  chipText: { fontSize: 14, color: COLORS.ink },
+  chipTextOn: { color: COLORS.primaryDark, fontWeight: "600" },
+  abbr: { fontSize: 11, fontWeight: "700", color: COLORS.muted },
+  option: {
+    minHeight: 54,
+    paddingHorizontal: 16,
+    paddingVertical: 10,
+    gap: 12,
+    borderRadius: RADIUS.md,
+    borderWidth: 1.5,
+    borderColor: COLORS.border,
+    backgroundColor: COLORS.white,
+    flexDirection: "row",
+    alignItems: "center",
+  },
+  optionOn: { borderColor: COLORS.primary, backgroundColor: COLORS.primarySoft },
+  optionText: { flex: 1, fontSize: 15, fontWeight: "500", color: COLORS.ink },
+  optionTextOn: { color: COLORS.primaryDark, fontWeight: "600" },
+  optionSub: { fontSize: 13, color: COLORS.muted, marginTop: 2 },
+  grid2: { flexDirection: "row", flexWrap: "wrap", gap: 10 },
+  genre: {
+    width: "48%",
+    flexGrow: 1,
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 10,
+    padding: 10,
+    minHeight: 58,
+    borderRadius: RADIUS.md,
+    borderWidth: 1.5,
+    borderColor: COLORS.border,
+    backgroundColor: COLORS.white,
+  },
+  genreIcon: { width: 36, height: 36, borderRadius: 10, backgroundColor: COLORS.surface, alignItems: "center", justifyContent: "center" },
+  genreGlyph: { fontSize: 18, fontWeight: "700", color: COLORS.muted },
+  genreText: { fontSize: 14, fontWeight: "600", color: COLORS.ink },
+  label: { fontSize: 14, fontWeight: "500", color: COLORS.muted, marginBottom: 10 },
+  mtLg: { marginTop: 26 },
+  input: {
+    fontFamily: FONT.regular,
+    minHeight: 54,
+    paddingHorizontal: 16,
+    fontSize: 16,
+    color: COLORS.ink,
+    borderRadius: RADIUS.md,
+    borderWidth: 1.5,
+    borderColor: COLORS.border,
+    backgroundColor: COLORS.white,
+  },
+  textarea: { minHeight: 180, paddingTop: 14, textAlignVertical: "top", lineHeight: 22 },
+  counter: { fontSize: 12, color: COLORS.subtle, textAlign: "right", marginTop: 6 },
+  row2: { flexDirection: "row", gap: 12 },
+  ageBox: { flex: 1 },
+  stepper: { flexDirection: "row", alignItems: "center", height: 56, borderRadius: RADIUS.md, borderWidth: 1.5, borderColor: COLORS.border, backgroundColor: COLORS.white },
+  stepBtn: { width: 44, height: "100%", alignItems: "center", justifyContent: "center" },
+  ageInput: { flex: 1, minWidth: 0, fontFamily: FONT.regular, fontSize: 20, fontWeight: "700", color: COLORS.ink, textAlign: "center", padding: 0 },
+  ageText: { fontSize: 15, fontWeight: "600", color: COLORS.primaryDark, marginTop: 14 },
+  error: { fontSize: 13, color: COLORS.danger, marginTop: 10 },
+  safe: { flexDirection: "row", gap: 10, padding: 14, marginTop: 16, borderRadius: RADIUS.md, backgroundColor: "#FFFBEB", borderWidth: 1, borderColor: "#FCD34D" },
+  safeTitle: { fontSize: 14, fontWeight: "700", color: "#78350F" },
+  safeText: { fontSize: 13, color: "#92400E", lineHeight: 18, marginTop: 2 },
+  center: { alignItems: "center" },
+  logoCircle: {
+    width: 168,
+    height: 168,
+    borderRadius: 24,
+    alignItems: "center",
+    justifyContent: "center",
+    backgroundColor: COLORS.white,
+    borderWidth: 1.5,
+    borderStyle: "dashed",
+    borderColor: COLORS.primaryBorder,
+  },
+  logoImg: { width: 130, height: 130 },
+  orgUsed: { fontSize: 13, color: COLORS.muted, marginTop: 12, textAlign: "center" },
+  logoBtn: { alignSelf: "stretch", marginTop: 20 },
+  picked: { flexDirection: "row", alignItems: "center", gap: 10, marginTop: 12, padding: 14, borderRadius: RADIUS.md, backgroundColor: COLORS.primarySoft },
+  pickedText: { flex: 1, fontSize: 15, fontWeight: "600", color: COLORS.primaryDark },
+  searchBox: { height: 48, borderRadius: RADIUS.pill, backgroundColor: COLORS.surface, flexDirection: "row", alignItems: "center", gap: 8, paddingHorizontal: 16 },
+  searchInput: { flex: 1, fontFamily: FONT.regular, fontSize: 15, color: COLORS.ink, padding: 0 },
+  link: { fontSize: 14, fontWeight: "600", color: COLORS.primaryDark },
+  groupCard: { borderRadius: RADIUS.md, backgroundColor: COLORS.white, borderWidth: 1, borderColor: COLORS.border, overflow: "hidden" },
+  item: { flexDirection: "row", alignItems: "center", gap: 14, paddingVertical: 13, paddingHorizontal: 16, backgroundColor: COLORS.white },
+  itemDivider: { borderBottomWidth: StyleSheet.hairlineWidth, borderBottomColor: COLORS.border },
+  itemWarn: { backgroundColor: "#FFFBEB" },
+  itemText: { flex: 1, fontSize: 15, fontWeight: "500", color: COLORS.ink },
+  itemLabel: { fontSize: 13, color: COLORS.muted },
+  itemValue: { fontSize: 15, fontWeight: "500", color: COLORS.ink, marginTop: 2 },
+  itemPending: { fontSize: 15, fontWeight: "600", color: "#B45309", marginTop: 2 },
+  itemOptional: { fontSize: 15, color: COLORS.subtle, marginTop: 2 },
+  use: { fontSize: 14, fontWeight: "600", color: COLORS.primaryDark },
+  warnBox: { flexDirection: "row", gap: 10, padding: 14, marginBottom: 16, borderRadius: RADIUS.md, backgroundColor: "#FFFBEB", borderWidth: 1, borderColor: "#FCD34D" },
+  warnText: { flex: 1, fontSize: 14, color: "#92400E", lineHeight: 20 },
+  preview: { flexDirection: "row", gap: 14, padding: 16, borderRadius: RADIUS.md, backgroundColor: COLORS.white, borderWidth: 1, borderColor: COLORS.border, ...SHADOW.card },
+  previewLogo: { width: 52, height: 52 },
+  previewTitle: { fontFamily: FONT.bold, fontSize: 17, fontWeight: "700", color: COLORS.ink, padding: 0 },
+  previewMeta: { flexDirection: "row", alignItems: "center", gap: 6, marginTop: 4 },
+  previewHint: { fontSize: 11, color: COLORS.subtle, marginTop: 6 },
+  hint: { fontSize: 12, color: COLORS.muted, marginTop: 16, lineHeight: 18, textAlign: "center" },
+  extracting: { flexDirection: "row", alignItems: "center", gap: 10, marginTop: 16 },
   footer: {
-    padding: 16,
-    borderTopWidth: 1,
+    flexDirection: "row",
+    gap: 10,
+    paddingHorizontal: 20,
+    paddingTop: 12,
+    borderTopWidth: StyleSheet.hairlineWidth,
     borderTopColor: COLORS.border,
     backgroundColor: COLORS.white,
   },
-  submit: {
-    height: 44,
-    borderRadius: RADIUS.sm,
-    backgroundColor: COLORS.primary,
-    alignItems: "center",
-    justifyContent: "center",
-  },
-  submitText: { fontSize: 15, fontWeight: "500", color: COLORS.white },
+  skip: { paddingHorizontal: 18 },
 });

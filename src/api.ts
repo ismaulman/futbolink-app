@@ -719,6 +719,7 @@ function jobBody(d: OfferDraft, imgUrl: string) {
     availabilityToTravel: d.travel,
     euPassport: d.euPassport,
     imgUrl,
+    ...(d.orgPageId ? { organizationPageId: d.orgPageId } : {}),
     minExperience: d.minExperience,
     offerType: "",
     moneda,
@@ -752,4 +753,54 @@ export async function fetchMyJobs(labels: { salaryOpen: string }) {
       const status: "ACTIVE" | "PENDING" | "CLOSED" = st === "OPEN" ? "ACTIVE" : st === "PENDING" || st === "SCHEDULED" ? "PENDING" : "CLOSED";
       return { offer, status, applications: Number(j.applicationsCount ?? j.applications?.length ?? 0) };
     });
+}
+
+// Lo que la web recuerda del ofertante (país, beneficios y organización de su última oferta).
+export async function fetchOfferMemory() {
+  const m = await request<any>("GET", "/jobs/memory").catch(() => null);
+  return {
+    country: (m?.country as string) || "",
+    extras: Array.isArray(m?.extras) ? (m.extras as string[]) : [],
+    orgPageId: (m?.organizationPageId as string) || "",
+    orgName: (m?.organizationName as string) || "",
+    orgLogo: (m?.organizationLogoUrl as string) || "",
+  };
+}
+
+// "Escribí la oferta y la IA completa los campos" (POST /jobs/extract, igual que la web).
+export type ExtractResult = { draft: Partial<OfferDraft>; missing: string[]; question: string };
+export async function extractJob(text: string): Promise<ExtractResult> {
+  const r = await request<any>("POST", "/jobs/extract", { text });
+  const f = r?.fields ?? {};
+  const positions: string[] = Array.isArray(f.positions) ? f.positions : [];
+  const isStaff = f.profileType === "STAFF";
+  const draft: Partial<OfferDraft> = {
+    type: isStaff ? "staff" : "player",
+    ...(isStaff ? { position: f.position ?? "" } : { positions: positions.slice(0, 2) }),
+    ...(f.title ? { title: f.title } : {}),
+    ...(f.location ? { city: f.location } : {}),
+    ...(f.salary ? { salary: String(f.salary) } : {}),
+    ...(f.description ? { description: f.description } : {}),
+    ...(f.countries?.[0] || f.nationality ? { country: f.countries?.[0] ?? f.nationality } : {}),
+    ...(f.organizationPageId ? { orgPageId: f.organizationPageId, orgName: f.organizationName ?? "" } : {}),
+    ...(f.imgUrl ? { logo: f.imgUrl } : {}),
+    ...(f.sportGenres ? { genre: f.sportGenres } : {}),
+    ...(f.minExperience ? { minExperience: f.minExperience } : {}),
+    ...(f.minAge ? { minAge: String(f.minAge) } : {}),
+    ...(f.maxAge ? { maxAge: String(f.maxAge) } : {}),
+    ...(f.euPassport ? { euPassport: f.euPassport === "No" ? "No" : "Si" } : {}),
+    ...(Array.isArray(f.competencies ?? f.extra) ? { extras: (f.competencies ?? f.extra) as string[] } : {}),
+  };
+  return { draft, missing: Array.isArray(r?.blockingMissing) ? r.blockingMissing.map(String) : [], question: r?.followUpQuestion ?? "" };
+}
+
+// Páginas de liga, club u organización de un país (para poner su logo en la oferta).
+export type OrgOption = { id: string; name: string; type: string; logo: string | null };
+export async function fetchOrgPagesOfCountry(country: string, q = ""): Promise<OrgOption[]> {
+  const r = await searchPages({ country, q, limit: 100 });
+  const seen = new Set<string>();
+  return r.data
+    .filter((p) => p?.id && !seen.has(p.id) && (seen.add(p.id), true))
+    .map((p) => ({ id: p.id, name: p.name ?? "", type: p.type ?? "", logo: p.logoUrl ?? null }))
+    .sort((a, b) => Number(!!b.logo) - Number(!!a.logo));
 }

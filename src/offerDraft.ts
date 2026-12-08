@@ -24,6 +24,8 @@ export type OfferDraft = {
   euPassport: "Si" | "No";
   travel: "Si" | "No";
   logo: string;
+  orgPageId: string; // página de liga/club/organización elegida (pone su logo)
+  orgName: string;
 };
 
 // Mismas listas que el formulario de la web.
@@ -48,7 +50,7 @@ export const EMPTY_DRAFT: OfferDraft = {
   title: "",
   country: "",
   city: "",
-  category: "Semiprofesional",
+  category: "Amateur",
   genre: "Masculino",
   salary: "",
   currency: "€",
@@ -64,6 +66,8 @@ export const EMPTY_DRAFT: OfferDraft = {
   euPassport: "Si",
   travel: "Si",
   logo: "",
+  orgPageId: "",
+  orgName: "",
 };
 
 // Arma el formulario a partir de una oferta publicada; sin ella, usa lo básico de la oferta propia.
@@ -96,5 +100,7 @@ export function offerToDraft(offer: Offer | null | undefined, my?: MyOffer): Off
     euPassport: offer.euPassport,
     travel: offer.availabilityToTravel,
     logo: offer.logo ?? "",
+    orgPageId: offer.orgPageId ?? "",
+    orgName: offer.orgPageId ? offer.club : "",
   };
 }
