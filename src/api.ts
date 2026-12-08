@@ -2,6 +2,8 @@
 // La app no toca la base de datos: le pide las cosas al servidor como la web.
 import { ChatMessage, Offer, Profile, Role, Thread, User } from "./data";
 import { flagOf } from "./playerProfile";
+import { PlayerView, viewOfProfile } from "./playerView";
+import { INITIAL_PROFILE } from "./data";
 
 export const API_URL = "https://futbolink-production.up.railway.app";
 // Clave pública del "No soy un robot" de la web (la misma que usa el registro).
@@ -108,7 +110,7 @@ const isoToMy = (v?: string | null) => {
   return m ? `${m[2]}/${m[1]}` : "";
 };
 
-function profileFromApi(u: any): Partial<Profile> {
+export function profileFromApi(u: any): Partial<Profile> {
   const career = Array.isArray(u.trayectorias)
     ? u.trayectorias.map((tr: any, i: number) => ({
         id: `api${i}`,
@@ -330,4 +332,127 @@ export async function fetchThread(id: string): Promise<{ thread: Thread; message
 
 export async function replyThread(id: string, body: string) {
   return request("POST", `/messages/threads/${id}/reply`, { body });
+}
+
+// ---------------------------------------------------------------- buscador (/user/search/users, como la web)
+export type SearchParams = Partial<{
+  name: string;
+  primaryPosition: string;
+  nationality: string;
+  minAge: number;
+  maxAge: number;
+  minHeight: number;
+  maxHeight: number;
+  skillfulFoot: string;
+  pasaporteUe: string;
+  genre: string;
+  puesto: string;
+  role: "PLAYER" | "RECRUITER";
+  currentLeagueId: string;
+  currentLeagueCountry: string;
+  currentLeagueLevel: number;
+  withoutAgent: boolean;
+  availableForMarket: boolean;
+  withMarketValue: boolean;
+  minMarketValueK: number;
+  maxMarketValueK: number;
+  limit: number;
+  offset: number;
+}>;
+
+export type SearchUser = {
+  id: string;
+  name: string;
+  imgUrl: string | null;
+  role: "PLAYER" | "RECRUITER" | string;
+  puesto: string;
+  isPlayer: boolean;
+  position: string;
+  secondaryPosition: string;
+  nationality: string;
+  age: number | null;
+  height: string;
+  foot: string;
+  club: string;
+  league: string;
+  agencyName: string;
+  verified: boolean;
+  raw: any;
+};
+
+const ageOf = (u: any): number | null => {
+  if (typeof u.age === "number" && u.age > 0) return u.age;
+  const d = u.birthday ? new Date(u.birthday) : null;
+  if (!d || isNaN(d.getTime())) return null;
+  return Math.floor((Date.now() - d.getTime()) / (365.25 * 24 * 3600 * 1000));
+};
+
+export function searchUserFrom(u: any): SearchUser {
+  const p = String(u.puesto ?? "").toLowerCase();
+  const isPlayer = u.role === "PLAYER" && (p === "" || p === "jugador");
+  const current = Array.isArray(u.trayectorias) ? u.trayectorias.find((t: any) => !t.fechaFinalizacion) ?? u.trayectorias[0] : null;
+  return {
+    id: u.id,
+    name: u.role === "RECRUITER" && u.nameAgency ? u.nameAgency : [u.name, u.lastname].filter(Boolean).join(" "),
+    imgUrl: u.imgUrl ?? null,
+    role: u.role,
+    puesto: u.puesto ?? "",
+    isPlayer,
+    position: u.primaryPosition ?? "",
+    secondaryPosition: u.secondaryPosition ?? "",
+    nationality: u.nationality ?? "",
+    age: ageOf(u),
+    height: u.height ? `${u.height} cm` : "",
+    foot: u.skillfulFoot ?? "",
+    club: current?.club ?? "",
+    league: u.currentLeagueName ?? current?.liga ?? "",
+    agencyName: u.nameAgency ?? "",
+    verified: !!u.trajectoryVerifiedAt,
+    raw: u,
+  };
+}
+
+export async function searchUsers(params: SearchParams) {
+  const q = Object.entries(params)
+    .filter(([, v]) => v !== undefined && v !== "" && v !== false && v !== null)
+    .map(([k, v]) => `${k}=${encodeURIComponent(String(v))}`)
+    .join("&");
+  const r = await request<any>("GET", `/user/search/users?${q}`);
+  return {
+    users: (r?.users ?? []).map(searchUserFrom) as SearchUser[],
+    total: Number(r?.total) || 0,
+    trial: r?.trial ?? null as null | { limit: number; used: number; remaining: number; resultsCap: number },
+  };
+}
+
+export async function searchPages(params: { q?: string; type?: string; country?: string; page?: number; limit?: number }) {
+  const q = Object.entries(params)
+    .filter(([, v]) => v !== undefined && v !== "")
+    .map(([k, v]) => `${k}=${encodeURIComponent(String(v))}`)
+    .join("&");
+  const r = await request<any>("GET", `/organization-pages?${q}`);
+  return { data: (r?.data ?? []) as any[], total: Number(r?.total) || 0 };
+}
+
+// Perfil público de alguien encontrado en el buscador, con sus datos reales.
+export function viewFromSearch(su: SearchUser, presentLabel: string): PlayerView {
+  const profile = {
+    ...INITIAL_PROFILE,
+    career: [],
+    social: "",
+    agent: "",
+    socials: {},
+    markets: [],
+    availability: "" as const,
+    availabilityDate: "",
+    salary: "",
+    ...profileFromApi(su.raw),
+  };
+  const v = viewOfProfile({ name: su.name, email: "", role: "player" }, profile, su.verified, presentLabel);
+  return { ...v, id: su.id, age: su.age ?? v.age };
+}
+
+// Pedir representación a una agencia desde el buscador (como la web).
+export async function requestRepresentation(userId: string, recruiterId: string, message?: string) {
+  return request("POST", `/user/${userId}/representation-request-from-player`, { recruiterId, message: message || undefined });
 }

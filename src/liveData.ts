@@ -22,7 +22,7 @@ const levelOf = (tier?: string | null): League["level"] => {
   return "Amateur";
 };
 
-function leagueFrom(p: any): League {
+export function leagueFrom(p: any): League {
   return {
     id: p.id,
     name: p.name,
@@ -37,7 +37,7 @@ function leagueFrom(p: any): League {
   };
 }
 
-function clubFrom(p: any): Club {
+export function clubFrom(p: any): Club {
   return {
     id: p.id,
     name: p.name,

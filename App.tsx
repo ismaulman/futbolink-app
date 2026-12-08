@@ -100,7 +100,7 @@ import { INITIAL_SENT_PROPOSALS } from "./src/proposals";
 import OfertaScreen from "./src/screens/OfertaScreen";
 import PlayerProfileScreen from "./src/screens/PlayerProfileScreen";
 import SearchScreen from "./src/screens/SearchScreen";
-import { Season, viewOfProfile } from "./src/playerView";
+import { PlayerView, Season, viewOfProfile } from "./src/playerView";
 import PerfilScreen from "./src/screens/PerfilScreen";
 import SettingsScreen from "./src/screens/SettingsScreen";
 import { COLORS } from "./src/theme";
@@ -116,6 +116,7 @@ export default function App() {
   const [user, setUser] = useState<User | null>(null);
   const [tab, setTab] = useState<TabKey>("inicio");
   const [selectedOffer, setSelectedOffer] = useState<Offer | null>(null);
+  const [selectedPlayerView, setSelectedPlayerView] = useState<PlayerView | null>(null);
   // Sesión real con el servidor de FutboLink (null = modo demo con datos de ejemplo).
   const [session, setSession] = useState<{ userId: string } | null>(null);
   const [liveOffers, setLiveOffers] = useState<Offer[] | null>(null);
@@ -253,6 +254,13 @@ export default function App() {
         );
       })
       .catch(() => {});
+
+  // Abrir a alguien del buscador real: su perfil con los datos de la web.
+  const openSearchUser = (su: api.SearchUser) => {
+    const v = api.viewFromSearch(su, t("career.present"));
+    setSelectedPlayerView(v);
+    setSelectedPlayer(v);
+  };
 
   const openThread = (thread: Thread) => {
     setThreads((current) =>
@@ -621,7 +629,13 @@ export default function App() {
       <PlayerProfileScreen
         player={selectedPlayer}
         isOwn={selectedPlayer.id === "me"}
-        view={selectedPlayer.id === "me" ? viewOfProfile(user, profile, verification === "verified", t("career.present")) : undefined}
+        view={
+          selectedPlayer.id === "me"
+            ? viewOfProfile(user, profile, verification === "verified", t("career.present"))
+            : selectedPlayerView?.id === selectedPlayer.id
+              ? selectedPlayerView
+              : undefined
+        }
         onEdit={() => {
           setSelectedPlayer(null);
           setOverlay("edit");
@@ -996,6 +1010,9 @@ export default function App() {
   } else if (overlay === "search") {
     content = (
       <SearchScreen
+        live={!!session}
+        userId={session?.userId}
+        onOpenUser={openSearchUser}
         mode={canRecruit ? "recruit" : user.role === "player" ? "player" : "pro"}
         repAgentId={repAgentId}
         repRequests={repRequests}
@@ -1221,6 +1238,8 @@ export default function App() {
       <BuscarScreen
         key={buscarQuery}
         initialQuery={buscarQuery}
+        live={!!session}
+        onOpenUser={openSearchUser}
         savedIds={savedPlayerIds}
         onOpenPlayer={setSelectedPlayer}
         onToggleSave={toggleSavePlayer}
