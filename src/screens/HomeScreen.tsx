@@ -197,27 +197,6 @@ export default function HomeScreen(props: Props) {
         </PressableScale>
       )}
 
-      {props.onOpenTryouts && (
-        <PressableScale onPress={props.onOpenTryouts} style={[styles.card, styles.planCard]}>
-          <View style={styles.cardTop}>
-            <View style={styles.teaserBody}>
-              <Text style={styles.cardHint}>{t("tryouts.kicker")}</Text>
-              <Text style={styles.cardTitle}>{t("tryouts.open")}</Text>
-            </View>
-            <Ionicons name="chevron-forward" size={18} color={COLORS.subtle} />
-          </View>
-        </PressableScale>
-      )}
-
-      <PressableScale onPress={props.onOpenSuccess} style={[styles.card, styles.planCard]}>
-        <View style={styles.cardTop}>
-          <View>
-            <Text style={styles.cardHint}>{t("success.badge")}</Text>
-            <Text style={styles.cardTitle}>{t("success.kicker")}</Text>
-          </View>
-          <Ionicons name="chevron-forward" size={18} color={COLORS.subtle} />
-        </View>
-      </PressableScale>
     </ScrollView>
   );
 }

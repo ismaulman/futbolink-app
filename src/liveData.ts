@@ -123,8 +123,11 @@ export async function loadLiveOrgs(): Promise<boolean> {
 
 // Clubes de una liga (la lista general no trae todos).
 export async function loadClubsOfLeague(leagueId: string): Promise<Club[]> {
-  const res = await get(`/organization-pages?type=CLUB&leagueId=${leagueId}&limit=100`);
-  const list: Club[] = uniqueById(res?.data ?? []).map(clubFrom);
+  const res = await get(`/organization-pages?type=CLUB&leagueId=${leagueId}&limit=200`);
+  // Más visitados primero, como en la web.
+  const list: Club[] = uniqueById<any>(res?.data ?? [])
+    .sort((a: any, b: any) => (b.viewsCount ?? 0) - (a.viewsCount ?? 0))
+    .map(clubFrom);
   for (const c of list) if (!CLUBS.some((x) => x.id === c.id)) CLUBS.push(c);
   return list;
 }
@@ -168,4 +171,9 @@ export async function findClubByName(name: string): Promise<Club | null> {
   } catch {
     return null;
   }
+}
+
+export async function loadLeagueStats(id: string): Promise<{ players: number; averageAge: number | null; openOffers: number } | null> {
+  const r = await get(`/organization-pages/${id}/league-stats`);
+  return r && typeof r.players === "number" ? r : null;
 }

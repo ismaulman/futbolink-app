@@ -6,6 +6,7 @@ import Animated, { FadeInDown } from "react-native-reanimated";
 import { useTranslation } from "react-i18next";
 import Text from "../components/AppText";
 import Crest from "../components/Crest";
+import Avatar from "../components/Avatar";
 import { MOCK_SIGNINGS } from "../explore";
 import { tc } from "../i18n";
 import { CLUBS, Club, LEAGUES, League, leagueById } from "../orgs";
@@ -25,7 +26,7 @@ const TILES: { key: ExploreSection; icon: keyof typeof Ionicons.glyphMap }[] = [
   { key: "clubs", icon: "shield-outline" },
   { key: "signings", icon: "swap-horizontal-outline" },
   { key: "countries", icon: "earth-outline" },
-  { key: "tryouts", icon: "flag-outline" },
+  { key: "success", icon: "star-outline" },
   { key: "news", icon: "newspaper-outline" },
 ];
 
@@ -143,14 +144,14 @@ export default function ExploreHubScreen({ onOpenSection, onOpenLeague, onOpenCl
           </View>
           {MOCK_SIGNINGS.slice(0, 3).map((s) => (
             <View key={s.id} style={styles.signing}>
-              <Crest name={s.toClub} size={40} />
+              <Avatar name={s.playerName} uri={s.playerImg ?? undefined} size={40} />
               <View style={styles.flex}>
                 <Text style={styles.resultTitle}>{s.playerName}</Text>
                 <Text style={styles.resultMeta} numberOfLines={1}>
                   {tc(s.position)} · <Flag country={s.toCountry} size={12} /> {s.toClub}
                 </Text>
               </View>
-              <Ionicons name="arrow-forward-circle" size={22} color={COLORS.primary} />
+              <Crest name={s.toClub} logo={s.toLogo} size={34} />
             </View>
           ))}
         </>

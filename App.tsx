@@ -121,6 +121,7 @@ export default function App() {
   const [liveOffers, setLiveOffers] = useState<Offer[] | null>(null);
   const detailLoaded = useRef<Set<string>>(new Set());
   const [, setOrgsTick] = useState(0);
+  const [countryStart, setCountryStart] = useState<string | null>(null);
   const [ownSeasons, setOwnSeasons] = useState<Season[]>([]);
   const [ownAgent, setOwnAgent] = useState<{ name: string; imgUrl: string | null; url: string } | null>(null);
   const [editingOfferId, setEditingOfferId] = useState<string | null>(null);
@@ -130,7 +131,8 @@ export default function App() {
   const [customAlerts, setCustomAlerts] = useState<JobAlert[]>([]);
   const [appliedIds, setAppliedIds] = useState<string[]>([]);
   // Estado de cada postulación (hoy "Postulado"; llega real con la plataforma conectada).
-  const [appStatuses] = useState<Record<string, ApplicationStatus>>({});
+  const [appStatuses, setAppStatuses] = useState<Record<string, ApplicationStatus>>({});
+  const [appliedOffers, setAppliedOffers] = useState<Offer[]>([]);
   const [savedIds, setSavedIds] = useState<string[]>([]);
   const [selectedPlayer, setSelectedPlayer] = useState<Player | null>(null);
   const [savedPlayerIds, setSavedPlayerIds] = useState<string[]>([]);
@@ -236,11 +238,28 @@ export default function App() {
     );
   };
 
+  // Trae los mensajes reales de una conversación; si llegó algo nuevo, suena.
+  const syncThread = (id: string, notify: boolean) =>
+    api
+      .fetchThread(id)
+      .then(({ messages }) => {
+        setThreads((current) =>
+          current.map((th) => {
+            if (th.id !== id) return th;
+            const fresh = messages.filter((m) => !m.fromMe && !th.messages.some((x) => x.id === m.id));
+            if (notify && th.messages.length > 0 && fresh.length > 0) feedback.success();
+            return { ...th, unread: false, messages };
+          }),
+        );
+      })
+      .catch(() => {});
+
   const openThread = (thread: Thread) => {
     setThreads((current) =>
       current.map((th) => (th.id === thread.id ? { ...th, unread: false } : th)),
     );
     setOpenThreadId(thread.id);
+    if (session) syncThread(thread.id, false);
   };
 
   const toggleCandidate = (playerId: string, field: "interested" | "shortlisted") => {
@@ -330,7 +349,10 @@ export default function App() {
     restoreMockOrgs();
     setOwnSeasons([]);
     setOwnAgent(null);
+    setAppStatuses({});
+    setAppliedOffers([]);
     setNotifications(INITIAL_NOTIFICATIONS);
+    setThreads(MOCK_THREADS);
     setSession(null);
     setLiveOffers(null);
     detailLoaded.current.clear();
@@ -435,6 +457,10 @@ export default function App() {
       .fetchSeasons(session.userId)
       .then((list) => alive && setOwnSeasons(list))
       .catch(() => {});
+    api
+      .fetchThreads()
+      .then((list) => alive && setThreads(list))
+      .catch(() => {});
     // Lo secundario se carga un poco después, para que la app responda enseguida.
     const later = setTimeout(() => {
       loadLiveOrgs()
@@ -447,8 +473,13 @@ export default function App() {
       .catch(() => {});
     if (user?.role === "player")
       api
-        .fetchMyApplications(session.userId)
-        .then((ids) => alive && setAppliedIds(ids))
+        .fetchMyApplications(session.userId, { salaryOpen: t("api.salaryOpen") })
+        .then((apps) => {
+          if (!alive) return;
+          setAppliedIds(apps.map((a) => a.jobId));
+          setAppStatuses(Object.fromEntries(apps.map((a) => [a.jobId, a.status])));
+          setAppliedOffers(apps.map((a) => a.offer).filter(Boolean) as Offer[]);
+        })
         .catch(() => {});
     return () => {
       alive = false;
@@ -456,6 +487,29 @@ export default function App() {
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [session]);
+  // Mensajes en vivo: con una conversación abierta se revisa cada 8 s; si no, la lista cada 30 s.
+  useEffect(() => {
+    if (!session) return;
+    const id = setInterval(
+      () => {
+        if (openThreadId) syncThread(openThreadId, true);
+        else
+          api
+            .fetchThreads()
+            .then((list) =>
+              setThreads((cur) => {
+                const before = new Map(cur.map((th) => [th.id, th]));
+                if (list.some((th) => th.unread && !before.get(th.id)?.unread)) feedback.success();
+                return list.map((th) => ({ ...th, messages: before.get(th.id)?.messages ?? [] }));
+              }),
+            )
+            .catch(() => {});
+      },
+      openThreadId ? 8000 : 30000,
+    );
+    return () => clearInterval(id);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [session, openThreadId]);
   // El listado trae lo básico: al abrir una oferta real se completan todos sus datos.
   useEffect(() => {
     const id = selectedOffer?.id;
@@ -618,6 +672,51 @@ export default function App() {
         }}
       />
     );
+  } else if (selectedOffer) {
+    content = (
+      <OfertaScreen
+        offer={selectedOffer}
+        live={!!session}
+        applied={appliedIds.includes(selectedOffer.id)}
+        onBack={() => setSelectedOffer(null)}
+        onApply={() => apply(selectedOffer.id)}
+        onOpenClub={(c) => {
+          setSelectedOffer(null);
+          setSelectedClub(c);
+        }}
+        onOpenLeague={(l) => {
+          setSelectedOffer(null);
+          setSelectedClub(null);
+          setSelectedLeague(l);
+        }}
+        onOpenCountry={(c) => {
+          setSelectedOffer(null);
+          setCountryStart(c);
+          setOverlay("countries");
+        }}
+      />
+    );
+  } else if (selectedClub || selectedLeague) {
+    content = (
+      <OrgDetailScreen
+        live={!!session}
+        key={selectedClub ? "c" + selectedClub.id : "l" + selectedLeague!.id}
+        club={selectedClub ?? undefined}
+        league={selectedClub ? undefined : (selectedLeague ?? undefined)}
+        offers={allOffers}
+        appliedIds={appliedIds}
+        savedIds={savedIds}
+        onOpenOffer={setSelectedOffer}
+        onApply={apply}
+        onToggleSave={toggleSave}
+        onOpenLeague={(l) => {
+          setSelectedClub(null);
+          setSelectedLeague(l);
+        }}
+        onOpenClub={setSelectedClub}
+        onBack={() => (selectedClub ? setSelectedClub(null) : setSelectedLeague(null))}
+      />
+    );
   } else if (overlay === "messages" && openThreadData) {
     content = (
       <ThreadScreen
@@ -626,6 +725,13 @@ export default function App() {
         onSend={(text) => {
           feedback.sent();
           addMessage(openThreadData.id, { body: text });
+          if (session) {
+            const tid = openThreadData.id;
+            api
+              .replyThread(tid, text)
+              .then(() => syncThread(tid, false))
+              .catch((e: Error) => Alert.alert(t("messages.sendError"), e.message));
+          }
         }}
         onCounter={(text) =>
           addMessage(openThreadData.id, { body: i18n.t("messages.counterPrefix") + text })
@@ -875,7 +981,14 @@ export default function App() {
         <ScreenHeader title={t("hub." + overlay)} onBack={() => setOverlay(null)} />
         {overlay === "signings" && <FichajesScreen />}
         {overlay === "news" && <NoticiasScreen />}
-        {overlay === "countries" && <PaisesScreen offers={allOffers} onOpenOffer={setSelectedOffer} />}
+        {overlay === "countries" && (
+          <PaisesScreen
+            offers={allOffers}
+            onOpenOffer={setSelectedOffer}
+            initialCountry={countryStart}
+            onOpenLeague={(l) => setSelectedLeague(l)}
+          />
+        )}
       </View>
     );
   } else if (overlay === "tryouts") {
@@ -905,7 +1018,10 @@ export default function App() {
   } else if (overlay === "applications") {
     content = (
       <MyApplicationsScreen
-        offers={allOffers.filter((o) => appliedIds.includes(o.id))}
+        offers={[
+          ...allOffers.filter((o) => appliedIds.includes(o.id)),
+          ...appliedOffers.filter((o) => !allOffers.some((x) => x.id === o.id)),
+        ]}
         statuses={appStatuses}
         onOpenOffer={setSelectedOffer}
         onSearchOffers={() => {
@@ -1007,50 +1123,6 @@ export default function App() {
         onBack={() => setOverlay(null)}
       />
     );
-  } else if (selectedOffer) {
-    content = (
-      <OfertaScreen
-        offer={selectedOffer}
-        live={!!session}
-        applied={appliedIds.includes(selectedOffer.id)}
-        onBack={() => setSelectedOffer(null)}
-        onApply={() => apply(selectedOffer.id)}
-        onOpenClub={(c) => {
-          setSelectedOffer(null);
-          setSelectedClub(c);
-        }}
-        onOpenLeague={(l) => {
-          setSelectedOffer(null);
-          setSelectedClub(null);
-          setSelectedLeague(l);
-        }}
-        onOpenCountry={() => {
-          setSelectedOffer(null);
-          setOverlay("countries");
-        }}
-      />
-    );
-  } else if (selectedClub || selectedLeague) {
-    content = (
-      <OrgDetailScreen
-        live={!!session}
-        key={selectedClub ? "c" + selectedClub.id : "l" + selectedLeague!.id}
-        club={selectedClub ?? undefined}
-        league={selectedClub ? undefined : (selectedLeague ?? undefined)}
-        offers={allOffers}
-        appliedIds={appliedIds}
-        savedIds={savedIds}
-        onOpenOffer={setSelectedOffer}
-        onApply={apply}
-        onToggleSave={toggleSave}
-        onOpenLeague={(l) => {
-          setSelectedClub(null);
-          setSelectedLeague(l);
-        }}
-        onOpenClub={setSelectedClub}
-        onBack={() => (selectedClub ? setSelectedClub(null) : setSelectedLeague(null))}
-      />
-    );
   } else if (tab === "inicio") {
     content = (
       <HomeScreen
@@ -1081,7 +1153,10 @@ export default function App() {
   } else if (tab === "explorar") {
     content = (
       <ExploreHubScreen
-        onOpenSection={(sec: ExploreSection) => setOverlay(sec)}
+        onOpenSection={(sec: ExploreSection) => {
+          setCountryStart(null);
+          setOverlay(sec);
+        }}
         onOpenLeague={setSelectedLeague}
         onOpenClub={setSelectedClub}
       />
@@ -1138,7 +1213,6 @@ export default function App() {
           ...(user.role === "staff"
             ? [{ key: "myClub", icon: "shield-outline" as const, title: t("scout.clubTitle"), meta: t("scout.clubHint"), onPress: () => setOverlay("myClub") }]
             : []),
-          { key: "guides", icon: "play-circle-outline", title: t("guides.kicker"), meta: t("guides.title"), onPress: () => setOverlay("guides") },
         ]}
       />
     );

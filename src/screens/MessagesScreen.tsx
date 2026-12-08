@@ -3,6 +3,7 @@ import { useState } from "react";
 import { FlatList, Pressable, StyleSheet, View } from "react-native";
 import { useTranslation } from "react-i18next";
 import Text from "../components/AppText";
+import ThreadAvatar from "../components/ThreadAvatar";
 import ScreenHeader from "../components/ScreenHeader";
 import { Thread } from "../data";
 import { timeAgo } from "../i18n/format";
@@ -14,7 +15,7 @@ export function threadTitle(thread: Thread, t: (k: string) => string) {
 
 export function lastPreview(thread: Thread, t: (k: string) => string) {
   const last = thread.messages[thread.messages.length - 1];
-  if (!last) return "";
+  if (!last) return thread.preview ?? "";
   const text = last.bodyKey ? t(last.bodyKey) : (last.body ?? "");
   return last.fromMe ? `${t("messages.you")}: ${text}` : text;
 }
@@ -79,13 +80,7 @@ export default function MessagesScreen({ threads, onOpen, onBack }: Props) {
             onPress={() => onOpen(item)}
             style={({ pressed }) => [styles.row, pressed && styles.rowPressed]}
           >
-            <View style={styles.avatar}>
-              {item.kind === "SYSTEM" ? (
-                <Ionicons name="notifications-outline" size={20} color={COLORS.primaryDark} />
-              ) : (
-                <Text style={styles.avatarText}>{initials(item.withName)}</Text>
-              )}
-            </View>
+            <ThreadAvatar name={item.withName} uri={item.withImg} platform={item.withPlatform || item.kind === "SYSTEM"} />
             <View style={styles.body}>
               <View style={styles.topLine}>
                 <Text
@@ -93,6 +88,8 @@ export default function MessagesScreen({ threads, onOpen, onBack }: Props) {
                   numberOfLines={1}
                 >
                   {item.withName}
+                  {(item.withVerified || item.withPlatform) && " "}
+                  {(item.withVerified || item.withPlatform) && <Ionicons name="checkmark-circle" size={14} color={COLORS.primary} />}
                 </Text>
                 <Text style={styles.time}>{timeAgo(t, item.hoursAgo)}</Text>
               </View>

@@ -1,6 +1,6 @@
 // Conexión con el servidor de FutboLink (la misma API que usa futbolink.net).
 // La app no toca la base de datos: le pide las cosas al servidor como la web.
-import { Offer, Profile, Role, User } from "./data";
+import { ChatMessage, Offer, Profile, Role, Thread, User } from "./data";
 import { flagOf } from "./playerProfile";
 
 export const API_URL = "https://futbolink-production.up.railway.app";
@@ -214,9 +214,28 @@ export async function applyToOffer(userId: string, jobId: string, message: strin
   return request("POST", "/applications", { userId, jobId, message });
 }
 
-export async function fetchMyApplications(userId: string): Promise<string[]> {
+// Postulaciones del jugador con su estado, como el panel de la web
+// (Enviada → En revisión → Perfil visto → Interés).
+export async function fetchMyApplications(userId: string, labels: { salaryOpen: string }) {
   const list = await request<any[]>("GET", `/applications/player/${userId}`);
-  return [...new Set((Array.isArray(list) ? list : []).map((a) => a.job?.id ?? a.jobId).filter(Boolean))] as string[];
+  const map: Record<string, "PENDING" | "IN_REVIEW" | "PROFILE_VIEWED" | "INTERESTED"> = {
+    PENDING: "PENDING",
+    IN_REVIEW: "IN_REVIEW",
+    PROFILE_VIEWED: "PROFILE_VIEWED",
+    INTERESTED: "INTERESTED",
+    SHORTLISTED: "INTERESTED",
+    ACCEPTED: "INTERESTED",
+    REJECTED: "PROFILE_VIEWED",
+  };
+  const seen = new Set<string>();
+  const out: { offer: Offer | null; jobId: string; status: (typeof map)[string] }[] = [];
+  for (const a of Array.isArray(list) ? list : []) {
+    const jobId = a.job?.id ?? a.jobId;
+    if (!jobId || seen.has(jobId)) continue;
+    seen.add(jobId);
+    out.push({ jobId, offer: a.job ? offerFromApi(a.job, labels) : null, status: map[a.status] ?? "PENDING" });
+  }
+  return out;
 }
 
 // ---------------------------------------------------------------- notificaciones
@@ -265,4 +284,50 @@ export async function fetchCurrentAgent(userId: string): Promise<{ name: string;
   } catch {
     return null;
   }
+}
+
+// ---------------------------------------------------------------- mensajes (como /messages de la web)
+const KINDS = ["SYSTEM", "PROPOSAL", "PLAYER_PROP", "OFFER_SHARE"];
+const STATUSES = ["OPEN", "ACCEPTED", "REJECTED", "EXPIRED"];
+
+function threadFromApi(t: any): Thread {
+  const cp = t.counterpart ?? {};
+  return {
+    id: t.id,
+    kind: (KINDS.includes(t.kind) ? t.kind : cp.platform ? "SYSTEM" : "OFFER_SHARE") as Thread["kind"],
+    subject: t.subject ?? undefined,
+    withName: cp.name ?? "FutboLink",
+    withImg: cp.imgUrl ?? null,
+    withPlatform: !!cp.platform,
+    withVerified: !!t.senderVerified,
+    status: (STATUSES.includes(t.status) ? t.status : "OPEN") as Thread["status"],
+    unread: !!t.unread,
+    iAmRecipient: t.side === "recipient",
+    hoursAgo: hoursSince(t.lastMessageAt),
+    preview: t.preview ?? "",
+    messages: [],
+  };
+}
+
+export async function fetchThreads(): Promise<Thread[]> {
+  const list = await request<any[]>("GET", "/messages/threads");
+  return (Array.isArray(list) ? list : []).map(threadFromApi);
+}
+
+export async function fetchThread(id: string): Promise<{ thread: Thread; messages: ChatMessage[] }> {
+  const r = await request<any>("GET", `/messages/threads/${id}`);
+  const messages: ChatMessage[] = (r?.messages ?? []).map((m: any) => ({
+    id: String(m.id),
+    fromMe: !!m.mine,
+    body: m.body ?? "",
+    hoursAgo: hoursSince(m.createdAt),
+    fromName: m.from?.name,
+    fromImg: m.from?.imgUrl ?? null,
+    platform: !!m.from?.platform,
+  }));
+  return { thread: { ...threadFromApi(r?.thread ?? {}), withVerified: !!r?.thread?.senderVerified, unread: false }, messages };
+}
+
+export async function replyThread(id: string, body: string) {
+  return request("POST", `/messages/threads/${id}/reply`, { body });
 }

@@ -459,6 +459,9 @@ export type ChatMessage = {
   body?: string; // texto escrito por una persona
   bodyKey?: string; // texto del sistema (se traduce)
   hoursAgo: number;
+  fromName?: string;
+  fromImg?: string | null;
+  platform?: boolean; // mensaje de FutboLink
 };
 
 export type Thread = {
@@ -472,6 +475,10 @@ export type Thread = {
   iAmRecipient: boolean; // true: me escribieron; false: yo envié
   hoursAgo: number; // último mensaje
   messages: ChatMessage[];
+  withImg?: string | null;
+  withPlatform?: boolean; // la otra parte es FutboLink
+  withVerified?: boolean;
+  preview?: string; // último mensaje (lista real)
 };
 
 export const MOCK_THREADS: Thread[] = [

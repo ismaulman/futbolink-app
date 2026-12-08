@@ -1,4 +1,4 @@
-import { loadClubsOfLeague } from "../liveData";
+import { loadClubsOfLeague, loadLeagueStats } from "../liveData";
 import { Ionicons } from "@expo/vector-icons";
 import Flag from "../components/Flag";
 import { LinearGradient } from "expo-linear-gradient";
@@ -68,16 +68,33 @@ export default function OrgDetailScreen(props: Props) {
   }, [props.live, league]);
   const clubs = league ? (liveClubs ?? clubsOf(league.id)) : [];
   const name = league?.name ?? club?.name ?? "";
-  // Misma portada verde de la marca para todas las páginas; la identidad del club va en su escudo.
-  const cover: [string, string] = [COLORS.primary, COLORS.brand];
+  const banner = league?.banner ?? club?.banner ?? null;
+  // Datos de FutboLink de la liga (como la web): jugadores, edad promedio, ofertas abiertas.
+  const [leagueStats, setLeagueStats] = useState<{ players: number; averageAge: number | null; openOffers: number } | null>(null);
+  useEffect(() => {
+    if (!props.live || !league) return;
+    let alive = true;
+    loadLeagueStats(league.id)
+      .then((r) => alive && setLeagueStats(r))
+      .catch(() => {});
+    return () => {
+      alive = false;
+    };
+  }, [props.live, league]);
 
   const tabs: Tab[] = isLeague ? ["clubs", "offers", "signings"] : ["offers", "info", "signings"];
   const stats: [string, number | string][] = isLeague
-    ? [
-        [t("hub.clubsShort"), league!.clubsCount],
-        [t("hub.openOffers"), orgOffers.length],
-        [t("hub.signings").toLowerCase(), signings.length],
-      ]
+    ? leagueStats
+      ? [
+          [t("hub.playersOnFl"), leagueStats.players],
+          [t("hub.avgAge"), leagueStats.averageAge ? Math.round(leagueStats.averageAge) : "—"],
+          [t("hub.openOffers"), leagueStats.openOffers],
+        ]
+      : [
+          [t("hub.clubsShort"), clubs.length || league!.clubsCount],
+          [t("hub.openOffers"), orgOffers.length],
+          [t("hub.signings").toLowerCase(), signings.length],
+        ]
     : [
         [t("hub.openOffers"), orgOffers.length],
         [t("hub.signings").toLowerCase(), signings.length],
@@ -87,32 +104,32 @@ export default function OrgDetailScreen(props: Props) {
   return (
     <View style={styles.screen}>
       <ScrollView showsVerticalScrollIndicator={false} contentContainerStyle={styles.scroll}>
-        <LinearGradient colors={cover} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={styles.cover}>
-          <PressableScale onPress={onBack} style={styles.back} scaleTo={0.9}>
-            <Ionicons name="chevron-back" size={22} color={COLORS.white} />
-          </PressableScale>
-          {!!(league?.banner ?? club?.banner) && (
-            <Image source={{ uri: (league?.banner ?? club?.banner)! }} style={StyleSheet.absoluteFill} resizeMode="cover" />
-          )}
-          {isLeague && !league?.banner && (
-            <Animated.View entering={FadeIn.duration(500)} style={styles.coverFlagWrap}>
-              <Text style={styles.coverFlag}>
-              
-            </Text>
-            </Animated.View>
-          )}
-        </LinearGradient>
+        {/* Portada solo si la página tiene una cargada en la web */}
+        {banner ? (
+          <View style={styles.cover}>
+            <Image source={{ uri: banner }} style={StyleSheet.absoluteFill} resizeMode="cover" />
+            <PressableScale onPress={onBack} style={styles.back} scaleTo={0.9}>
+              <Ionicons name="chevron-back" size={22} color={COLORS.white} />
+            </PressableScale>
+          </View>
+        ) : (
+          <View style={styles.plainTop}>
+            <PressableScale onPress={onBack} style={styles.backPlain} scaleTo={0.9}>
+              <Ionicons name="chevron-back" size={24} color={COLORS.ink} />
+            </PressableScale>
+          </View>
+        )}
 
-        <View style={styles.head}>
+        <View style={[styles.head, banner ? styles.headOverCover : null]}>
           <Animated.View entering={FadeInDown.springify().damping(15)} style={styles.logoWrap}>
             {isLeague && league?.logo ? (
-              <Crest name={league.name} logo={league.logo} size={88} />
+              <Crest name={league.name} logo={league.logo} size={104} />
             ) : isLeague ? (
               <View style={styles.leagueLogo}>
                 <Ionicons name="trophy-outline" size={38} color={COLORS.primaryDark} />
               </View>
             ) : (
-              <Crest name={club!.name} size={88} />
+              <Crest name={club!.name} logo={club!.logo} size={104} />
             )}
           </Animated.View>
           <Text style={styles.name}>{name}</Text>
@@ -238,6 +255,8 @@ export default function OrgDetailScreen(props: Props) {
 }
 
 const styles = StyleSheet.create({
+  plainTop: { height: 52, justifyContent: "center", paddingHorizontal: 8 },
+  backPlain: { width: 40, height: 40, alignItems: "center", justifyContent: "center" },
   screen: { flex: 1, backgroundColor: COLORS.background },
   scroll: { paddingBottom: 40 },
   flex: { flex: 1, minWidth: 0 },
@@ -245,8 +264,9 @@ const styles = StyleSheet.create({
   back: { width: 38, height: 38, borderRadius: 19, backgroundColor: COLORS.onBrandLine, alignItems: "center", justifyContent: "center" },
   coverFlagWrap: { position: "absolute", right: 20, top: 46 },
   coverFlag: { fontSize: 48, opacity: 0.9 },
-  head: { alignItems: "center", paddingHorizontal: 20, marginTop: -48 },
-  logoWrap: { borderRadius: 30, borderWidth: 4, borderColor: COLORS.white, backgroundColor: COLORS.white, ...SHADOW.float },
+  head: { alignItems: "center", paddingHorizontal: 20 },
+  headOverCover: { marginTop: -52 },
+  logoWrap: {},
   leagueLogo: { width: 88, height: 88, borderRadius: 26, backgroundColor: COLORS.primarySoft, alignItems: "center", justifyContent: "center" },
   name: { fontSize: 26, fontWeight: "700", color: COLORS.ink, marginTop: 12, textAlign: "center", letterSpacing: -0.6 },
   meta: { fontSize: 14, color: COLORS.muted, marginTop: 4, textAlign: "center" },

@@ -1,6 +1,6 @@
 import { Ionicons } from "@expo/vector-icons";
 import { ComponentProps } from "react";
-import { Pressable, ScrollView, StyleSheet, View } from "react-native";
+import { Image, Pressable, ScrollView, StyleSheet, View } from "react-native";
 import { useTranslation } from "react-i18next";
 import Text from "../components/AppText";
 import ScreenHeader from "../components/ScreenHeader";
@@ -21,12 +21,28 @@ export const NOTIF_ICON: Record<NotificationType, IconName> = {
   TALENT_MATCH: "sparkles-outline",
 };
 
+const NOTIF_TINT: Partial<Record<string, string>> = {
+  PROFILE_VIEW: "#E8F3FF",
+  APPLICATION_PROFILE_VIEWED: "#E8F3FF",
+  APPLICATION_INTEREST: "#FDECEF",
+  PROPOSAL_RECEIVED: "#FEF6E0",
+};
+
 // Una fila de aviso (se usa acá y en el Inicio).
 export function NotificationRow({ item }: { item: AppNotification }) {
   const { t } = useTranslation();
   return (
     <View style={styles.row}>
-      <Ionicons name={NOTIF_ICON[item.type] ?? "notifications-outline"} size={20} color={COLORS.ink} />
+      {NOTIF_ICON[item.type] ? (
+        <View style={[styles.iconBubble, { backgroundColor: NOTIF_TINT[item.type] ?? COLORS.primarySoft }]}>
+          <Ionicons name={NOTIF_ICON[item.type]} size={18} color={COLORS.primaryDark} />
+        </View>
+      ) : (
+        // Avisos de la plataforma: con el logo de FutboLink.
+        <View style={[styles.iconBubble, styles.brandBubble]}>
+          <Image source={require("../../assets/futbolink-logo.png")} style={styles.brandLogo} resizeMode="contain" />
+        </View>
+      )}
       <View style={styles.body}>
         <Text style={styles.text}>
           {item.message ?? t(`notif.${item.type}`, { who: item.who ?? "", offer: item.offer ?? "" })}
@@ -71,6 +87,9 @@ export default function NotificationsScreen({ items, onMarkAllRead, onBack }: Pr
 }
 
 const styles = StyleSheet.create({
+  iconBubble: { width: 40, height: 40, borderRadius: 20, alignItems: "center", justifyContent: "center" },
+  brandBubble: { backgroundColor: COLORS.white, borderWidth: StyleSheet.hairlineWidth, borderColor: COLORS.border },
+  brandLogo: { width: 22, height: 24 },
   screen: { flex: 1, backgroundColor: COLORS.background },
   content: { paddingHorizontal: 16, paddingBottom: 32 },
   row: {

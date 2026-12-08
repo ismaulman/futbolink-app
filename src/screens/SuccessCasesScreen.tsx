@@ -1,11 +1,12 @@
 import { Ionicons } from "@expo/vector-icons";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import Flag from "../components/Flag";
 import { Image, Pressable, ScrollView, StyleSheet, View } from "react-native";
 import { useTranslation } from "react-i18next";
 import Text from "../components/AppText";
 import ScreenHeader from "../components/ScreenHeader";
 import { SUCCESS_CASES, SuccessCase } from "../successCases";
+import { API_URL } from "../api";
 import { COLORS, RADIUS } from "../theme";
 
 type Props = { onBack: () => void };
@@ -14,11 +15,30 @@ type Props = { onBack: () => void };
 export default function SuccessCasesScreen({ onBack }: Props) {
   const { t } = useTranslation();
   const [index, setIndex] = useState<number | null>(null);
+  // Casos publicados hoy en la web (los mismos que /casos-de-exito).
+  const [cases, setCases] = useState<SuccessCase[]>(SUCCESS_CASES);
+  useEffect(() => {
+    let alive = true;
+    fetch(`${API_URL}/success-cases`)
+      .then((r) => (r.ok ? r.json() : []))
+      .then((list: any[]) => {
+        if (!alive || !Array.isArray(list) || !list.length) return;
+        const live = list
+          .filter((c) => c.isPublished !== false)
+          .sort((a, b) => String(b.createdAt ?? "").localeCompare(String(a.createdAt ?? "")))
+          .map((c) => ({ id: String(c.id), name: c.name ?? "", role: c.role ?? "", flag: "", testimonial: c.testimonial ?? "", image: { uri: c.imgUrl } }) as SuccessCase);
+        setCases(live);
+      })
+      .catch(() => {});
+    return () => {
+      alive = false;
+    };
+  }, []);
 
   if (index !== null) {
-    const item = SUCCESS_CASES[index];
+    const item = cases[index];
     const prev = index > 0 ? index - 1 : null;
-    const next = index < SUCCESS_CASES.length - 1 ? index + 1 : null;
+    const next = index < cases.length - 1 ? index + 1 : null;
     return (
       <View style={styles.screen}>
         <ScreenHeader title={t("success.eyebrow")} onBack={() => setIndex(null)} />
@@ -51,7 +71,7 @@ export default function SuccessCasesScreen({ onBack }: Props) {
       <ScrollView contentContainerStyle={styles.list} showsVerticalScrollIndicator={false}>
         <Text style={styles.title}>{t("success.title")}</Text>
         <Text style={styles.subtitle}>{t("success.subtitle")}</Text>
-        {SUCCESS_CASES.map((item: SuccessCase, i) => (
+        {cases.map((item: SuccessCase, i) => (
           <Pressable key={item.id} onPress={() => setIndex(i)} style={styles.card}>
             <Image source={item.image} style={styles.photo} resizeMode="cover" />
             <View style={styles.cardBody}>

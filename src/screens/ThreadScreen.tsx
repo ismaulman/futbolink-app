@@ -12,6 +12,8 @@ import {
 } from "react-native";
 import { useTranslation } from "react-i18next";
 import Text from "../components/AppText";
+import ThreadAvatar from "../components/ThreadAvatar";
+import Animated, { FadeInDown, LinearTransition } from "react-native-reanimated";
 import ScreenHeader from "../components/ScreenHeader";
 import { Thread } from "../data";
 import { timeAgo } from "../i18n/format";
@@ -54,6 +56,13 @@ export default function ThreadScreen({ thread, onBack, onSend, onRespond, onCoun
       behavior={Platform.OS === "ios" ? "padding" : undefined}
     >
       <ScreenHeader title={thread.withName} onBack={onBack} />
+      <View style={styles.who}>
+        <ThreadAvatar name={thread.withName} uri={thread.withImg} platform={thread.withPlatform || thread.kind === "SYSTEM"} size={40} />
+        <Text style={styles.whoName} numberOfLines={1}>
+          {thread.withName}
+        </Text>
+        {(thread.withVerified || thread.withPlatform) && <Ionicons name="checkmark-circle" size={16} color={COLORS.primary} />}
+      </View>
 
       <View style={styles.subjectBox}>
         <Text style={styles.subject}>{threadTitle(thread, t)}</Text>
@@ -69,12 +78,13 @@ export default function ThreadScreen({ thread, onBack, onSend, onRespond, onCoun
         showsVerticalScrollIndicator={false}
       >
         {thread.messages.map((m) => (
-          <View key={m.id} style={[styles.bubbleRow, m.fromMe && styles.bubbleRowMe]}>
+          <Animated.View key={m.id} entering={FadeInDown.springify().damping(16)} layout={LinearTransition} style={[styles.bubbleRow, m.fromMe && styles.bubbleRowMe]}>
+            {!m.fromMe && <ThreadAvatar name={m.fromName ?? thread.withName} uri={m.fromImg ?? thread.withImg} platform={m.platform || thread.withPlatform} size={28} />}
             <View style={[styles.bubble, m.fromMe ? styles.bubbleMe : styles.bubbleOther]}>
               <Text style={styles.bubbleText}>{m.bodyKey ? t(m.bodyKey) : m.body}</Text>
               <Text style={styles.bubbleTime}>{timeAgo(t, m.hoursAgo)}</Text>
             </View>
-          </View>
+          </Animated.View>
         ))}
         {waiting && <Text style={styles.note}>{t("messages.waiting")}</Text>}
       </ScrollView>
@@ -126,6 +136,8 @@ export default function ThreadScreen({ thread, onBack, onSend, onRespond, onCoun
 }
 
 const styles = StyleSheet.create({
+  who: { flexDirection: "row", alignItems: "center", gap: 10, paddingHorizontal: 16, paddingBottom: 10 },
+  whoName: { flexShrink: 1, fontSize: 16, fontWeight: "700", color: COLORS.ink },
   screen: { flex: 1 },
   subjectBox: {
     paddingHorizontal: 16,
@@ -136,7 +148,7 @@ const styles = StyleSheet.create({
   subject: { fontSize: 14, color: COLORS.ink },
   subjectMeta: { fontSize: 12, color: COLORS.muted, marginTop: 2 },
   messages: { padding: 16, gap: 10 },
-  bubbleRow: { flexDirection: "row" },
+  bubbleRow: { flexDirection: "row", alignItems: "flex-end", gap: 8 },
   bubbleRowMe: { justifyContent: "flex-end" },
   bubble: { maxWidth: "82%", padding: 12, borderRadius: RADIUS.md },
   bubbleOther: { backgroundColor: COLORS.divider },
