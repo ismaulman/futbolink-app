@@ -1,7 +1,12 @@
 import { Ionicons } from "@expo/vector-icons";
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import Flag from "../components/Flag";
-import { Pressable, ScrollView, StyleSheet, TextInput, View } from "react-native";
+import { ActivityIndicator, Pressable, ScrollView, StyleSheet, TextInput, View } from "react-native";
+import Animated, { FadeInDown, LinearTransition } from "react-native-reanimated";
+import * as api from "../api";
+import Avatar from "../components/Avatar";
+import PressableScale from "../ui/PressableScale";
+import { feedback, haptic } from "../ui/feedback";
 import { useTranslation } from "react-i18next";
 import Text from "../components/AppText";
 import ScreenHeader from "../components/ScreenHeader";
@@ -31,10 +36,35 @@ type Props = {
   onOpenOffer: (offer: Offer) => void;
   onEditOffer: () => void;
   onBack: () => void;
+  // Con sesión real: postulantes del servidor y acciones de la web.
+  live?: { jobId: string; myId: string };
+  onOpenApplicant?: (user: api.SearchUser) => void;
+  onStatusesChange?: () => void;
 };
 
 type Filter = "ALL" | ApplicationStatus;
-type Row = { candidate: Candidate; player: Player; status: ApplicationStatus; score: number | null };
+// Fila genérica: sirve para los postulantes reales y para los del modo demo.
+type Row = {
+  id: string; // id del jugador
+  appId: string | null;
+  name: string;
+  photo: string | null;
+  verified: boolean;
+  role: string; // posición o puesto
+  age: number;
+  country: string;
+  hoursAgo: number;
+  status: ApplicationStatus;
+  interested: boolean;
+  score: number | null;
+  message: string;
+  canRepresent: boolean;
+  player?: Player;
+  user?: api.SearchUser;
+};
+
+const RANK: Record<ApplicationStatus, number> = { PENDING: 0, IN_REVIEW: 1, PROFILE_VIEWED: 2, INTERESTED: 3 };
+const rank = (s: ApplicationStatus) => RANK[s];
 
 const FACTORS = ["Position", "Experience", "Secondary", "Age", "Passport"] as const;
 const WEEK_HOURS = 7 * 24;
@@ -78,6 +108,9 @@ export default function CandidatesScreen({
   onOpenOffer,
   onEditOffer,
   onBack,
+  live,
+  onOpenApplicant,
+  onStatusesChange,
 }: Props) {
   const { t } = useTranslation();
   const [filter, setFilter] = useState<Filter>("ALL");
@@ -86,27 +119,145 @@ export default function CandidatesScreen({
   const [repMessage, setRepMessage] = useState("");
   const [repSent, setRepSent] = useState<string[]>([]);
 
+  // Postulantes reales (en vivo): al abrir la lista pasan a "En revisión", como en la web.
+  const [applicants, setApplicants] = useState<api.Applicant[] | null>(null);
+  const [loadError, setLoadError] = useState(false);
+  useEffect(() => {
+    if (!live) return;
+    let alive = true;
+    api
+      .fetchJobApplicants(live.jobId)
+      .then((list) => {
+        if (!alive) return;
+        setApplicants(list);
+        onStatusesChange?.();
+      })
+      .catch(() => alive && setLoadError(true));
+    return () => {
+      alive = false;
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [live?.jobId]);
+
   // Ordenados por compatibilidad con la oferta (los que no se pueden evaluar, al final).
-  const rows = useMemo<Row[]>(
-    () =>
-      offer.candidates
-        .map((candidate) => {
+  const rows = useMemo<Row[]>(() => {
+    const list: Row[] = live
+      ? (applicants ?? []).map((a) => {
+          const su = a.user;
+          const asPlayer: Player = {
+            id: su.id,
+            name: su.name,
+            age: su.age ?? 0,
+            position: su.isPlayer ? su.position : su.puesto,
+            secondaryPosition: su.isPlayer ? su.secondaryPosition : undefined,
+            foot: "Derecho",
+            height: su.height,
+            category: "" as Player["category"],
+            flag: "",
+            country: su.nationality,
+            club: su.club,
+            verified: su.verified,
+            weightKg: 0,
+            views: 0,
+            videos: 0,
+            career: [],
+            euPassport: a.euPassport,
+          };
+          return {
+            id: su.id,
+            appId: a.appId,
+            name: su.name,
+            photo: su.imgUrl,
+            verified: su.verified,
+            role: asPlayer.position,
+            age: su.age ?? 0,
+            country: su.nationality,
+            hoursAgo: a.hoursAgo,
+            status: a.status,
+            interested: a.status === "INTERESTED",
+            score: offerMatch(asPlayer, offerDetail),
+            message: a.message,
+            canRepresent: su.isPlayer,
+            user: su,
+          };
+        })
+      : offer.candidates.flatMap((candidate) => {
           const player = MOCK_PLAYERS.find((p) => p.id === candidate.playerId);
           return player
-            ? { candidate, player, status: candidateStatus(candidate), score: offerMatch(player, offerDetail) }
-            : null;
-        })
-        .filter((r): r is Row => r !== null)
-        .sort((a, b) => (b.score ?? -1) - (a.score ?? -1)),
-    [offer.candidates, offerDetail],
-  );
+            ? [
+                {
+                  id: player.id,
+                  appId: null,
+                  name: player.name,
+                  photo: null,
+                  verified: player.verified,
+                  role: player.position,
+                  age: player.age,
+                  country: player.country,
+                  hoursAgo: candidate.hoursAgo,
+                  status: candidateStatus(candidate),
+                  interested: candidate.interested,
+                  score: offerMatch(player, offerDetail),
+                  message: "",
+                  canRepresent: true,
+                  player,
+                },
+              ]
+            : [];
+        });
+    return list.sort((a, b) => (b.score ?? -1) - (a.score ?? -1));
+  }, [live, applicants, offer.candidates, offerDetail]);
+
+  const setStatus = (appId: string, status: ApplicationStatus) =>
+    setApplicants((cur) => cur?.map((a) => (a.appId === appId && rank(status) > rank(a.status) ? { ...a, status } : a)) ?? cur);
+
+  const openRow = (r: Row) => {
+    if (live && r.user && r.appId) {
+      setStatus(r.appId, "PROFILE_VIEWED");
+      api.markApplicantViewed(r.appId, r.id).then(() => onStatusesChange?.());
+      onOpenApplicant?.(r.user);
+      return;
+    }
+    if (r.player) onOpenPlayer(r.player);
+  };
+
+  const interest = (r: Row) => {
+    haptic.select();
+    if (live && r.appId) {
+      if (r.interested) return;
+      setStatus(r.appId, "INTERESTED");
+      api
+        .markApplicantInterest(r.appId, r.id)
+        .then(() => onStatusesChange?.())
+        .catch(() => setApplicants((cur) => cur?.map((a) => (a.appId === r.appId ? { ...a, status: "PROFILE_VIEWED" } : a)) ?? cur));
+      return;
+    }
+    onToggle(r.id, "interested");
+  };
 
   const count = (status: ApplicationStatus) => rows.filter((r) => r.status === status).length;
   const total = rows.length;
-  const fresh = rows.filter((r) => r.candidate.hoursAgo <= WEEK_HOURS).length;
+  const fresh = rows.filter((r) => r.hoursAgo <= WEEK_HOURS).length;
   const visible = filter === "ALL" ? rows : rows.filter((r) => r.status === filter);
 
+  const [repBusy, setRepBusy] = useState(false);
+  const [repError, setRepError] = useState("");
   const sendRepresentation = (playerId: string) => {
+    if (live) {
+      setRepBusy(true);
+      setRepError("");
+      api
+        .requestRepresentationOfPlayer(live.myId, playerId, repMessage.trim() || t("apps.defaultRepMessage"))
+        .then(() => {
+          feedback.success();
+          setRepSent((c) => [...c, playerId]);
+          setRepFor(null);
+          setRepMessage("");
+        })
+        .catch((e: Error) => setRepError(e.message || t("apps.repRequestFailed")))
+        .finally(() => setRepBusy(false));
+      return;
+    }
     onRequestRepresentation(playerId);
     setRepSent((c) => [...c, playerId]);
     setRepFor(null);
@@ -152,7 +303,11 @@ export default function CandidatesScreen({
           })}
         </ScrollView>
 
-        {visible.length === 0 ? (
+        {live && applicants === null && !loadError ? (
+          <ActivityIndicator color={COLORS.primary} style={{ marginTop: 32 }} />
+        ) : loadError ? (
+          <Text style={styles.emptyText}>{t("api.errServer")}</Text>
+        ) : visible.length === 0 ? (
           <View style={styles.empty}>
             <Text style={styles.emptyTitle}>
               {total === 0 ? t("apps.applicantsEmptyTitle") : t("apps.noCandidatesFilter")}
@@ -162,74 +317,70 @@ export default function CandidatesScreen({
         ) : (
           <>
             <Text style={styles.sorted}>{t("apps.sortedByMatch")}</Text>
-            {visible.map(({ candidate, player, status, score }) => (
-              <View key={player.id} style={styles.card}>
-                <Pressable onPress={() => onOpenPlayer(player)} style={styles.cardTop}>
-                  <View style={styles.avatar}>
-                    <Text style={styles.avatarText}>{initials(player.name)}</Text>
-                  </View>
+            {visible.map((r, i) => (
+              <Animated.View key={r.id} entering={FadeInDown.delay(Math.min(i, 8) * 40).duration(260)} layout={LinearTransition} style={styles.card}>
+                <Pressable onPress={() => openRow(r)} style={styles.cardTop}>
+                  <Avatar name={r.name} uri={r.photo ?? undefined} size={52} />
                   <View style={styles.body}>
                     <View style={styles.nameRow}>
                       <Text style={styles.name} numberOfLines={1}>
-                        {player.name}
+                        {r.name}
                       </Text>
-                      {player.verified && <Ionicons name="checkmark-circle" size={15} color={COLORS.primaryDark} />}
+                      {r.verified && <Ionicons name="checkmark-circle" size={15} color={COLORS.primary} />}
                     </View>
-                    <Text style={styles.meta}>
-                      {tc(player.position)} · {t("player.age", { count: player.age })}
+                    <Text style={styles.meta} numberOfLines={1}>
+                      {[r.role ? tc(r.role) : "", r.age > 0 ? t("player.age", { count: r.age }) : ""].filter(Boolean).join(" · ")}
                     </Text>
-                    <Text style={styles.meta}>
-                      <Flag country={player.country} size={13} /> {tc(player.country)} · {timeAgo(t, candidate.hoursAgo)}
-                    </Text>
+                    <View style={styles.metaRow}>
+                      {!!r.country && <Flag country={r.country} size={13} />}
+                      <Text style={styles.meta}>
+                        {[r.country ? tc(r.country) : "", timeAgo(t, r.hoursAgo)].filter(Boolean).join(" · ")}
+                      </Text>
+                    </View>
                   </View>
                   <View style={styles.scoreBox}>
-                    <Text style={[styles.score, (score ?? 0) < 50 && styles.scoreLow]}>
-                      {score === null ? "—" : `${score}%`}
-                    </Text>
+                    <Text style={[styles.score, (r.score ?? 0) < 50 && styles.scoreLow]}>{r.score === null ? "—" : `${r.score}%`}</Text>
                     <Text style={styles.scoreLabel}>{t("apps.colMatch")}</Text>
                   </View>
                 </Pressable>
+                {!!r.message && (
+                  <Text style={styles.message} numberOfLines={3}>
+                    “{r.message}”
+                  </Text>
+                )}
 
                 <View style={styles.cardBottom}>
-                  <Text style={[styles.pill, status === "INTERESTED" && styles.pillInterested, status === "IN_REVIEW" && styles.pillReview]}>
-                    {t(STATUS_FILTER_KEY[status])}
+                  <Text style={[styles.pill, r.status === "INTERESTED" && styles.pillInterested, r.status === "IN_REVIEW" && styles.pillReview]}>
+                    {t(STATUS_FILTER_KEY[r.status])}
                   </Text>
                   <View style={styles.actions}>
-                    {canRequestRepresentation && (
-                      <Pressable
-                        onPress={() => setRepFor(repFor === player.id ? null : player.id)}
-                        hitSlop={8}
-                        accessibilityLabel={t("apps.requestRepresentation")}
-                      >
+                    {canRequestRepresentation && r.canRepresent && (
+                      <Pressable onPress={() => setRepFor(repFor === r.id ? null : r.id)} hitSlop={8} accessibilityLabel={t("apps.requestRepresentation")}>
                         <Ionicons
-                          name={repSent.includes(player.id) ? "briefcase" : "briefcase-outline"}
+                          name={repSent.includes(r.id) ? "briefcase" : "briefcase-outline"}
                           size={22}
-                          color={repSent.includes(player.id) ? COLORS.primary : COLORS.muted}
+                          color={repSent.includes(r.id) ? COLORS.primary : COLORS.muted}
                         />
                       </Pressable>
                     )}
-                    <Pressable onPress={() => onToggle(player.id, "interested")} hitSlop={8} accessibilityLabel={t("apps.interested")}>
-                      <Ionicons
-                        name={candidate.interested ? "thumbs-up" : "thumbs-up-outline"}
-                        size={22}
-                        color={candidate.interested ? COLORS.primary : COLORS.muted}
-                      />
+                    <Pressable onPress={() => openRow(r)} hitSlop={8} accessibilityLabel={t("apps.viewProfile")}>
+                      <Ionicons name="person-circle-outline" size={23} color={COLORS.muted} />
                     </Pressable>
-                    <Pressable onPress={() => onToggle(player.id, "shortlisted")} hitSlop={8} accessibilityLabel={t("candidates.shortlist")}>
-                      <Ionicons
-                        name={candidate.shortlisted ? "star" : "star-outline"}
-                        size={22}
-                        color={candidate.shortlisted ? COLORS.warning : COLORS.muted}
-                      />
-                    </Pressable>
+                    <PressableScale
+                      onPress={() => interest(r)}
+                      scaleTo={0.85}
+                      style={[styles.likeBtn, r.interested && styles.likeBtnOn]}
+                      accessibilityLabel={t("apps.interested")}
+                    >
+                      <Ionicons name={r.interested ? "thumbs-up" : "thumbs-up-outline"} size={17} color={r.interested ? COLORS.white : COLORS.muted} />
+                      <Text style={[styles.likeText, r.interested && { color: COLORS.white }]}>{t("apps.interested")}</Text>
+                    </PressableScale>
                   </View>
                 </View>
 
-                {repFor === player.id && (
+                {repFor === r.id && (
                   <View style={styles.repBox}>
-                    <Text style={styles.repTitle}>
-                      {t("apps.requestRepresentationToPerson", { name: player.name })}
-                    </Text>
+                    <Text style={styles.repTitle}>{t("apps.requestRepresentationToPerson", { name: r.name })}</Text>
                     <TextInput
                       value={repMessage}
                       onChangeText={setRepMessage}
@@ -239,20 +390,19 @@ export default function CandidatesScreen({
                       maxLength={500}
                       style={styles.repInput}
                     />
+                    {!!repError && <Text style={styles.repError}>{repError}</Text>}
                     <View style={styles.repActions}>
                       <Pressable onPress={() => setRepFor(null)} style={styles.repCancel}>
                         <Text style={styles.repCancelText}>{t("apps.cancel")}</Text>
                       </Pressable>
-                      <Pressable onPress={() => sendRepresentation(player.id)} style={styles.repSend}>
-                        <Text style={styles.repSendText}>{t("apps.requestRepresentation")}</Text>
+                      <Pressable onPress={() => sendRepresentation(r.id)} disabled={repBusy} style={[styles.repSend, repBusy && { opacity: 0.6 }]}>
+                        <Text style={styles.repSendText}>{repBusy ? t("apps.sending") : t("apps.requestRepresentation")}</Text>
                       </Pressable>
                     </View>
                   </View>
                 )}
-                {repSent.includes(player.id) && repFor !== player.id && (
-                  <Text style={styles.repSent}>{t("apps.repRequestSent")}</Text>
-                )}
-              </View>
+                {repSent.includes(r.id) && repFor !== r.id && <Text style={styles.repSent}>{t("apps.repRequestSent")}</Text>}
+              </Animated.View>
             ))}
           </>
         )}
@@ -343,7 +493,13 @@ const styles = StyleSheet.create({
   },
   pillInterested: { color: COLORS.primaryDark, backgroundColor: COLORS.primarySoft },
   pillReview: { color: COLORS.ink, backgroundColor: COLORS.surface },
-  actions: { flexDirection: "row", gap: 16 },
+  actions: { flexDirection: "row", alignItems: "center", gap: 14 },
+  metaRow: { flexDirection: "row", alignItems: "center", gap: 5, marginTop: 2 },
+  message: { fontSize: 13, color: COLORS.ink, lineHeight: 19, marginTop: 10, padding: 10, borderRadius: RADIUS.md, backgroundColor: COLORS.surface, fontStyle: "italic" },
+  likeBtn: { flexDirection: "row", alignItems: "center", gap: 6, height: 34, paddingHorizontal: 12, borderRadius: RADIUS.pill, borderWidth: 1, borderColor: COLORS.border, backgroundColor: COLORS.white },
+  likeBtnOn: { backgroundColor: COLORS.primaryDark, borderColor: COLORS.primaryDark },
+  likeText: { fontSize: 13, fontWeight: "600", color: COLORS.muted },
+  repError: { fontSize: 12, color: COLORS.danger },
   repBox: { marginTop: 10, padding: 12, borderRadius: RADIUS.md, backgroundColor: COLORS.surface, gap: 8 },
   repTitle: { fontSize: 14, fontWeight: "500", color: COLORS.ink },
   repInput: {

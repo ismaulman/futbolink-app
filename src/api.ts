@@ -27,7 +27,7 @@ export class ApiError extends Error {
   }
 }
 
-async function request<T>(method: "GET" | "POST" | "PUT" | "DELETE", path: string, body?: unknown): Promise<T> {
+async function request<T>(method: "GET" | "POST" | "PUT" | "PATCH" | "DELETE", path: string, body?: unknown): Promise<T> {
   const controller = new AbortController();
   const timer = setTimeout(() => controller.abort(), 20000);
   try {
@@ -803,4 +803,81 @@ export async function fetchOrgPagesOfCountry(country: string, q = ""): Promise<O
     .filter((p) => p?.id && !seen.has(p.id) && (seen.add(p.id), true))
     .map((p) => ({ id: p.id, name: p.name ?? "", type: p.type ?? "", logo: p.logoUrl ?? null }))
     .sort((a, b) => Number(!!b.logo) - Number(!!a.logo));
+}
+
+// ---------------------------------------------------------------- postulantes de mis ofertas (como la web)
+export type AppStatus = "PENDING" | "IN_REVIEW" | "PROFILE_VIEWED" | "INTERESTED";
+const APP_STATUS: Record<string, AppStatus> = {
+  PENDING: "PENDING",
+  IN_REVIEW: "IN_REVIEW",
+  PROFILE_VIEWED: "PROFILE_VIEWED",
+  INTERESTED: "INTERESTED",
+  SHORTLISTED: "INTERESTED",
+  ACCEPTED: "INTERESTED",
+  REJECTED: "PROFILE_VIEWED",
+};
+const appStatus = (s: any): AppStatus => APP_STATUS[String(s ?? "PENDING")] ?? "PENDING";
+
+// Panel del ofertante: estado de los postulantes de cada oferta en un solo pedido.
+export async function fetchMyDashboard() {
+  const r = await request<any>("GET", "/jobs/my/with-candidates");
+  const out: Record<string, { playerId: string; hoursAgo: number; status: AppStatus }[]> = {};
+  for (const [jobId, list] of Object.entries<any[]>(r?.candidatesByJob ?? {})) {
+    const seen = new Set<string>();
+    out[jobId] = (list ?? [])
+      .filter((a) => a?.player?.id && !seen.has(a.player.id) && (seen.add(a.player.id), true))
+      .map((a) => ({ playerId: a.player.id, hoursAgo: hoursSince(a.appliedAt), status: appStatus(a.status) }));
+  }
+  return out;
+}
+
+export type Applicant = {
+  appId: string;
+  status: AppStatus;
+  hoursAgo: number;
+  message: string;
+  user: SearchUser;
+  euPassport: boolean | null;
+};
+
+// Al abrir la lista, los "Postulados" pasan a "En revisión" (igual que la web).
+export async function fetchJobApplicants(jobId: string): Promise<Applicant[]> {
+  await request("POST", `/applications/jobs/${encodeURIComponent(jobId)}/review`).catch(() => undefined);
+  const list = await request<any[]>("GET", `/applications/jobs/${encodeURIComponent(jobId)}`);
+  const seen = new Set<string>();
+  return (Array.isArray(list) ? list : [])
+    .filter((a) => a?.id && a?.player?.id && !seen.has(a.player.id) && (seen.add(a.player.id), true))
+    .map((a) => ({
+      appId: a.id,
+      status: appStatus(a.status),
+      hoursAgo: hoursSince(a.appliedAt),
+      message: a.message ?? "",
+      user: searchUserFrom(a.player),
+      euPassport: typeof a.player.pasaporteUe === "boolean" ? a.player.pasaporteUe : a.player.pasaporteUe ? /^s/i.test(String(a.player.pasaporteUe)) : null,
+    }));
+}
+
+// Abrir el perfil de un postulante lo marca "Perfil visto" y cuenta la visita.
+export async function markApplicantViewed(appId: string, userId: string) {
+  await Promise.all([
+    request("PATCH", `/applications/${encodeURIComponent(appId)}/profile-viewed`).catch(() => undefined),
+    request("POST", `/user/${encodeURIComponent(userId)}/track-visit`, { source: "platform" }).catch(() => undefined),
+  ]);
+}
+
+// Botón "Me interesa" sobre un postulante.
+export async function markApplicantInterest(appId: string, userId: string) {
+  await request("PATCH", `/applications/${encodeURIComponent(appId)}/interest`);
+  request("POST", `/user/${encodeURIComponent(userId)}/interest`, {}).catch(() => undefined);
+}
+
+// La agencia le pide representar a un jugador (POST /user/:yo/representation-request).
+export async function requestRepresentationOfPlayer(myId: string, playerId: string, message: string) {
+  return request("POST", `/user/${encodeURIComponent(myId)}/representation-request`, { playerId, message });
+}
+
+// Perfil completo de otra persona (para abrirlo desde postulantes o el buscador).
+export async function fetchUserView(userId: string, presentLabel: string): Promise<PlayerView> {
+  const raw = await request<any>("GET", `/user/${encodeURIComponent(userId)}`);
+  return viewFromSearch(searchUserFrom(raw), presentLabel);
 }

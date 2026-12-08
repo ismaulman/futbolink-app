@@ -220,9 +220,8 @@ export default function App() {
 
   // Mis ofertas reales (las que publicó en la web o desde la app).
   const reloadMyJobs = useCallback(() => {
-    api
-      .fetchMyJobs({ salaryOpen: t("api.salaryOpen") })
-      .then((list) => {
+    Promise.all([api.fetchMyJobs({ salaryOpen: t("api.salaryOpen") }), api.fetchMyDashboard().catch(() => ({}) as Awaited<ReturnType<typeof api.fetchMyDashboard>>)])
+      .then(([list, dash]) => {
         setPublishedOffers(list.map((x) => x.offer));
         setMyOffers(
           list.map((x) => ({
@@ -231,7 +230,15 @@ export default function App() {
             title: x.offer.title,
             status: x.status,
             postedHoursAgo: x.offer.postedHoursAgo,
-            candidates: [],
+            // Estado real de cada postulante (como el panel de la web).
+            candidates: (dash[x.offer.id] ?? []).map((c) => ({
+              playerId: c.playerId,
+              hoursAgo: c.hoursAgo,
+              inReview: c.status !== "PENDING",
+              viewed: c.status === "PROFILE_VIEWED" || c.status === "INTERESTED",
+              interested: c.status === "INTERESTED",
+              shortlisted: false,
+            })),
           })),
         );
       })
@@ -318,6 +325,15 @@ export default function App() {
     const v = api.viewFromSearch(su, t("career.present"));
     setSelectedPlayerView(v);
     setSelectedPlayer(v);
+    // Después se completa con el perfil entero (videos, fotos, trayectoria…), como la web.
+    if (session)
+      api
+        .fetchUserView(su.id, t("career.present"))
+        .then((full) => {
+          setSelectedPlayerView((cur) => (cur?.id === su.id ? full : cur));
+          setSelectedPlayer((cur) => (cur?.id === su.id ? full : cur));
+        })
+        .catch(() => undefined);
   };
 
   const openThread = (thread: Thread) => {
@@ -700,7 +716,9 @@ export default function App() {
 
   // Puede reclutar (Panel, buscar jugadores): agencias y cuerpo técnico que recluta o hace las dos cosas.
   const canRecruit = user.role === "agency" || (user.role === "staff" && user.intent !== "JOB");
-  const allOffers = session && liveOffers ? [...publishedOffers, ...liveOffers] : [...publishedOffers, ...MOCK_OFFERS];
+  const allOffers = (session && liveOffers ? [...publishedOffers, ...liveOffers] : [...publishedOffers, ...MOCK_OFFERS]).filter(
+    (o, i, arr) => arr.findIndex((x) => x.id === o.id) === i,
+  );
   allOffersRef.current = allOffers;
   const myAudience = user.role === "agency" ? "offerer" : "seeker";
   const initials = user.name
@@ -977,6 +995,9 @@ export default function App() {
           setOverlay("publish");
         }}
         onBack={() => setOverlay(null)}
+        live={session && activeOfferId ? { jobId: activeOfferId, myId: session.userId } : undefined}
+        onOpenApplicant={openSearchUser}
+        onStatusesChange={reloadMyJobs}
       />
     );
   } else if (overlay === "portfolio" && user.role === "agency") {

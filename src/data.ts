@@ -204,6 +204,8 @@ export type Player = {
   height: string;
   category: "Amateur" | "Semiprofesional" | "Profesional";
   flag: string;
+  euPassport?: boolean | null; // dato real del perfil (postulantes); si falta, se mira el país
+  photo?: string | null;
   country: string;
   club: string;
   verified: boolean;

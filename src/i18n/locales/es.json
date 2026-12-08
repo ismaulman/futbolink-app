@@ -1701,5 +1701,6 @@
   "pw.orgType_ACADEMY": "Academia",
   "pw.orgType_TOURNAMENT_ORGANIZER": "Organizador de torneos",
   "pw.orgType_FORMATION_SCHOOL": "Escuela de formación",
-  "pw.orgType_NATIONAL_TEAM": "Selección"
+  "pw.orgType_NATIONAL_TEAM": "Selección",
+  "apps.repRequestFailed": "No se pudo enviar la solicitud. Probá de nuevo."
 }

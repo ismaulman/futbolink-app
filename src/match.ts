@@ -93,12 +93,13 @@ export function offerMatch(player: Player, offer: Offer | null): number | null {
   scores.secondary = secondary ? 100 : 0;
 
   const required = (offer.minExperience || offer.category) as keyof typeof CATEGORY_RANK;
-  if (CATEGORY_RANK[required]) {
+  if (CATEGORY_RANK[required] && CATEGORY_RANK[player.category]) {
     const gap = CATEGORY_RANK[required] - CATEGORY_RANK[player.category];
     scores.experience = gap <= 0 ? 100 : gap === 1 ? 50 : 0;
   }
-  if (offer.euPassport === "Si") scores.euPassport = EU_COUNTRIES.includes(player.country) ? 100 : 0;
-  if (offer.minAge !== null || offer.maxAge !== null) {
+  if (offer.euPassport === "Si")
+    scores.euPassport = (player.euPassport ?? EU_COUNTRIES.includes(player.country)) ? 100 : 0;
+  if ((offer.minAge !== null || offer.maxAge !== null) && player.age > 0) {
     const okMin = offer.minAge === null || player.age >= offer.minAge;
     const okMax = offer.maxAge === null || player.age <= offer.maxAge;
     scores.age = okMin && okMax ? 100 : 0;
