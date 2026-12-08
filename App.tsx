@@ -294,7 +294,7 @@ export default function App() {
   };
   // Al abrir un perfil en vivo se mira si ya está en "Mis candidatos".
   const syncSavedPlayer = (playerId: string) => {
-    if (!session || !(user?.role === "agency" || (user?.role === "staff" && user.intent !== "JOB"))) return;
+    if (!session || !(user?.role === "agency" || (user?.role === "staff" && (user.intent === "RECRUIT" || user.intent === "BOTH")))) return;
     api
       .candidateRecords(playerId)
       .then((recs) =>
@@ -573,7 +573,7 @@ export default function App() {
     let alive = true;
     api.fetchSavedJobIds().then((ids) => alive && setSavedIds(ids)).catch(() => undefined);
     api.fetchVerification(session.userId).then((v) => alive && setVerification(v.status)).catch(() => undefined);
-    if (user?.role === "agency" || (user?.role === "staff" && user.intent !== "JOB")) {
+    if (user?.role === "agency" || (user?.role === "staff" && (user.intent === "RECRUIT" || user.intent === "BOTH"))) {
       setMyOffers([]);
       setPublishedOffers([]);
       reloadMyJobs();
@@ -753,7 +753,7 @@ export default function App() {
               setProfile(p);
               setOnboarding(false);
               // Quien solo busca trabajo arranca en el Mercado; quien recluta, en su Panel.
-              setTab(u.role === "staff" && u.intent !== "JOB" ? "panel" : "inicio");
+              setTab(u.role === "staff" && (u.intent === "RECRUIT" || u.intent === "BOTH") ? "panel" : "inicio");
             }}
           />
         </View>
@@ -762,7 +762,7 @@ export default function App() {
   }
 
   // Puede reclutar (Panel, buscar jugadores): agencias y cuerpo técnico que recluta o hace las dos cosas.
-  const canRecruit = user.role === "agency" || (user.role === "staff" && user.intent !== "JOB");
+  const canRecruit = user.role === "agency" || (user.role === "staff" && (user.intent === "RECRUIT" || user.intent === "BOTH"));
   const allOffers = (session && liveOffers ? [...publishedOffers, ...liveOffers] : [...publishedOffers, ...MOCK_OFFERS]).filter(
     (o, i, arr) => arr.findIndex((x) => x.id === o.id) === i,
   );
@@ -1508,7 +1508,7 @@ export default function App() {
     content = (
       <PerfilScreen
         ownView={
-          user.role === "player"
+          user.role === "player" || (user.role === "staff" && !canRecruit)
             ? {
                 ...viewOfProfile(user, profile, verification === "verified", t("career.present")),
                 seasons: ownSeasons,
@@ -1531,8 +1531,8 @@ export default function App() {
         verified={verification === "verified"}
         onVerify={() => setOverlay("verification")}
         onOpenPages={user.role !== "player" ? () => setOverlay("pages") : undefined}
-        onOpenCV={user.role !== "agency" ? () => setOverlay("cv") : undefined}
-        onOpenRepresentation={user.role === "player" ? openRepresentation : undefined}
+        onOpenCV={user.role === "player" ? () => setOverlay("cv") : undefined}
+        onOpenRepresentation={user.role === "player" || (user.role === "staff" && !canRecruit) ? openRepresentation : undefined}
         extraTools={[
           { key: "review", icon: "stats-chart-outline", title: t("review.open"), meta: t("review.openDesc"), onPress: () => setOverlay("review") },
           { key: "invite", icon: "gift-outline", title: t("invite.open"), meta: t("invite.openDesc"), onPress: () => setOverlay("invite") },

@@ -1933,5 +1933,6 @@
   "prep.reason_DONT_KNOW_AGENT": "Non conosco questo agente",
   "prep.reason_NOT_INTERESTED": "Non mi interessa",
   "prep.reason_NOT_NOW": "Non è il momento",
-  "prep.reason_OTHER": "Altro motivo"
+  "prep.reason_OTHER": "Altro motivo",
+  "pp.staffRole": "Ruolo"
 }

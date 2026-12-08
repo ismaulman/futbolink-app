@@ -74,7 +74,7 @@ export default function PerfilScreen({ user, profile, appliedCount, onEdit, onSe
     </PressableScale>
   ));
 
-  if (user.role === "player" && ownView) {
+  if ((user.role === "player" || user.role === "staff") && ownView) {
     const { percent } = completeness(user.role, user.name, profile);
     return (
       <PlayerProfileScreen

@@ -38,6 +38,7 @@ export type PlayerView = Player & {
   items: CareerItem[];
   seasons: Season[];
   isGoalkeeper: boolean;
+  staffRole?: string; // staff (entrenador, scout…): puesto en vez de posición de cancha, sin estadísticas
 };
 
 const hash = (s: string) => [...s].reduce((a, c) => (a * 31 + c.charCodeAt(0)) >>> 0, 7);
@@ -160,5 +161,6 @@ export function viewOfProfile(user: User, profile: Profile, verified: boolean, p
     items,
     seasons: [],
     isGoalkeeper: profile.position === "Portero",
+    ...(user.role === "staff" && user.puesto ? { staffRole: user.puesto } : {}),
   };
 }

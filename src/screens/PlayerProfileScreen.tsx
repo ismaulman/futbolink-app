@@ -154,11 +154,18 @@ export default function PlayerProfileScreen({
     countries: new Set(v.items.map((i) => i.country).filter(Boolean)).size,
   };
 
-  const TABS: [Tab, string][] = [
-    ["info", t("pp.tabInfo")],
-    ["stats", t("pp.tabStats")],
-    ["career", t("pp.tabCareer")],
-  ];
+  // El staff no tiene estadísticas ni posición en cancha (como la web).
+  const isStaff = !!v.staffRole;
+  const TABS: [Tab, string][] = isStaff
+    ? [
+        ["info", t("pp.tabInfo")],
+        ["career", t("pp.tabCareer")],
+      ]
+    : [
+        ["info", t("pp.tabInfo")],
+        ["stats", t("pp.tabStats")],
+        ["career", t("pp.tabCareer")],
+      ];
 
   return (
     <View style={styles.screen}>
@@ -219,13 +226,19 @@ export default function PlayerProfileScreen({
                 {v.verified && <Ionicons name="checkmark-circle" size={19} color={COLORS.primary} />}
               </View>
               <View style={styles.posRow}>
-                {!!v.position && (
+                {!!v.staffRole && (
+                  <View style={styles.posPill}>
+                    <Ionicons name="clipboard-outline" size={13} color={COLORS.primaryDark} />
+                    <Text style={styles.posName}>{tc(v.staffRole)}</Text>
+                  </View>
+                )}
+                {!v.staffRole && !!v.position && (
                   <View style={styles.posPill}>
                     <Text style={styles.posAbbr}>{abbrOf(v.position)}</Text>
                     <Text style={styles.posName}>{tc(v.position)}</Text>
                   </View>
                 )}
-                {!!v.secondaryPosition && (
+                {!v.staffRole && !!v.secondaryPosition && (
                   <View style={[styles.posPill, styles.posPill2]}>
                     <Text style={styles.posAbbr2}>{abbrOf(v.secondaryPosition)}</Text>
                   </View>
@@ -269,7 +282,7 @@ export default function PlayerProfileScreen({
                 <Text style={[styles.summaryClubName, styles.freeAgent]}>Free Agent</Text>
               )}
             </View>
-            {v.hasCv && (
+            {v.hasCv && !isStaff && (
               <View style={styles.cvBtn}>
                 <Ionicons name="document-text-outline" size={15} color={COLORS.ink} />
                 <Text style={styles.cvText}>{t("pp.cv")}</Text>
@@ -312,13 +325,27 @@ export default function PlayerProfileScreen({
               <Row label={t("pp.residence")} value={v.residence ? tc(v.residence) : dash} flag={v.residence} last />
             </Card>
 
+            {isStaff && (
+              <Card title={t("pp.staffRole")}>
+                <View style={styles.staffRow}>
+                  <View style={styles.staffIcon}>
+                    <Ionicons name="clipboard-outline" size={22} color={COLORS.primaryDark} />
+                  </View>
+                  <Text style={styles.posBig}>{tc(v.staffRole as string)}</Text>
+                </View>
+              </Card>
+            )}
+
+            {!isStaff && (
             <Card title={t("pp.physical")}>
               <Row label={t("profile.height")} value={v.height || dash} />
               <Row label={t("profile.weight")} value={v.weightKg ? `${v.weightKg} kg` : dash} />
               <Row label={t("profile.foot")} value={v.foot ? tc(v.foot) : dash} last={!v.bodyStructure} />
               {!!v.bodyStructure && <Row label={t("pp.body")} value={tc(v.bodyStructure)} last />}
             </Card>
+            )}
 
+            {!isStaff && (
             <Card title={t("profile.position")}>
               <View style={styles.pitchRow}>
                 <View style={styles.pitchBox}>
@@ -336,6 +363,7 @@ export default function PlayerProfileScreen({
                 </View>
               </View>
             </Card>
+            )}
 
             <Card title={t("pp.languages")}>
               {v.languages.length === 0 ? (
@@ -590,6 +618,8 @@ const styles = StyleSheet.create({
   repRow: { flexDirection: "row", alignItems: "center", gap: 12, marginHorizontal: 16, marginTop: 12 },
   repIcon: { width: 34, height: 34, borderRadius: 17, backgroundColor: COLORS.white, borderWidth: 1, borderColor: COLORS.border, alignItems: "center", justifyContent: "center" },
   repText: { fontSize: 14, fontWeight: "500", color: COLORS.ink, marginTop: 1 },
+  staffRow: { flexDirection: "row", alignItems: "center", gap: 12, paddingVertical: 6 },
+  staffIcon: { width: 44, height: 44, borderRadius: 12, backgroundColor: COLORS.primarySoft, alignItems: "center", justifyContent: "center" },
   cvBtn: { flexDirection: "row", alignItems: "center", gap: 6, height: 34, paddingHorizontal: 12, borderRadius: RADIUS.pill, borderWidth: 1, borderColor: COLORS.border, backgroundColor: COLORS.white },
   cvText: { fontSize: 13, fontWeight: "600", color: COLORS.ink },
   tabsWrap: { backgroundColor: COLORS.surface, paddingTop: 14 },

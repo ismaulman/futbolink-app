@@ -79,7 +79,14 @@ export async function login(email: string, password: string, captchaToken: strin
   setToken(jwt);
   const payload = decodeJwt(jwt);
   const raw = await request<any>("GET", `/user/${payload.id}`);
-  return { token: jwt, userId: payload.id, user: userFromApi(raw, payload), profile: profileFromApi(raw), raw };
+  const user = userFromApi(raw, payload);
+  // Lo que busca el staff (trabajo / reclutar / ambas) viene de onboarding-status, como en el Mercado de la web.
+  if (user.role === "staff") {
+    const st = await request<any>("GET", "/user/onboarding-status").catch(() => null);
+    const i = st?.intent;
+    user.intent = i === "JOB" || i === "RECRUIT" || i === "BOTH" ? i : user.intent;
+  }
+  return { token: jwt, userId: payload.id, user, profile: profileFromApi(raw), raw };
 }
 
 export function logout() {
@@ -455,7 +462,8 @@ export function viewFromSearch(su: SearchUser, presentLabel: string): PlayerView
     salary: "",
     ...profileFromApi(su.raw),
   };
-  const v = viewOfProfile({ name: su.name, email: "", role: "player" }, profile, su.verified, presentLabel);
+  const staff = su.role === "PLAYER" && !su.isPlayer && !!su.puesto;
+  const v = viewOfProfile({ name: su.name, email: "", role: staff ? "staff" : "player", puesto: staff ? su.puesto : undefined }, profile, su.verified, presentLabel);
   return { ...v, id: su.id, age: su.age ?? v.age };
 }
 
@@ -506,8 +514,8 @@ export async function saveProfile(userId: string, role: Role, fullName: string, 
     secondNationality: p.secondNationality || null,
     location: p.location || undefined,
     regionActual: p.region || null,
-    primaryPosition: p.position || undefined,
-    secondaryPosition: p.secondaryPosition || null,
+    primaryPosition: role === "player" ? p.position || undefined : undefined,
+    ...(role === "player" ? { secondaryPosition: p.secondaryPosition || null } : {}),
     skillfulFoot: p.foot || undefined,
     height: p.heightCm ? Number(p.heightCm) : undefined,
     weight: p.weightKg ? Number(p.weightKg) : undefined,

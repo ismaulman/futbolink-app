@@ -207,7 +207,7 @@ export default function AuthScreen({ onSubmit }: Props) {
       setBusy(false);
     }
   };
-  const enterDemo = () => enter({ name: nameFromEmail(email, t("auth.defaultUser")), email: email.trim(), role: demoRole });
+  const enterDemo = () => enter({ name: nameFromEmail(email, t("auth.defaultUser")), email: email.trim(), role: demoRole, ...(demoRole === "staff" ? { intent: "RECRUIT" as const } : {}) });
 
   const chooseRole = (r: Role) => {
     haptic.select();
