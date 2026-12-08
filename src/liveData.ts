@@ -1,0 +1,129 @@
+// Datos reales de la web (ligas, clubes y fichajes) que reemplazan a los de ejemplo
+// mientras hay sesión. Se cargan en las mismas listas que usan las pantallas.
+import { API_URL } from "./api";
+import { MOCK_SIGNINGS, Signing, SigningType } from "./explore";
+import { CLUBS, Club, LEAGUES, League } from "./orgs";
+import { flagOf } from "./playerProfile";
+
+const MOCK = { leagues: [...LEAGUES], clubs: [...CLUBS], signings: [...MOCK_SIGNINGS] };
+const LEAGUE_COLORS = ["#1d4ed8", "#0f766e", "#7c3aed", "#b45309", "#be123c", "#0e7490", "#4d7c0f"];
+const hash = (s: string) => [...s].reduce((a, c) => (a * 31 + c.charCodeAt(0)) >>> 0, 7);
+
+async function get(path: string) {
+  const res = await fetch(`${API_URL}${path}`, { headers: { Accept: "application/json" } });
+  if (!res.ok) throw new Error(`HTTP ${res.status}`);
+  return res.json();
+}
+
+const levelOf = (tier?: string | null): League["level"] => {
+  const v = (tier ?? "").toLowerCase();
+  if (v.includes("semi")) return "Semiprofesional";
+  if (v.includes("pro")) return "Profesional";
+  return "Amateur";
+};
+
+function leagueFrom(p: any): League {
+  return {
+    id: p.id,
+    name: p.name,
+    country: p.country ?? "",
+    flag: flagOf(p.country ?? ""),
+    division: p.division ?? p.leagueTier ?? "",
+    level: levelOf(p.leagueTier ?? p.category),
+    color: LEAGUE_COLORS[hash(p.id) % LEAGUE_COLORS.length],
+    clubsCount: p.clubsCount ?? 0,
+    logo: p.logoUrl ?? null,
+    banner: p.bannerUrl ?? null,
+  };
+}
+
+function clubFrom(p: any): Club {
+  return {
+    id: p.id,
+    name: p.name,
+    leagueId: p.leagueId ?? "",
+    city: p.province || p.region || p.country || "",
+    founded: p.foundationYear ? String(p.foundationYear) : "",
+    colors: ["#1f2937", "#ffffff"],
+    about: p.description ?? "",
+    logo: p.logoUrl ?? null,
+    banner: p.bannerUrl ?? null,
+    country: p.country ?? "",
+  };
+}
+
+const typeOf = (v: string): SigningType => (v === "CESION" || v === "LIBRE" || v === "BAJA" ? v : "TRASPASO");
+
+function signingFrom(f: any): Signing {
+  return {
+    id: f.id,
+    playerName: f.playerName ?? "",
+    position: f.playerPosition ?? "",
+    age: f.playerAge ?? undefined,
+    fromClub: f.fromClubName ?? null,
+    toClub: f.toClubName ?? "",
+    flag: f.toCountry ? flagOf(f.toCountry) : "",
+    toCountry: f.toCountry ?? "",
+    type: typeOf(f.type),
+    date: f.signingDate ?? "",
+    agency: f.agencyName ?? undefined,
+    views: f.viewsCount ?? 0,
+    playerImg: f.playerImgUrl ?? null,
+    fromLogo: f.fromLogo ?? null,
+    toLogo: f.toLogo ?? null,
+    fromLeague: f.fromLeague ?? null,
+    toLeague: f.toLeague ?? null,
+    likes: f.likesCount ?? 0,
+  };
+}
+
+async function pages(type: "LEAGUE" | "CLUB", maxPages: number) {
+  const out: any[] = [];
+  for (let page = 1; page <= maxPages; page++) {
+    const res = await get(`/organization-pages?type=${type}&limit=100&page=${page}`);
+    const data: any[] = res?.data ?? [];
+    out.push(...data);
+    if (data.length < 100) break;
+  }
+  return out;
+}
+
+const replace = <T,>(target: T[], items: T[]) => target.splice(0, target.length, ...items);
+
+// Carga ligas, clubes y fichajes reales. Devuelve true si algo cambió.
+export async function loadLiveOrgs(): Promise<boolean> {
+  const [leagues, clubs, fichajes] = await Promise.allSettled([pages("LEAGUE", 4), pages("CLUB", 5), get("/fichajes?limit=50")]);
+  let changed = false;
+  if (leagues.status === "fulfilled" && leagues.value.length) {
+    replace(LEAGUES, leagues.value.map(leagueFrom));
+    changed = true;
+  }
+  if (clubs.status === "fulfilled" && clubs.value.length) {
+    // Primero los que tienen logo, como en la web.
+    const list = clubs.value.map(clubFrom).sort((a, b) => Number(!!b.logo) - Number(!!a.logo));
+    replace(CLUBS, list);
+    changed = true;
+  }
+  if (fichajes.status === "fulfilled") {
+    const items: any[] = fichajes.value?.items ?? [];
+    if (items.length) {
+      replace(MOCK_SIGNINGS, items.map(signingFrom));
+      changed = true;
+    }
+  }
+  return changed;
+}
+
+// Clubes de una liga (la lista general no trae todos).
+export async function loadClubsOfLeague(leagueId: string): Promise<Club[]> {
+  const res = await get(`/organization-pages?type=CLUB&leagueId=${leagueId}&limit=100`);
+  const list: Club[] = (res?.data ?? []).map(clubFrom);
+  for (const c of list) if (!CLUBS.some((x) => x.id === c.id)) CLUBS.push(c);
+  return list;
+}
+
+export function restoreMockOrgs() {
+  replace(LEAGUES, [...MOCK.leagues]);
+  replace(CLUBS, [...MOCK.clubs]);
+  replace(MOCK_SIGNINGS, [...MOCK.signings]);
+}

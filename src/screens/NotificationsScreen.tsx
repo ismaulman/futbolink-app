@@ -26,10 +26,10 @@ export function NotificationRow({ item }: { item: AppNotification }) {
   const { t } = useTranslation();
   return (
     <View style={styles.row}>
-      <Ionicons name={NOTIF_ICON[item.type]} size={20} color={COLORS.ink} />
+      <Ionicons name={NOTIF_ICON[item.type] ?? "notifications-outline"} size={20} color={COLORS.ink} />
       <View style={styles.body}>
         <Text style={styles.text}>
-          {t(`notif.${item.type}`, { who: item.who ?? "", offer: item.offer ?? "" })}
+          {item.message ?? t(`notif.${item.type}`, { who: item.who ?? "", offer: item.offer ?? "" })}
         </Text>
         <Text style={styles.time}>{timeAgo(t, item.hoursAgo)}</Text>
       </View>

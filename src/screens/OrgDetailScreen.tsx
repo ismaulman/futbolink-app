@@ -1,7 +1,8 @@
+import { loadClubsOfLeague } from "../liveData";
 import { Ionicons } from "@expo/vector-icons";
 import { LinearGradient } from "expo-linear-gradient";
-import { useState } from "react";
-import { ScrollView, StyleSheet, View } from "react-native";
+import { useEffect, useState } from "react";
+import { Image, ScrollView, StyleSheet, View } from "react-native";
 import Animated, { FadeIn, FadeInDown } from "react-native-reanimated";
 import { useTranslation } from "react-i18next";
 import Text from "../components/AppText";
@@ -36,6 +37,7 @@ type Props = {
   onOpenLeague: (l: League) => void;
   onOpenClub: (c: Club) => void;
   onBack: () => void;
+  live?: boolean; // con sesión real: trae los clubes de la liga del servidor
 };
 
 type Tab = "clubs" | "offers" | "signings" | "info";
@@ -52,7 +54,18 @@ export default function OrgDetailScreen(props: Props) {
   const clubLeague = club ? leagueById(club.leagueId) : undefined;
   const orgOffers = league ? offersOfLeague(league, offers) : club ? offersOfClub(club, offers) : [];
   const signings = league ? signingsOfLeague(league) : club ? signingsOfClub(club) : [];
-  const clubs = league ? clubsOf(league.id) : [];
+  const [liveClubs, setLiveClubs] = useState<Club[] | null>(null);
+  useEffect(() => {
+    if (!props.live || !league) return;
+    let alive = true;
+    loadClubsOfLeague(league.id)
+      .then((list) => alive && setLiveClubs(list))
+      .catch(() => {});
+    return () => {
+      alive = false;
+    };
+  }, [props.live, league]);
+  const clubs = league ? (liveClubs ?? clubsOf(league.id)) : [];
   const name = league?.name ?? club?.name ?? "";
   // Misma portada verde de la marca para todas las páginas; la identidad del club va en su escudo.
   const cover: [string, string] = [COLORS.primary, COLORS.brand];
@@ -77,7 +90,10 @@ export default function OrgDetailScreen(props: Props) {
           <PressableScale onPress={onBack} style={styles.back} scaleTo={0.9}>
             <Ionicons name="chevron-back" size={22} color={COLORS.white} />
           </PressableScale>
-          {isLeague && (
+          {!!(league?.banner ?? club?.banner) && (
+            <Image source={{ uri: (league?.banner ?? club?.banner)! }} style={StyleSheet.absoluteFill} resizeMode="cover" />
+          )}
+          {isLeague && !league?.banner && (
             <Animated.Text entering={FadeIn.duration(500)} style={styles.coverFlag}>
               {league!.flag}
             </Animated.Text>
@@ -86,7 +102,9 @@ export default function OrgDetailScreen(props: Props) {
 
         <View style={styles.head}>
           <Animated.View entering={FadeInDown.springify().damping(15)} style={styles.logoWrap}>
-            {isLeague ? (
+            {isLeague && league?.logo ? (
+              <Crest name={league.name} logo={league.logo} size={88} />
+            ) : isLeague ? (
               <View style={styles.leagueLogo}>
                 <Ionicons name="trophy-outline" size={38} color={COLORS.primaryDark} />
               </View>

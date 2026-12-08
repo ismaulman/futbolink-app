@@ -1,13 +1,13 @@
 // Datos de ejemplo de Fichajes y Noticias. Más adelante vienen de la API
 // (/fichajes y /news de la plataforma).
 
-export type SigningType = "TRASPASO" | "CESION" | "LIBRE";
+export type SigningType = "TRASPASO" | "CESION" | "LIBRE" | "BAJA";
 
 export type Signing = {
   id: string;
   playerName: string;
   position: string; // del catálogo de posiciones
-  age: number;
+  age?: number;
   fromClub: string | null; // null = agente libre
   toClub: string;
   flag: string;
@@ -16,6 +16,13 @@ export type Signing = {
   date: string; // AAAA-MM-DD
   agency?: string;
   views: number;
+  // Datos reales de la web
+  playerImg?: string | null;
+  fromLogo?: string | null;
+  toLogo?: string | null;
+  fromLeague?: string | null;
+  toLeague?: string | null;
+  likes?: number;
 };
 
 export const MOCK_SIGNINGS: Signing[] = [

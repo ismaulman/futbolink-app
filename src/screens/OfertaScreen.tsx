@@ -56,7 +56,7 @@ export default function OfertaScreen({ offer, applied, onBack, onApply, onOpenCl
         <Text style={styles.title}>{offer.title}</Text>
         <View style={styles.orgRow}>
           <PressableScale onPress={() => onOpenClub?.(offer.club)} style={styles.orgChip} feel="select">
-            <Crest name={offer.club} size={26} />
+            <Crest name={offer.club} size={26} logo={offer.logo} />
             <Text style={styles.orgText}>{offer.club}</Text>
           </PressableScale>
           {!!offer.league && (
@@ -67,7 +67,7 @@ export default function OfertaScreen({ offer, applied, onBack, onApply, onOpenCl
           )}
         </View>
 
-        <Text style={styles.salary}>{offer.salary}</Text>
+        <Text style={styles.salary}>{offer.salary || t("offer.consult")}</Text>
 
         <View style={styles.list}>
           <Row

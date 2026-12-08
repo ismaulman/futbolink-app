@@ -60,6 +60,8 @@ export type Offer = {
   availabilityToTravel: "Si" | "No";
   extras: string[]; // beneficios (Alojamiento, Vuelos, ...)
   requirements: string[]; // competencias requeridas
+  logo?: string | null; // logo/imagen de la oferta (imgUrl en la web)
+  contractTypes?: string; // tipo de contrato (contractTypes en la web)
 };
 
 export const MOCK_OFFERS: Offer[] = [
@@ -770,6 +772,7 @@ export type AppNotification = {
   audience: "seeker" | "offerer";
   who?: string; // nombre de persona u organización
   offer?: string; // título de oferta
+  message?: string; // texto real del servidor (avisos de la web)
 };
 
 export const INITIAL_NOTIFICATIONS: AppNotification[] = [

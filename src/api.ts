@@ -120,6 +120,7 @@ function profileFromApi(u: any): Partial<Profile> {
         category: tr.categoriaEquipo ?? "Primera",
         level: tr.nivelCompetencia ?? "",
         achievements: tr.logros ?? "",
+        logo: tr.clubPageLogo ?? null,
       }))
     : [];
   const videos = [...(Array.isArray(u.videoUrls) ? u.videoUrls : []), ...(u.videoUrl ? [u.videoUrl] : [])];
@@ -172,7 +173,7 @@ export function offerFromApi(j: any, labels: { salaryOpen: string }): Offer {
     club,
     league: j.leagueName ?? j.league?.name ?? "",
     title: j.title ?? "",
-    salary: j.salary ? `${j.salary}${currency ? ` ${currency}` : ""}` : labels.salaryOpen,
+    salary: j.salary ? `${j.salary}${currency ? ` ${currency}` : ""}` : "",
     postedHoursAgo: hoursSince(j.createdAt),
     description: j.description ?? "",
     positions,
@@ -186,6 +187,8 @@ export function offerFromApi(j: any, labels: { salaryOpen: string }): Offer {
     availabilityToTravel: j.availabilityToTravel === "Si" ? "Si" : "No",
     extras: [],
     requirements: Array.isArray(j.extra) ? j.extra : [],
+    logo: j.imgUrl || r.imgUrl || null,
+    contractTypes: j.contractTypes ?? "",
   };
 }
 
@@ -209,4 +212,37 @@ export async function applyToOffer(userId: string, jobId: string, message: strin
 export async function fetchMyApplications(userId: string): Promise<string[]> {
   const list = await request<any[]>("GET", `/applications/player/${userId}`);
   return (Array.isArray(list) ? list : []).map((a) => a.job?.id ?? a.jobId).filter(Boolean);
+}
+
+// ---------------------------------------------------------------- notificaciones
+export async function fetchNotifications(audience: "seeker" | "offerer") {
+  const list = await request<any[]>("GET", "/notifications/user");
+  return (Array.isArray(list) ? list : [])
+    .sort((a, b) => String(b.createdAt).localeCompare(String(a.createdAt)))
+    .slice(0, 60)
+    .map((n) => ({
+      id: String(n.id),
+      type: n.type,
+      hoursAgo: hoursSince(n.createdAt),
+      read: !!n.read,
+      audience,
+      message: n.message ?? "",
+    }));
+}
+
+// ---------------------------------------------------------------- estadísticas (como la web: /scouting)
+export async function fetchSeasons(userId: string) {
+  const list = await request<any[]>("GET", `/scouting/players/${userId}/seasons`);
+  return (Array.isArray(list) ? list : []).map((x) => ({
+    season: String(x.season ?? ""),
+    club: x.club ?? "",
+    league: x.league ?? "",
+    matches: Number(x.matches) || 0,
+    starts: Number(x.starts) || 0,
+    minutes: Number(x.minutes) || 0,
+    goals: Number(x.goals) || 0,
+    assists: Number(x.assists) || 0,
+    cleanSheets: Number(x.cleanSheets) || 0,
+    goalsConceded: Number(x.goalsConceded) || 0,
+  }));
 }

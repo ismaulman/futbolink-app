@@ -35,6 +35,11 @@ type Props = {
   inCompare?: boolean;
   onToggleCompare?: () => void;
   onWriteReport?: () => void;
+  // Pestaña Perfil (tu propio perfil): sin "volver", con ajustes y un bloque propio
+  // (completitud, editar, accesos) entre la cabecera y las pestañas.
+  embedded?: boolean;
+  onSettings?: () => void;
+  ownBlock?: React.ReactNode;
 };
 
 type Tab = "info" | "stats" | "career";
@@ -78,6 +83,9 @@ export default function PlayerProfileScreen({
   inCompare,
   onToggleCompare,
   onWriteReport,
+  embedded,
+  onSettings,
+  ownBlock,
 }: Props) {
   const { t } = useTranslation();
   const v = useMemo(() => view ?? viewOfPlayer(player), [view, player]);
@@ -141,7 +149,19 @@ export default function PlayerProfileScreen({
 
   return (
     <View style={styles.screen}>
-      <ScreenHeader
+      {embedded ? (
+        <View style={styles.embedTop}>
+          <Text style={styles.embedTitle} numberOfLines={1}>
+            {v.name}
+          </Text>
+          {onSettings && (
+            <Pressable onPress={onSettings} hitSlop={10} accessibilityLabel={t("profile.settings")}>
+              <Ionicons name="settings-outline" size={24} color={COLORS.ink} />
+            </Pressable>
+          )}
+        </View>
+      ) : (
+        <ScreenHeader
         title={isOwn ? t("pp.publicTitle") : t("player.profile")}
         onBack={onBack}
         right={
@@ -158,11 +178,12 @@ export default function PlayerProfileScreen({
           )
         }
       />
+      )}
 
-      <ScrollView contentContainerStyle={styles.content} showsVerticalScrollIndicator={false} stickyHeaderIndices={[1]}>
+      <ScrollView contentContainerStyle={styles.content} showsVerticalScrollIndicator={false} stickyHeaderIndices={[ownBlock ? 2 : 1]}>
         {/* Cabecera */}
         <View>
-          {isOwn && (
+          {isOwn && !embedded && (
             <View style={styles.ownNote}>
               <Ionicons name="eye-outline" size={16} color={COLORS.primaryDark} />
               <Text style={styles.ownNoteText}>{t("pp.ownNote")}</Text>
@@ -199,7 +220,7 @@ export default function PlayerProfileScreen({
           {/* Lo más importante de un vistazo: club actual y números */}
           <View style={styles.summary}>
             <Pressable onPress={() => setTab("career")} style={styles.summaryClub}>
-              {v.club ? <Crest name={v.club} size={44} /> : <View style={styles.noClub}><Ionicons name="shield-outline" size={20} color={COLORS.subtle} /></View>}
+              {v.club ? <Crest name={v.club} size={44} logo={v.items.find((i) => i.current)?.logo} /> : <View style={styles.noClub}><Ionicons name="shield-outline" size={20} color={COLORS.subtle} /></View>}
               <View style={styles.flex}>
                 <Text style={styles.rowLabel}>{t("profile.currentClub")}</Text>
                 <Text style={styles.summaryClubName} numberOfLines={1}>{v.club || t("profile.noClub")}</Text>
@@ -245,6 +266,8 @@ export default function PlayerProfileScreen({
             )}
           </View>
         </View>
+
+        {ownBlock}
 
         {/* Pestañas (quedan fijas arriba al bajar) */}
         <View style={styles.tabsWrap}>
@@ -445,7 +468,7 @@ export default function PlayerProfileScreen({
                 v.items.map((it, i) => (
                   <View key={it.club + it.period} style={styles.tlRow}>
                     <View style={styles.tlRail}>
-                      <Crest name={it.club} size={40} />
+                      <Crest name={it.club} size={40} logo={it.logo} />
                       {i < v.items.length - 1 && <View style={styles.tlLine} />}
                     </View>
                     <View style={[styles.flex, styles.tlBody]}>
@@ -508,6 +531,8 @@ function Num({ v, l }: { v: number; l: string }) {
 }
 
 const styles = StyleSheet.create({
+  embedTop: { flexDirection: "row", alignItems: "center", justifyContent: "space-between", paddingHorizontal: 16, height: 52, backgroundColor: COLORS.surface },
+  embedTitle: { flex: 1, fontSize: 20, fontWeight: "700", color: COLORS.ink },
   screen: { flex: 1, backgroundColor: COLORS.surface },
   flex: { flex: 1, minWidth: 0 },
   mt12: { marginTop: 12 },

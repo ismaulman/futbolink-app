@@ -12,6 +12,8 @@ export type League = {
   level: "Profesional" | "Semiprofesional" | "Amateur";
   color: string; // color de la tarjeta
   clubsCount: number;
+  logo?: string | null;
+  banner?: string | null;
 };
 
 export type Club = {
@@ -22,6 +24,9 @@ export type Club = {
   founded: string;
   colors: [string, string]; // colores del club (escudo y portada)
   about: string;
+  logo?: string | null;
+  banner?: string | null;
+  country?: string;
 };
 
 export const LEAGUES: League[] = [

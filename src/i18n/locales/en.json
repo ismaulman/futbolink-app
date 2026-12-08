@@ -1462,5 +1462,14 @@
   "api.salaryOpen": "Negotiable",
   "api.applyMessage": "Hi, I'm interested in this offer. You can see my full profile on FutboLink.",
   "api.applyError": "Application couldn't be sent",
-  "api.live": "Connected to FutboLink"
+  "api.live": "Connected to FutboLink",
+  "offer.contractDuration": "Contract length",
+  "offer.salary": "Salary",
+  "offer.consult": "Ask",
+  "offer.applyShort": "Apply",
+  "offer.badge": "Offer",
+  "offer.badgeStaff": "Staff",
+  "signings.type_BAJA": "Release",
+  "pp.completeness": "Profile {{n}}% complete",
+  "pp.complete": "Complete"
 }

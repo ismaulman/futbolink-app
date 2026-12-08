@@ -8,6 +8,9 @@ import { LANGUAGES, SOCIAL_NETWORKS, ageFrom, flagOf } from "../playerProfile";
 import VideoList from "../components/VideoList";
 import { currentClub, sortCareer } from "../career";
 import { MY_PROFILE, Profile, User } from "../data";
+import { PlayerView } from "../playerView";
+import { completeness } from "../profileProgress";
+import PlayerProfileScreen from "./PlayerProfileScreen";
 import { COLORS, RADIUS } from "../theme";
 import { useTranslation } from "react-i18next";
 import { tc } from "../i18n";
@@ -25,6 +28,8 @@ type Props = {
   onOpenRepresentation?: () => void;
   // Más accesos (invitar, tu mes…), al final de la lista de accesos.
   extraTools?: Tool[];
+  // Jugador: su perfil se muestra igual que en la web (vista pública + completar/editar).
+  ownView?: PlayerView;
 };
 
 function Stat({ value, label }: { value: string; label: string }) {
@@ -47,8 +52,73 @@ function InfoRow({ label, value }: { label: string; value: string }) {
 
 // Perfil estilo Instagram/LinkedIn: avatar + números arriba, datos en listas
 // planas con divisores finos, sin cajas ni negritas pesadas.
-export default function PerfilScreen({ user, profile, appliedCount, onEdit, onSettings, verified, onVerify, onOpenPages, onOpenCV, onOpenRepresentation, extraTools = [] }: Props) {
+export default function PerfilScreen({ user, profile, appliedCount, onEdit, onSettings, verified, onVerify, onOpenPages, onOpenCV, onOpenRepresentation, extraTools = [], ownView }: Props) {
   const { t } = useTranslation();
+  const tiles = (
+    [
+      onOpenCV && { key: "cv", icon: "document-text-outline", title: t("cv.open"), onPress: onOpenCV },
+      onOpenRepresentation && { key: "rep", icon: "briefcase-outline", title: t("rep.open"), onPress: onOpenRepresentation },
+      onOpenPages && { key: "pages", icon: "business-outline", title: t("org.myPagesTitle"), onPress: onOpenPages },
+      ...extraTools.map((x) => ({ key: x.key, icon: x.icon, title: x.title, onPress: x.onPress })),
+    ].filter(Boolean) as { key: string; icon: keyof typeof Ionicons.glyphMap; title: string; onPress: () => void }[]
+  ).map((tile) => (
+    <PressableScale key={tile.key} onPress={tile.onPress} scaleTo={0.96} style={styles.tile}>
+      <View style={styles.tileIcon}>
+        <Ionicons name={tile.icon} size={20} color={COLORS.primaryDark} />
+      </View>
+      <Text style={styles.tileText} numberOfLines={2}>
+        {tile.title}
+      </Text>
+    </PressableScale>
+  ));
+
+  if (user.role === "player" && ownView) {
+    const { percent } = completeness(user.role, user.name, profile);
+    return (
+      <PlayerProfileScreen
+        player={ownView}
+        view={ownView}
+        isOwn
+        embedded
+        onSettings={onSettings}
+        onEdit={onEdit}
+        viewerRole="player"
+        saved={false}
+        proposalSent={false}
+        onToggleSave={() => {}}
+        onSendProposal={() => {}}
+        folders={[]}
+        onToggleFolder={() => {}}
+        onBack={() => {}}
+        ownBlock={
+          <View style={styles.ownBlock}>
+            <Pressable onPress={onEdit} style={styles.progressCard}>
+              <View style={styles.progressHead}>
+                <Text style={styles.progressTitle}>{t("pp.completeness", { n: percent })}</Text>
+                <Text style={styles.progressLink}>{percent < 100 ? t("pp.complete") : t("profile.edit")}</Text>
+              </View>
+              <View style={styles.progressTrack}>
+                <View style={[styles.progressFill, { width: `${percent}%` }]} />
+              </View>
+            </Pressable>
+            <View style={styles.actions}>
+              <Pressable onPress={onEdit} style={({ pressed }) => [styles.actionButton, pressed && styles.pressed]}>
+                <Text style={styles.actionText}>{t("profile.edit")}</Text>
+              </Pressable>
+              {!verified && (
+                <Pressable onPress={onVerify} style={({ pressed }) => [styles.actionButton, pressed && styles.pressed]}>
+                  <Ionicons name="shield-checkmark-outline" size={15} color={COLORS.ink} />
+                  <Text style={styles.actionText}>{t("profile.verify")}</Text>
+                </Pressable>
+              )}
+            </View>
+            <View style={styles.tiles}>{tiles}</View>
+          </View>
+        }
+      />
+    );
+  }
+
   // Staff y agencia muestran su puesto (si es "Otro", el texto que escribió).
   const roleLabel = user.puesto
     ? t(`puesto.${user.puesto}`, { defaultValue: user.puesto })
@@ -111,24 +181,7 @@ export default function PerfilScreen({ user, profile, appliedCount, onEdit, onSe
         </Pressable>
       </View>
 
-      <View style={styles.tiles}>
-        {(
-          [
-            onOpenCV && { key: "cv", icon: "document-text-outline", title: t("cv.open"), onPress: onOpenCV },
-            onOpenRepresentation && { key: "rep", icon: "briefcase-outline", title: t("rep.open"), onPress: onOpenRepresentation },
-            onOpenPages && { key: "pages", icon: "business-outline", title: t("org.myPagesTitle"), onPress: onOpenPages },
-            ...extraTools.map((x) => ({ key: x.key, icon: x.icon, title: x.title, onPress: x.onPress })),
-          ].filter(Boolean) as { key: string; icon: keyof typeof Ionicons.glyphMap; title: string; onPress: () => void }[]
-        ).map((tile) => (
-          <PressableScale key={tile.key} onPress={tile.onPress} scaleTo={0.96} style={styles.tile}>
-            <View style={styles.tileIcon}>
-              <Ionicons name={tile.icon} size={20} color={COLORS.primaryDark} />
-            </View>
-            <Text style={styles.tileText} numberOfLines={2}>
-              {tile.title}
-            </Text>
-          </PressableScale>
-        ))}
+      <View style={styles.tiles}>{tiles}
       </View>
 
       {isPlayer ? (
@@ -230,6 +283,13 @@ export default function PerfilScreen({ user, profile, appliedCount, onEdit, onSe
 }
 
 const styles = StyleSheet.create({
+  ownBlock: { paddingHorizontal: 16, paddingTop: 16 },
+  progressCard: { padding: 14, borderRadius: RADIUS.md, backgroundColor: COLORS.white, borderWidth: 1, borderColor: COLORS.border },
+  progressHead: { flexDirection: "row", justifyContent: "space-between", alignItems: "center" },
+  progressTitle: { fontSize: 14, fontWeight: "600", color: COLORS.ink },
+  progressLink: { fontSize: 13, fontWeight: "600", color: COLORS.primaryDark },
+  progressTrack: { height: 6, borderRadius: 3, backgroundColor: COLORS.surface, marginTop: 10, overflow: "hidden" },
+  progressFill: { height: 6, borderRadius: 3, backgroundColor: COLORS.primary },
   content: { paddingBottom: 24 },
   pagesRow: {
     flexDirection: "row",

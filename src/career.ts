@@ -11,6 +11,7 @@ export type CareerEntry = {
   category: string;
   level?: string; // nivel de competencia: Profesional / Semiprofesional / Amateur
   achievements?: string; // logros (opcional)
+  logo?: string | null; // escudo del club (página de la web)
 };
 
 export const LEVELS = ["Profesional", "Semiprofesional", "Amateur"];

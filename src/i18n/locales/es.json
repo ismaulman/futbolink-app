@@ -1462,5 +1462,14 @@
   "api.salaryOpen": "A convenir",
   "api.applyMessage": "Hola, me interesa esta oferta. Pueden ver mi perfil completo en FutboLink.",
   "api.applyError": "No se pudo enviar la postulación",
-  "api.live": "Conectado a FutboLink"
+  "api.live": "Conectado a FutboLink",
+  "offer.contractDuration": "Tiempo de contrato",
+  "offer.salary": "Salario",
+  "offer.consult": "Consultar",
+  "offer.applyShort": "Aplicar",
+  "offer.badge": "Oferta",
+  "offer.badgeStaff": "Staff",
+  "signings.type_BAJA": "Baja",
+  "pp.completeness": "Perfil {{n}}% completo",
+  "pp.complete": "Completar"
 }

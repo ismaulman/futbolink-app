@@ -11,6 +11,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import Celebration, { CelebrationData } from "./src/components/Celebration";
 import { Alert, BackHandler, PanResponder, StyleSheet, View } from "react-native";
 import * as api from "./src/api";
+import { loadLiveOrgs, restoreMockOrgs } from "./src/liveData";
 import Animated, { FadeIn, SlideInLeft, SlideInRight } from "react-native-reanimated";
 import { feedback, haptic } from "./src/ui/feedback";
 import { SafeAreaProvider, SafeAreaView } from "react-native-safe-area-context";
@@ -98,7 +99,7 @@ import { INITIAL_SENT_PROPOSALS } from "./src/proposals";
 import OfertaScreen from "./src/screens/OfertaScreen";
 import PlayerProfileScreen from "./src/screens/PlayerProfileScreen";
 import SearchScreen from "./src/screens/SearchScreen";
-import { viewOfProfile } from "./src/playerView";
+import { Season, viewOfProfile } from "./src/playerView";
 import PerfilScreen from "./src/screens/PerfilScreen";
 import SettingsScreen from "./src/screens/SettingsScreen";
 import { COLORS } from "./src/theme";
@@ -118,6 +119,8 @@ export default function App() {
   const [session, setSession] = useState<{ userId: string } | null>(null);
   const [liveOffers, setLiveOffers] = useState<Offer[] | null>(null);
   const detailLoaded = useRef<Set<string>>(new Set());
+  const [, setOrgsTick] = useState(0);
+  const [ownSeasons, setOwnSeasons] = useState<Season[]>([]);
   const [editingOfferId, setEditingOfferId] = useState<string | null>(null);
   const [repRequests, setRepRequests] = useState<RepRequest[]>(INITIAL_REP_REQUESTS);
   const [repAgentId, setRepAgentId] = useState<string | null>(null);
@@ -320,6 +323,9 @@ export default function App() {
 
   const logout = () => {
     api.logout();
+    restoreMockOrgs();
+    setOwnSeasons([]);
+    setNotifications(INITIAL_NOTIFICATIONS);
     setSession(null);
     setLiveOffers(null);
     detailLoaded.current.clear();
@@ -406,6 +412,17 @@ export default function App() {
         setLiveOffers([]);
         Alert.alert(t("api.errServer"), e.message);
       });
+    api
+      .fetchSeasons(session.userId)
+      .then((list) => alive && setOwnSeasons(list))
+      .catch(() => {});
+    loadLiveOrgs()
+      .then((changed) => alive && changed && setOrgsTick((n) => n + 1))
+      .catch(() => {});
+    api
+      .fetchNotifications(user?.role === "agency" ? "offerer" : "seeker")
+      .then((list) => alive && setNotifications(list as AppNotification[]))
+      .catch(() => {});
     if (user?.role === "player")
       api
         .fetchMyApplications(session.userId)
@@ -994,6 +1011,7 @@ export default function App() {
   } else if (selectedClub || selectedLeague) {
     content = (
       <OrgDetailScreen
+        live={!!session}
         key={selectedClub ? "c" + selectedClub.id : "l" + selectedLeague!.id}
         club={selectedClub ?? undefined}
         league={selectedClub ? undefined : (selectedLeague ?? undefined)}
@@ -1115,6 +1133,7 @@ export default function App() {
   } else {
     content = (
       <PerfilScreen
+        ownView={user.role === "player" ? { ...viewOfProfile(user, profile, verification === "verified", t("career.present")), seasons: ownSeasons } : undefined}
         user={user}
         profile={profile}
         appliedCount={appliedIds.length}
@@ -1126,9 +1145,6 @@ export default function App() {
         onOpenCV={user.role !== "agency" ? () => setOverlay("cv") : undefined}
         onOpenRepresentation={user.role === "player" ? () => setOverlay("representation") : undefined}
         extraTools={[
-          ...(user.role === "player"
-            ? [{ key: "public", icon: "eye-outline" as const, title: t("pp.viewPublic"), meta: t("pp.viewPublicDesc"), onPress: () => setSelectedPlayer(viewOfProfile(user, profile, verification === "verified", t("career.present"))) }]
-            : []),
           { key: "review", icon: "stats-chart-outline", title: t("review.open"), meta: t("review.openDesc"), onPress: () => setOverlay("review") },
           { key: "invite", icon: "gift-outline", title: t("invite.open"), meta: t("invite.openDesc"), onPress: () => setOverlay("invite") },
         ]}
