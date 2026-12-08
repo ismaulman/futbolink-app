@@ -283,13 +283,13 @@ export async function fetchSeasons(userId: string) {
 }
 
 // ---------------------------------------------------------------- representación (card "Free Agent")
-export async function fetchCurrentAgent(userId: string): Promise<{ name: string; imgUrl: string | null; url: string } | null> {
+export async function fetchCurrentAgent(userId: string): Promise<{ id: string; name: string; imgUrl: string | null; url: string } | null> {
   try {
     const a = await request<any>("GET", `/user/${userId}/current-agent-public`);
     if (!a?.id) return null;
     const name = a.nameAgency || [a.name, a.lastname].filter(Boolean).join(" ");
     const link = String(a.linkUrl ?? "");
-    return { name, imgUrl: a.imgUrl ?? null, url: link.startsWith("http") ? link : `https://futbolink.net${link.startsWith("/") ? "" : "/"}${link}` };
+    return { id: a.id, name, imgUrl: a.imgUrl ?? null, url: link.startsWith("http") ? link : `https://futbolink.net${link.startsWith("/") ? "" : "/"}${link}` };
   } catch {
     return null;
   }
@@ -1092,4 +1092,40 @@ export async function fetchFolderNames(): Promise<string[]> {
 }
 export async function createFolderName(name: string) {
   return request("POST", "/recruiter-folders", { name }).then(() => true).catch(() => false);
+}
+
+// ---------------------------------------------------------------- jugador: representación (como el panel de la web)
+export type PlayerRepRequest = {
+  id: string;
+  status: "PENDING" | "ACCEPTED" | "REJECTED";
+  message: string;
+  hoursAgo: number;
+  byPlayer: boolean; // true = lo pidió el jugador
+  agency: { id: string; name: string; photo: string | null } | null;
+};
+export async function fetchPlayerRepRequests(userId: string): Promise<PlayerRepRequest[]> {
+  const list = await request<any[]>("GET", `/user/${encodeURIComponent(userId)}/received-requests`);
+  return (Array.isArray(list) ? list : [])
+    .filter((r) => r?.id)
+    .map((r) => {
+      const a = r.recruiter ?? null;
+      return {
+        id: r.id,
+        status: r.status === "ACCEPTED" || r.status === "REJECTED" ? r.status : "PENDING",
+        message: r.message ?? "",
+        hoursAgo: hoursSince(r.createdAt),
+        byPlayer: !!r.initiatedByPlayer,
+        agency: a
+          ? { id: a.id ?? r.recruiterId, name: a.nameAgency || [a.name, a.lastname].filter(Boolean).join(" ").trim(), photo: a.imgUrl ?? null }
+          : r.recruiterId
+            ? { id: r.recruiterId, name: "", photo: null }
+            : null,
+      };
+    });
+}
+export async function fetchRepRemaining(userId: string): Promise<{ limit: number; used: number; remaining: number } | null> {
+  return request<any>("GET", `/user/${encodeURIComponent(userId)}/representation-requests-remaining`).catch(() => null);
+}
+export async function releaseAgent(userId: string) {
+  return request("POST", `/user/${encodeURIComponent(userId)}/release-agent`);
 }

@@ -74,6 +74,7 @@ import OrgPageScreen from "./src/screens/OrgPageScreen";
 import OrgPagesScreen from "./src/screens/OrgPagesScreen";
 import PlanScreen from "./src/screens/PlanScreen";
 import VerificationScreen from "./src/screens/VerificationScreen";
+import PlayerRepresentationScreen from "./src/screens/PlayerRepresentationScreen";
 import CandidatesBoardScreen from "./src/screens/CandidatesBoardScreen";
 import AgencyPortfolioScreen from "./src/screens/AgencyPortfolioScreen";
 import PortfolioScreen from "./src/screens/PortfolioScreen";
@@ -127,7 +128,7 @@ export default function App() {
   const [countryStart, setCountryStart] = useState<string | null>(null);
   const [searchTab, setSearchTab] = useState<"people" | "pages" | "rep">("people");
   const [ownSeasons, setOwnSeasons] = useState<Season[]>([]);
-  const [ownAgent, setOwnAgent] = useState<{ name: string; imgUrl: string | null; url: string } | null>(null);
+  const [ownAgent, setOwnAgent] = useState<{ id: string; name: string; imgUrl: string | null; url: string } | null>(null);
   const [editingOfferId, setEditingOfferId] = useState<string | null>(null);
   const [repRequests, setRepRequests] = useState<RepRequest[]>(INITIAL_REP_REQUESTS);
   const [repAgentId, setRepAgentId] = useState<string | null>(null);
@@ -342,12 +343,7 @@ export default function App() {
 
   // Abrir a alguien del buscador real: su perfil con los datos de la web.
   // Representación: con sesión real se usan las agencias reales (pestaña del buscador).
-  const openRepresentation = () => {
-    if (session) {
-      setSearchTab("rep");
-      setOverlay("search");
-    } else setOverlay("representation");
-  };
+  const openRepresentation = () => setOverlay("representation");
 
   const openSearchUser = (su: api.SearchUser) => {
     const v = api.viewFromSearch(su, t("career.present"));
@@ -1132,6 +1128,20 @@ export default function App() {
               .then((saved) => setProfile((cur) => ({ ...cur, photoUri: saved.photoUri, extraPhotos: saved.extraPhotos, hasPhoto: saved.hasPhoto })))
               .catch((e: Error) => Alert.alert(t("api.saveError"), e.message));
         }}
+      />
+    );
+  } else if (overlay === "representation" && session) {
+    content = (
+      <PlayerRepresentationScreen
+        userId={session.userId}
+        agent={ownAgent}
+        onAgentChange={() => api.fetchCurrentAgent(session.userId).then(setOwnAgent)}
+        onFindAgent={() => {
+          setSearchTab("rep");
+          setOverlay("search");
+        }}
+        onOpenUserId={openUserById}
+        onBack={() => setOverlay(null)}
       />
     );
   } else if (overlay === "representation") {
