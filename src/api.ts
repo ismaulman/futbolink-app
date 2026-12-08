@@ -991,3 +991,105 @@ export async function fetchRecruitCredits() {
 export async function recruiterApply(playerId: string, jobId: string, playerMessage: string, message: string) {
   return request("POST", "/applications/recruiter-apply", { playerId, jobId, playerMessage, message });
 }
+
+// ---------------------------------------------------------------- Mis candidatos (tablero de la web: /candidates)
+export type Pipeline = "RECRUIT" | "REPRESENTATION";
+export type CandidateLive = {
+  id: string; // registro del tablero
+  stage: string;
+  source: string;
+  folder: string | null;
+  note: string;
+  nextContactAt: string | null;
+  discardedReason: string | null;
+  lastEvent: string | null;
+  lastActivityHours: number;
+  createdAt: string;
+  jobTitle: string | null;
+  playerId: string;
+  name: string;
+  photo: string | null;
+  position: string;
+  age: number | null;
+  nationality: string;
+  euPassport: boolean | null;
+  verified: boolean;
+  proposalStatus: string | null;
+};
+export type Board = {
+  pipeline: Pipeline;
+  pipelines: Pipeline[];
+  stages: string[];
+  items: CandidateLive[];
+  counts: Record<string, number>;
+  total: number;
+  folders: string[];
+  folderCounts: Record<string, number>;
+  limit: { max: number | null; active: number; paid: boolean } | null;
+};
+export async function fetchBoard(filters: { pipeline?: Pipeline; stage?: string; q?: string; folder?: string; page?: number }): Promise<Board> {
+  const qs = Object.entries(filters)
+    .filter(([, v]) => v !== undefined && v !== "" && v !== null)
+    .map(([k, v]) => `${k}=${encodeURIComponent(String(v))}`)
+    .join("&");
+  const r = await request<any>("GET", `/candidates${qs ? `?${qs}` : ""}`);
+  const seen = new Set<string>();
+  return {
+    pipeline: r?.pipeline ?? "RECRUIT",
+    pipelines: Array.isArray(r?.pipelines) ? r.pipelines : ["RECRUIT"],
+    stages: Array.isArray(r?.stages) ? r.stages : [],
+    counts: r?.counts ?? {},
+    total: Number(r?.total ?? 0),
+    folders: Array.isArray(r?.folders) ? r.folders : [],
+    folderCounts: r?.folderCounts ?? {},
+    limit: r?.limit ?? null,
+    items: (Array.isArray(r?.items) ? r.items : [])
+      .filter((c: any) => c?.id && !seen.has(c.id) && (seen.add(c.id), true))
+      .map((c: any) => ({
+        id: c.id,
+        stage: c.stage,
+        source: c.source ?? "",
+        folder: c.folderName ?? null,
+        note: c.note ?? "",
+        nextContactAt: c.nextContactAt ?? null,
+        discardedReason: c.discardedReason ?? null,
+        lastEvent: c.lastEvent ?? null,
+        lastActivityHours: hoursSince(c.lastActivityAt),
+        createdAt: c.createdAt,
+        jobTitle: c.jobTitle ?? null,
+        playerId: c.candidateId,
+        name: [c.name, c.lastname].filter(Boolean).join(" ").trim(),
+        photo: c.imgUrl ?? null,
+        position: c.primaryPosition || c.puesto || "",
+        age: typeof c.age === "number" ? c.age : null,
+        nationality: c.nationality ?? "",
+        euPassport: typeof c.euPassport === "boolean" ? c.euPassport : null,
+        verified: !!c.isVerified,
+        proposalStatus: c.proposalStatus ?? null,
+      })),
+  };
+}
+export async function patchCandidate(
+  id: string,
+  body: Partial<{ stage: string; note: string | null; nextContactAt: string | null; folderName: string | null; discardedReason: string | null; closedViaFutbolink: boolean | null }>,
+) {
+  return request("PATCH", `/candidates/${encodeURIComponent(id)}`, body);
+}
+export async function addCandidate(candidateId: string, pipeline?: Pipeline) {
+  return request<{ id: string; stage: string; existed: boolean }>("POST", "/candidates", { candidateId, ...(pipeline ? { pipeline } : {}) });
+}
+export async function removeCandidate(id: string) {
+  return request("DELETE", `/candidates/${encodeURIComponent(id)}`);
+}
+// En qué tablero/etapa está un jugador (para el marcador "guardado" de su perfil).
+export async function candidateRecords(candidateId: string): Promise<{ id: string; pipeline: Pipeline; stage: string }[]> {
+  const r = await request<any>("GET", `/candidates/for/${encodeURIComponent(candidateId)}`);
+  return Array.isArray(r?.items) ? r.items : [];
+}
+export async function fetchFolderNames(): Promise<string[]> {
+  const rows = await request<any[]>("GET", "/recruiter-folders").catch(() => []);
+  return Array.isArray(rows) ? rows.map((r) => r?.name).filter(Boolean) : [];
+}
+export async function createFolderName(name: string) {
+  return request("POST", "/recruiter-folders", { name }).then(() => true).catch(() => false);
+}

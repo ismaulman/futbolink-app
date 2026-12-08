@@ -74,6 +74,7 @@ import OrgPageScreen from "./src/screens/OrgPageScreen";
 import OrgPagesScreen from "./src/screens/OrgPagesScreen";
 import PlanScreen from "./src/screens/PlanScreen";
 import VerificationScreen from "./src/screens/VerificationScreen";
+import CandidatesBoardScreen from "./src/screens/CandidatesBoardScreen";
 import AgencyPortfolioScreen from "./src/screens/AgencyPortfolioScreen";
 import PortfolioScreen from "./src/screens/PortfolioScreen";
 import PanelScreen from "./src/screens/PanelScreen";
@@ -141,9 +142,11 @@ export default function App() {
   savedIdsRef.current = savedIds;
   const [selectedPlayer, setSelectedPlayer] = useState<Player | null>(null);
   const [savedPlayerIds, setSavedPlayerIds] = useState<string[]>([]);
+  const savedPlayerIdsRef = useRef<string[]>([]);
+  savedPlayerIdsRef.current = savedPlayerIds;
   const [proposalIds, setProposalIds] = useState<string[]>([]);
   const [overlay, setOverlay] = useState<
-    "edit" | "settings" | "messages" | "publish" | "candidates" | "folders" | "portfolio" | "match" | "plan" | "verification" | "pages" | "pageForm" | "pageDetail" | "notifications" | "applications" | "help" | "success" | "cv" | "representation" | "proposals" | "invite" | "review" | "reports" | "compare" | "myClub" | "tryouts" | "guides" | "leagues" | "clubs" | "signings" | "countries" | "news" | "search" | null
+    "edit" | "settings" | "messages" | "publish" | "candidates" | "folders" | "portfolio" | "match" | "plan" | "verification" | "pages" | "pageForm" | "pageDetail" | "notifications" | "applications" | "help" | "success" | "cv" | "representation" | "proposals" | "invite" | "review" | "reports" | "compare" | "myClub" | "tryouts" | "guides" | "leagues" | "clubs" | "signings" | "countries" | "news" | "search" | "board" | null
   >(null);
   const [myOffers, setMyOffers] = useState<MyOffer[]>(INITIAL_MY_OFFERS);
   const [activeOfferId, setActiveOfferId] = useState<string | null>(null);
@@ -270,11 +273,33 @@ export default function App() {
 
   const toggleSavePlayer = (playerId: string) => {
     feedback.toggled();
+    const willSave = !savedPlayerIdsRef.current.includes(playerId);
     setSavedPlayerIds((current) =>
       current.includes(playerId)
         ? current.filter((id) => id !== playerId)
         : [...current, playerId],
     );
+    // Con sesión real: guardar = agregarlo a "Mis candidatos" (como el marcador de la web).
+    if (session) {
+      const undo = () =>
+        setSavedPlayerIds((c) => (willSave ? c.filter((id) => id !== playerId) : [...c, playerId]));
+      if (willSave) api.addCandidate(playerId).catch(undo);
+      else
+        api
+          .candidateRecords(playerId)
+          .then((recs) => Promise.all(recs.map((r) => api.removeCandidate(r.id))))
+          .catch(undo);
+    }
+  };
+  // Al abrir un perfil en vivo se mira si ya está en "Mis candidatos".
+  const syncSavedPlayer = (playerId: string) => {
+    if (!session || !(user?.role === "agency" || (user?.role === "staff" && user.intent !== "JOB"))) return;
+    api
+      .candidateRecords(playerId)
+      .then((recs) =>
+        setSavedPlayerIds((c) => (recs.length ? Array.from(new Set([...c, playerId])) : c.filter((id) => id !== playerId))),
+      )
+      .catch(() => undefined);
   };
 
   const addMessage = (
@@ -328,6 +353,7 @@ export default function App() {
     const v = api.viewFromSearch(su, t("career.present"));
     setSelectedPlayerView(v);
     setSelectedPlayer(v);
+    syncSavedPlayer(su.id);
     // Después se completa con el perfil entero (videos, fotos, trayectoria…), como la web.
     if (session)
       api
@@ -347,6 +373,7 @@ export default function App() {
       .then((v) => {
         setSelectedPlayerView(v);
         setSelectedPlayer(v);
+        syncSavedPlayer(id);
       })
       .catch((e: Error) => Alert.alert(t("api.errServer"), e.message));
   };
@@ -1024,6 +1051,18 @@ export default function App() {
         onStatusesChange={reloadMyJobs}
       />
     );
+  } else if (overlay === "board" && session) {
+    content = (
+      <CandidatesBoardScreen
+        onOpenUserId={openUserById}
+        onSearchPlayers={() => {
+          setOverlay(null);
+          setBuscarQuery("");
+          changeTab("buscar");
+        }}
+        onBack={() => setOverlay(null)}
+      />
+    );
   } else if (overlay === "portfolio" && user.role === "agency" && session) {
     content = (
       <AgencyPortfolioScreen
@@ -1410,7 +1449,8 @@ export default function App() {
           setMyOffers((c) => c.filter((x) => x.id !== o.id));
           setPublishedOffers((c) => c.filter((x) => x.id !== o.id));
         }}
-        onOpenFolders={() => setOverlay("folders")}
+        onOpenFolders={() => setOverlay(session ? "board" : "folders")}
+        liveBoard={!!session}
         onOpenMatch={() => setOverlay("match")}
         portfolioCount={user.role === "agency" ? (session ? (livePortfolioCount ?? 0) : portfolio.filter((e) => e.status === "active").length) : undefined}
         onOpenPortfolio={user.role === "agency" ? () => setOverlay("portfolio") : undefined}

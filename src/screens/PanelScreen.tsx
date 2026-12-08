@@ -22,6 +22,8 @@ type Props = {
   onEditOffer?: (offer: MyOffer) => void;
   onDeleteOffer?: (offer: MyOffer) => Promise<void> | void;
   onOpenFolders: () => void;
+  // Con sesión real, las carpetas viven dentro de "Mis candidatos" (como la web).
+  liveBoard?: boolean;
   // Solo agencias: acceso al portafolio de jugadores representados.
   portfolioCount?: number;
   onOpenPortfolio?: () => void;
@@ -56,6 +58,7 @@ export default function PanelScreen({
   onEditOffer,
   onDeleteOffer,
   onOpenFolders,
+  liveBoard,
   portfolioCount,
   onOpenPortfolio,
   onOpenMatch,
@@ -195,7 +198,9 @@ export default function PanelScreen({
           ...(onOpenPortfolio
             ? [{ key: "portfolio", icon: "people-outline" as const, title: t("portfolio.title"), meta: t("portfolio.count", { count: portfolioCount ?? 0 }), onPress: onOpenPortfolio }]
             : []),
-          { key: "folders", icon: "folder-outline", title: t("folders.title"), meta: t("panel.foldersCount", { count: folders.length }), onPress: onOpenFolders },
+          liveBoard
+            ? { key: "board", icon: "people-circle-outline" as const, title: t("cb.title"), meta: t("cbx.toolMeta"), onPress: onOpenFolders }
+            : { key: "folders", icon: "folder-outline" as const, title: t("folders.title"), meta: t("panel.foldersCount", { count: folders.length }), onPress: onOpenFolders },
           ...extraTools,
         ]}
       />
