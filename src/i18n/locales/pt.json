@@ -1526,5 +1526,6 @@
   "bs.value": "Valor de mercado",
   "bs.apply": "Ver resultados",
   "gs.noOwner": "Esta agência ainda não tem administrador.",
-  "rep.sendError": "Não foi possível enviar"
+  "rep.sendError": "Não foi possível enviar",
+  "tabs.publish": "Publicar"
 }

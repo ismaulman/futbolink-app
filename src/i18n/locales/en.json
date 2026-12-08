@@ -1526,5 +1526,6 @@
   "bs.value": "Market value",
   "bs.apply": "Show results",
   "gs.noOwner": "This agency has no admin on FutboLink yet.",
-  "rep.sendError": "Request couldn't be sent"
+  "rep.sendError": "Request couldn't be sent",
+  "tabs.publish": "Post"
 }

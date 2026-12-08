@@ -1526,5 +1526,6 @@
   "bs.value": "Valor de mercado",
   "bs.apply": "Ver resultados",
   "gs.noOwner": "Esta agencia todavía no tiene administrador en FutboLink.",
-  "rep.sendError": "No se pudo enviar la solicitud"
+  "rep.sendError": "No se pudo enviar la solicitud",
+  "tabs.publish": "Publicar"
 }

@@ -9,7 +9,7 @@ import { COLORS } from "../theme";
 import { haptic } from "../ui/feedback";
 import Text from "./AppText";
 
-export type TabKey = "inicio" | "mercado" | "explorar" | "buscar" | "panel" | "perfil";
+export type TabKey = "inicio" | "mercado" | "explorar" | "buscar" | "publicar" | "panel" | "perfil";
 
 type IconName = ComponentProps<typeof Ionicons>["name"];
 
@@ -17,7 +17,7 @@ const TABS: { key: TabKey; label: string; icon: IconName; iconActive: IconName }
   { key: "inicio", label: "tabs.home", icon: "home-outline", iconActive: "home" },
   { key: "mercado", label: "tabs.market", icon: "briefcase-outline", iconActive: "briefcase" },
   { key: "explorar", label: "tabs.explore", icon: "compass-outline", iconActive: "compass" },
-  { key: "buscar", label: "tabs.search", icon: "search-outline", iconActive: "search" },
+  { key: "publicar", label: "tabs.publish", icon: "add", iconActive: "add" },
   { key: "panel", label: "tabs.panel", icon: "stats-chart-outline", iconActive: "stats-chart" },
   { key: "perfil", label: "tabs.profile", icon: "person-outline", iconActive: "person" },
 ];
@@ -48,8 +48,9 @@ function TabIcon({ tab, active }: { tab: (typeof TABS)[number]; active: boolean 
 export default function TabBar({ active, onChange, showPanel }: Props) {
   const { t } = useTranslation();
   const insets = useSafeAreaInsets();
-  // Jugador: Inicio, Mercado, Explorar, Perfil. Club y agencia: Buscar jugadores y Panel en vez de Explorar.
-  const tabs = TABS.filter((tab) => (showPanel ? tab.key !== "explorar" : tab.key !== "panel" && tab.key !== "buscar"));
+  // Jugador: Inicio, Mercado, Explorar, Perfil. Quien recluta (agencia y staff que recluta):
+  // Inicio, Mercado, Publicar búsqueda (botón del medio), Panel, Perfil. Buscar va arriba.
+  const tabs = TABS.filter((tab) => (showPanel ? tab.key !== "explorar" : tab.key !== "panel" && tab.key !== "publicar"));
   const [width, setWidth] = useState(0);
   const tabW = width / tabs.length;
   const index = Math.max(0, tabs.findIndex((tab) => tab.key === active));
@@ -70,6 +71,26 @@ export default function TabBar({ active, onChange, showPanel }: Props) {
       )}
       {tabs.map((tab) => {
         const isActive = tab.key === active;
+        if (tab.key === "publicar") {
+          // Botón destacado para publicar una búsqueda.
+          return (
+            <Pressable
+              key={tab.key}
+              onPress={() => {
+                haptic.press();
+                onChange(tab.key);
+              }}
+              style={styles.tab}
+              accessibilityRole="button"
+              accessibilityLabel={t(tab.label)}
+            >
+              <View style={styles.publish}>
+                <Ionicons name="add" size={26} color={COLORS.white} />
+              </View>
+              <Text style={[styles.label, styles.labelActive]}>{t(tab.label)}</Text>
+            </Pressable>
+          );
+        }
         return (
           <Pressable
             key={tab.key}
@@ -101,6 +122,7 @@ export default function TabBar({ active, onChange, showPanel }: Props) {
 }
 
 const styles = StyleSheet.create({
+  publish: { width: 44, height: 32, borderRadius: 16, backgroundColor: COLORS.primary, alignItems: "center", justifyContent: "center" },
   bar: {
     borderTopWidth: StyleSheet.hairlineWidth,
     borderTopColor: COLORS.border,

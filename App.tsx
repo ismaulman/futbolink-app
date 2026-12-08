@@ -342,6 +342,13 @@ export default function App() {
   };
 
   const changeTab = (next: TabKey) => {
+    // "Publicar" no es una pestaña: abre el formulario de publicar búsqueda.
+    if (next === "publicar") {
+      setSelectedOffer(null);
+      setSelectedPlayer(null);
+      setOverlay("publish");
+      return;
+    }
     setSelectedClub(null);
     setSelectedLeague(null);
     setActiveOfferId(null);

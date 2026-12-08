@@ -1526,5 +1526,6 @@
   "bs.value": "Valore di mercato",
   "bs.apply": "Mostra risultati",
   "gs.noOwner": "Questa agenzia non ha ancora un amministratore.",
-  "rep.sendError": "Richiesta non inviata"
+  "rep.sendError": "Richiesta non inviata",
+  "tabs.publish": "Pubblica"
 }
