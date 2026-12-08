@@ -1210,8 +1210,8 @@
   "wiz.s_career": "Trajetória",
   "wiz.s_contact": "Contato",
   "wiz.s_agency": "Agência",
-  "celebrate.appliedTitle": "Candidatura enviada!",
-  "celebrate.appliedSub": "Avisamos quando o clube vir seu perfil.",
+  "celebrate.appliedTitle": "Candidatura enviada",
+  "celebrate.appliedSub": "Seu perfil chegou ao recrutador e será avaliado. Avisamos quando o virem.",
   "home.item_birthday": "data de nascimento",
   "home.item_gender": "gênero",
   "home.item_career": "trajetória",
@@ -1471,5 +1471,11 @@
   "offer.badgeStaff": "Staff",
   "signings.type_BAJA": "Saída",
   "pp.completeness": "Perfil {{n}}% completo",
-  "pp.complete": "Completar"
+  "pp.complete": "Completar",
+  "offer.translate": "Traduzir",
+  "offer.original": "Ver original",
+  "offer.featured": "Destaque",
+  "offer.location": "Localização",
+  "pp.myProfile": "Meu perfil",
+  "pp.officialAgent": "Agente oficial"
 }

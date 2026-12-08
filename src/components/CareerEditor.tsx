@@ -1,5 +1,6 @@
 import { Ionicons } from "@expo/vector-icons";
 import { useMemo, useState } from "react";
+import Flag from "./Flag";
 import { KeyboardAvoidingView, Modal, Platform, Pressable, ScrollView, StyleSheet, Switch, TextInput, View } from "react-native";
 import Animated, { FadeIn, FadeInDown } from "react-native-reanimated";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
@@ -117,7 +118,7 @@ export default function CareerEditor({ value, onChange, staff }: Props) {
                   </Text>
                   {!!c.country && (
                     <Text style={styles.sub}>
-                      {flagOf(c.country)} {tc(c.country)}
+                      <Flag country={c.country} size={12} /> {tc(c.country)}
                     </Text>
                   )}
                 </View>

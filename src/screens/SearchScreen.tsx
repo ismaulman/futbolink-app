@@ -1,5 +1,6 @@
 import { Ionicons } from "@expo/vector-icons";
 import { useMemo, useState } from "react";
+import Flag from "../components/Flag";
 import { Modal, Pressable, ScrollView, StyleSheet, TextInput, View } from "react-native";
 import Animated, { FadeIn, FadeInDown } from "react-native-reanimated";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
@@ -112,7 +113,7 @@ export default function SearchScreen({ mode, repAgentId, repRequests, onBack, on
         options: [{ value: "player", label: t("gs.player") }, ...[...STAFF_PUESTOS, ...AGENCY_PUESTOS].map((p) => ({ value: p, label: t(`puesto.${p}`) }))],
       });
     if (key === "country") setSheet({ key, title: t("gs.nationality"), options: countries.map((c) => ({ value: c, label: tc(c) })) });
-    if (key === "league") setSheet({ key, title: t("gs.league"), options: LEAGUES.map((l) => ({ value: l.name, label: `${l.flag} ${l.name}` })) });
+    if (key === "league") setSheet({ key, title: t("gs.league"), options: LEAGUES.map((l) => ({ value: l.name, label: l.name })) });
   };
 
   const labelOf = (key: keyof typeof f) => {
@@ -141,7 +142,7 @@ export default function SearchScreen({ mode, repAgentId, repRequests, onBack, on
   };
 
   return (
-    <View style={[styles.screen, { paddingTop: insets.top }]}>
+    <View style={styles.screen}>
       {/* Barra de búsqueda */}
       <View style={styles.bar}>
         <Pressable onPress={onBack} hitSlop={10} style={styles.back} accessibilityLabel={t("auth.back")}>
@@ -240,7 +241,7 @@ export default function SearchScreen({ mode, repAgentId, repRequests, onBack, on
                           {abbrOf(row.p.position)} · {tc(row.p.position)} · {row.p.age}
                         </Text>
                         <Text style={styles.rowSub} numberOfLines={1}>
-                          {row.p.flag} {row.p.club}
+                          <Flag country={row.p.country} size={12} /> {row.p.club}
                         </Text>
                       </View>
                       <Text style={styles.tag}>{t("gs.player")}</Text>
@@ -283,10 +284,10 @@ export default function SearchScreen({ mode, repAgentId, repRequests, onBack, on
                 const name = row.kind === "club" ? row.c.name : row.kind === "league" ? row.l.name : row.a.name;
                 const sub =
                   row.kind === "club"
-                    ? `${leagueById(row.c.leagueId)?.flag ?? ""} ${row.c.city} · ${leagueById(row.c.leagueId)?.name ?? ""}`
+                    ? `${row.c.city} · ${leagueById(row.c.leagueId)?.name ?? ""}`
                     : row.kind === "league"
-                      ? `${row.l.flag} ${tc(row.l.country)} · ${row.l.division}`
-                      : `${row.a.flag} ${tc(row.a.country)}`;
+                      ? `${tc(row.l.country)} · ${row.l.division}`
+                      : tc(row.a.country);
                 const onPress = () => {
                   if (row.kind === "club") onOpenClub(row.c);
                   else if (row.kind === "league") onOpenLeague(row.l);
@@ -328,7 +329,7 @@ export default function SearchScreen({ mode, repAgentId, repRequests, onBack, on
                         {a.name}
                       </Text>
                       <Text style={styles.rowSub} numberOfLines={1}>
-                        {a.kind === "agency" ? t("gs.kind_agency") : t("gs.agent")} · {a.flag} {tc(a.country)}
+                        {a.kind === "agency" ? t("gs.kind_agency") : t("gs.agent")} · <Flag country={a.country} size={12} /> {tc(a.country)}
                       </Text>
                     </View>
                     {st === "mine" ? (
@@ -412,7 +413,7 @@ function ProRow({ pro, first }: { pro: Pro; first: boolean }) {
           {!isOrg && pro.org !== "Independiente" ? ` · ${pro.org}` : ""}
         </Text>
         <Text style={styles.rowSub} numberOfLines={1}>
-          {pro.flag} {tc(pro.country)}
+          <Flag country={pro.country} size={12} /> {tc(pro.country)}
         </Text>
       </View>
       <Text style={styles.tag}>{pro.kind === "agency" ? t("gs.agent") : t("gs.staff")}</Text>

@@ -1,5 +1,6 @@
 import { Ionicons } from "@expo/vector-icons";
 import { useMemo, useState } from "react";
+import Flag from "../components/Flag";
 import { FlatList, ScrollView, StyleSheet, TextInput, View } from "react-native";
 import Animated, { FadeInDown } from "react-native-reanimated";
 import { useTranslation } from "react-i18next";
@@ -74,7 +75,7 @@ export default function ExploreHubScreen({ onOpenSection, onOpenLeague, onOpenCl
               <View style={styles.flex}>
                 <Text style={styles.resultTitle}>{l.name}</Text>
                 <Text style={styles.resultMeta}>
-                  {l.flag} {tc(l.country)} · {l.division}
+                  <Flag country={l.country} size={12} /> {tc(l.country)} · {l.division}
                 </Text>
               </View>
             </PressableScale>
@@ -126,7 +127,7 @@ export default function ExploreHubScreen({ onOpenSection, onOpenLeague, onOpenCl
                   <View style={styles.tileIcon}>
                     <Ionicons name="trophy-outline" size={18} color={COLORS.primaryDark} />
                   </View>
-                  <Text style={styles.leagueFlag}>{item.flag}</Text>
+                  <Flag country={item.country} size={26} />
                 </View>
                 <Text style={styles.leagueName}>{item.name}</Text>
                 <Text style={styles.leagueMeta}>{item.division}</Text>
@@ -146,7 +147,7 @@ export default function ExploreHubScreen({ onOpenSection, onOpenLeague, onOpenCl
               <View style={styles.flex}>
                 <Text style={styles.resultTitle}>{s.playerName}</Text>
                 <Text style={styles.resultMeta} numberOfLines={1}>
-                  {tc(s.position)} · {s.flag} {s.toClub}
+                  {tc(s.position)} · <Flag country={s.toCountry} size={12} /> {s.toClub}
                 </Text>
               </View>
               <Ionicons name="arrow-forward-circle" size={22} color={COLORS.primary} />

@@ -1,5 +1,6 @@
 import { Ionicons } from "@expo/vector-icons";
 import { ReactNode, useState } from "react";
+import Flag from "../components/Flag";
 import { Pressable, ScrollView, StyleSheet, TextInput, View } from "react-native";
 import { useTranslation } from "react-i18next";
 import Text from "../components/AppText";
@@ -224,7 +225,7 @@ export default function MyClubScreen({ needs, onSave, onOpenPlayer, onBack }: Pr
                       </View>
                       <View style={styles.flex}>
                         <Text style={styles.playerName}>
-                          {p.flag} {p.name}
+                          <Flag country={p.country} size={13} /> {p.name}
                         </Text>
                         <Text style={styles.small}>
                           {p.age} · {p.club}

@@ -549,7 +549,7 @@ export default function EditProfileScreen({ name, role, profile, onSave, onBack,
           {draft.languages.map((l, i) => (
             <View key={l.language} style={styles.langRow}>
               <Text style={styles.langName}>
-                {LANGUAGES.find((x) => x.name === l.language)?.flag} {l.language}
+                {l.language}
               </Text>
               <View style={styles.levels}>
                 {LANGUAGE_LEVELS.map((lv) => {
@@ -573,7 +573,7 @@ export default function EditProfileScreen({ name, role, profile, onSave, onBack,
           ))}
           <Text style={[styles.label, styles.mt]}>{t("wiz.addLanguage")}</Text>
           <Chips
-            options={LANGUAGES.filter((x) => !draft.languages.some((l) => l.language === x.name)).map((x) => ({ value: x.name, label: `${x.flag} ${x.name}` }))}
+            options={LANGUAGES.filter((x) => !draft.languages.some((l) => l.language === x.name)).map((x) => ({ value: x.name, label: x.name }))}
             value=""
             onChange={(v: string) => v && update({ languages: [...draft.languages, { language: v, level: "Intermedio" }] })}
           />

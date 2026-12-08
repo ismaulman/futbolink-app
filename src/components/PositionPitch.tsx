@@ -1,137 +1,123 @@
-import { StyleSheet, View } from "react-native";
-import { COLORS } from "../theme";
+import { useId } from "react";
+import Svg, { Circle, Defs, G, Line, LinearGradient, Mask, Path, RadialGradient, Rect, Stop } from "react-native-svg";
 
-// Posición en el campo (x: izquierda→derecha, y: ataque→arco propio).
-const SPOTS: Record<string, { x: number; y: number }> = {
-  Portero: { x: 0.5, y: 0.93 },
-  "Lateral Izquierdo": { x: 0.15, y: 0.72 },
-  "Defensor Central Izquierdo": { x: 0.38, y: 0.78 },
-  "Defensor Central Derecho": { x: 0.62, y: 0.78 },
-  "Lateral Derecho": { x: 0.85, y: 0.72 },
-  "Mediocampista Defensivo": { x: 0.5, y: 0.62 },
-  "Mediocampista Central": { x: 0.5, y: 0.5 },
-  "Mediocampista Izquierdo": { x: 0.18, y: 0.48 },
-  "Mediocampista Derecho": { x: 0.82, y: 0.48 },
-  "Mediocampista Ofensivo": { x: 0.5, y: 0.36 },
-  "Extremo Izquierdo": { x: 0.15, y: 0.2 },
-  "Delantero Centro": { x: 0.5, y: 0.14 },
-  "Extremo Derecho": { x: 0.85, y: 0.2 },
-};
+// Misma cancha que la web (components/utils/PositionPitch.tsx): se ve la mitad donde
+// juega, punto verde con halo para la principal y círculo blanco para la secundaria.
+export type PitchSpot = { x: number; y: number };
+const norm = (v: string) => v.normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase().trim();
 
-const W = 112;
-const H = 156;
-const LINE = "#d1d5db";
-
-// Resplandor suave: varios círculos concentrales con opacidad decreciente
-// (funciona igual en web, iOS y Android, sin depender de sombras).
-const GLOW = [
-  { size: 46, opacity: 0.05 },
-  { size: 38, opacity: 0.07 },
-  { size: 30, opacity: 0.1 },
-  { size: 23, opacity: 0.14 },
-  { size: 17, opacity: 0.2 },
-];
-
-type Props = { position: string; secondary?: string };
-
-export default function PositionPitch({ position, secondary }: Props) {
-  const main = SPOTS[position];
-  const second = secondary ? SPOTS[secondary] : undefined;
-
-  return (
-    <View style={styles.pitch}>
-      {/* línea de medio campo y círculo */}
-      <View style={styles.centerCircle} />
-      {/* área grande y chica (abajo, arco propio) */}
-      <View style={styles.bigBox} />
-      <View style={styles.smallBox} />
-
-      {second && (
-        <View
-          style={[
-            styles.secondary,
-            { left: second.x * W - 5, top: second.y * H - 5 },
-          ]}
-        />
-      )}
-
-      {main &&
-        GLOW.map((ring) => (
-          <View
-            key={ring.size}
-            style={{
-              position: "absolute",
-              left: main.x * W - ring.size / 2,
-              top: main.y * H - ring.size / 2,
-              width: ring.size,
-              height: ring.size,
-              borderRadius: ring.size / 2,
-              backgroundColor: COLORS.primary,
-              opacity: ring.opacity,
-            }}
-          />
-        ))}
-      {main && (
-        <View
-          style={[styles.dot, { left: main.x * W - 6, top: main.y * H - 6 }]}
-        />
-      )}
-    </View>
-  );
+export function pitchSpot(position?: string | null): PitchSpot | null {
+  const p = norm(position || "");
+  if (!p) return null;
+  const left = /izq|left|sinistr|esquerd/.test(p);
+  const right = /der|right|destr|direit/.test(p);
+  if (/portero|arquero|goalkeeper|portiere|goleiro|guardameta/.test(p)) return { x: 50, y: 95 };
+  if (/lateral|carrilero|fullback|full-back|terzino/.test(p)) return { x: left ? 15 : 85, y: 80 };
+  if (/extremo|winger|ala\b|esterno|ponta/.test(p)) return { x: left ? 15 : right ? 85 : 50, y: 35 };
+  if (/delantero|punta|striker|forward|attaccante|atacante|centrodelantero/.test(p)) return /segundo|second|seconda/.test(p) ? { x: 50, y: 25 } : { x: 50, y: 15 };
+  if (/medio|volante|pivote|centrocampista|midfield|meia/.test(p)) {
+    if (/defensiv|pivote|defensive|difensiv/.test(p)) return { x: 50, y: 65 };
+    if (/ofensiv|offensive|attacking|trequart|enganche/.test(p)) return { x: 50, y: 35 };
+    if (left) return { x: 35, y: 50 };
+    if (right) return { x: 65, y: 50 };
+    return { x: 50, y: 50 };
+  }
+  if (/defensor|defensa|central|zaguero|centre-?back|center-?back|difensore|zagueiro/.test(p)) return { x: left ? 35 : right ? 65 : 50, y: 80 };
+  return null;
 }
 
-const styles = StyleSheet.create({
-  pitch: {
-    width: W,
-    height: H,
-    borderWidth: 1.5,
-    borderColor: LINE,
-    borderRadius: 4,
-    backgroundColor: COLORS.white,
-    overflow: "hidden",
-  },
-  centerCircle: {
-    position: "absolute",
-    top: -22,
-    left: W / 2 - 22,
-    width: 44,
-    height: 44,
-    borderRadius: 22,
-    borderWidth: 1.5,
-    borderColor: LINE,
-  },
-  bigBox: {
-    position: "absolute",
-    bottom: -1.5,
-    left: W * 0.2,
-    width: W * 0.6,
-    height: H * 0.26,
-    borderWidth: 1.5,
-    borderColor: LINE,
-  },
-  smallBox: {
-    position: "absolute",
-    bottom: -1.5,
-    left: W * 0.36,
-    width: W * 0.28,
-    height: H * 0.1,
-    borderWidth: 1.5,
-    borderColor: LINE,
-  },
-  dot: {
-    position: "absolute",
-    width: 12,
-    height: 12,
-    borderRadius: 6,
-    backgroundColor: COLORS.primary,
-  },
-  secondary: {
-    position: "absolute",
-    width: 10,
-    height: 10,
-    borderRadius: 5,
-    borderWidth: 2,
-    borderColor: COLORS.primary,
-    backgroundColor: COLORS.white,
-  },
-});
+function squadLine(position?: string | null) {
+  const p = norm(position || "");
+  if (/portero|arquero|goalkeeper|portiere|goleiro|guardameta/.test(p)) return "gk";
+  if (/lateral|carrilero|fullback|full-back|terzino/.test(p)) return "fb";
+  if (/extremo|winger|ala\b|esterno|ponta/.test(p)) return "wing";
+  if (/delantero|punta|striker|forward|attaccante|atacante|centrodelantero/.test(p)) return "fwd";
+  if (/medio|volante|pivote|centrocampista|midfield|meia/.test(p)) return "mid";
+  if (/defensor|defensa|central|zaguero|centre-?back|center-?back|difensore|zagueiro/.test(p)) return "cb";
+  return "other";
+}
+
+const P = 6;
+const PW = 188;
+const PL = 290;
+const S = PW / 68;
+const H = PL + P * 2;
+const WINDOW_H = 170;
+
+export default function PositionPitch({ position, secondary, width = 150 }: { position?: string | null; secondary?: string | null; width?: number }) {
+  const uid = useId().replace(/[^a-zA-Z0-9]/g, "");
+  const spot = pitchSpot(position);
+  const second = pitchSpot(secondary);
+  const line = squadLine(position);
+  const zone =
+    line === "gk" || line === "cb" || line === "fb" ? "defense" : line === "mid" ? "middle" : line === "wing" || line === "fwd" ? "attack" : !spot || spot.y <= 33 ? "attack" : spot.y >= 67 ? "defense" : "middle";
+  const y0 = zone === "attack" ? 0 : zone === "defense" ? H - WINDOW_H : Math.round((H - WINDOW_H) / 2);
+  const inWindow = (c: { cx: number; cy: number } | null) => (c && c.cy >= y0 + 4 && c.cy <= y0 + WINDOW_H - 4 ? c : null);
+  const pos = (s: PitchSpot | null) => (s ? { cx: P + (s.x / 100) * PW, cy: P + (s.y / 100) * PL } : null);
+  const main = inWindow(pos(spot));
+  const sec = inWindow(pos(second));
+  const cx = P + PW / 2;
+  const stroke = "#9aa5a0";
+  const boxW = 40.3 * S;
+  const boxH = 16.5 * S;
+  const sixW = 18.3 * S;
+  const sixH = 5.5 * S;
+  const R = 9.15 * S;
+  const spotD = 11 * S;
+  const dx = Math.sqrt(R * R - (boxH - spotD) ** 2);
+  const goalEnd = (isTop: boolean) => {
+    const sgn = isTop ? 1 : -1;
+    const base = isTop ? P : P + PL;
+    const sweep = isTop ? 0 : 1;
+    return (
+      <G key={isTop ? "t" : "b"}>
+        <Rect x={cx - boxW / 2} y={isTop ? base : base - boxH} width={boxW} height={boxH} rx={2} />
+        <Rect x={cx - sixW / 2} y={isTop ? base : base - sixH} width={sixW} height={sixH} rx={1.5} />
+        <Path d={`M${cx - dx} ${base + sgn * boxH}A${R} ${R} 0 0 ${sweep} ${cx + dx} ${base + sgn * boxH}`} />
+      </G>
+    );
+  };
+  const stops =
+    zone === "attack"
+      ? [<Stop key="a" offset="0.78" stopColor="#fff" />, <Stop key="b" offset="1" stopColor="#fff" stopOpacity="0" />]
+      : zone === "defense"
+        ? [<Stop key="a" offset="0" stopColor="#fff" stopOpacity="0" />, <Stop key="b" offset="0.22" stopColor="#fff" />]
+        : [
+            <Stop key="a" offset="0" stopColor="#fff" stopOpacity="0" />,
+            <Stop key="b" offset="0.2" stopColor="#fff" />,
+            <Stop key="c" offset="0.8" stopColor="#fff" />,
+            <Stop key="d" offset="1" stopColor="#fff" stopOpacity="0" />,
+          ];
+  return (
+    <Svg width={width} height={(width * WINDOW_H) / 200} viewBox={`0 ${y0} 200 ${WINDOW_H}`}>
+      <Defs>
+        <RadialGradient id={`${uid}g`}>
+          <Stop offset="0%" stopColor="#22c55e" stopOpacity="0.7" />
+          <Stop offset="30%" stopColor="#22c55e" stopOpacity="0.4" />
+          <Stop offset="65%" stopColor="#22c55e" stopOpacity="0.13" />
+          <Stop offset="100%" stopColor="#22c55e" stopOpacity="0" />
+        </RadialGradient>
+        <LinearGradient id={`${uid}f`} x1="0" y1="0" x2="0" y2="1">
+          {stops}
+        </LinearGradient>
+        <Mask id={`${uid}m`} maskUnits="userSpaceOnUse" x="0" y={y0} width="200" height={WINDOW_H}>
+          <Rect x="0" y={y0} width="200" height={WINDOW_H} fill={`url(#${uid}f)`} />
+        </Mask>
+      </Defs>
+      <G mask={`url(#${uid}m)`} fill="none" stroke={stroke} strokeWidth={2} strokeLinecap="round">
+        <Rect x={P} y={P} width={PW} height={PL} rx={8} />
+        <Line x1={P} y1={P + PL / 2} x2={P + PW} y2={P + PL / 2} />
+        <Circle cx={cx} cy={P + PL / 2} r={R} />
+        {goalEnd(true)}
+        {goalEnd(false)}
+      </G>
+      {sec && <Circle cx={sec.cx} cy={sec.cy} r={6} fill="#ffffff" stroke="#16a34a" strokeWidth={3} />}
+      {main && (
+        <>
+          <Circle cx={main.cx} cy={main.cy} r={46} fill={`url(#${uid}g)`} />
+          <Circle cx={main.cx} cy={main.cy} r={11} fill="#22c55e" />
+        </>
+      )}
+    </Svg>
+  );
+}

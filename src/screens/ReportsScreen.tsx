@@ -1,5 +1,6 @@
 import { Ionicons } from "@expo/vector-icons";
 import { useMemo, useState } from "react";
+import Flag from "../components/Flag";
 import { Alert, Platform, Pressable, ScrollView, StyleSheet, TextInput, View } from "react-native";
 import { useTranslation } from "react-i18next";
 import Text from "../components/AppText";
@@ -100,7 +101,7 @@ export default function ReportsScreen({ reports, onChange, startWithPlayerId, on
           {player ? (
             <View style={styles.playerBox}>
               <Text style={styles.playerName}>
-                {player.flag} {player.name}
+                <Flag country={player.country} size={13} /> {player.name}
               </Text>
               <Text style={styles.playerMeta}>
                 {tc(player.position)} · {player.age} · {player.club}
@@ -112,7 +113,7 @@ export default function ReportsScreen({ reports, onChange, startWithPlayerId, on
               {MOCK_PLAYERS.map((p) => (
                 <Pressable key={p.id} onPress={() => set("playerId", p.id)} style={({ pressed }) => [styles.pick, pressed && styles.pressed]}>
                   <Text style={styles.pickName}>
-                    {p.flag} {p.name}
+                    <Flag country={p.country} size={13} /> {p.name}
                   </Text>
                   <Text style={styles.playerMeta}>{tc(p.position)}</Text>
                 </Pressable>

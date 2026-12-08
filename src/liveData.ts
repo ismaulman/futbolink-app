@@ -99,7 +99,7 @@ const replace = <T,>(target: T[], items: T[]) => target.splice(0, target.length,
 
 // Carga ligas, clubes y fichajes reales. Devuelve true si algo cambió.
 export async function loadLiveOrgs(): Promise<boolean> {
-  const [leagues, clubs, fichajes] = await Promise.allSettled([pages("LEAGUE", 4), pages("CLUB", 5), get("/fichajes?limit=50")]);
+  const [leagues, clubs, fichajes] = await Promise.allSettled([pages("LEAGUE", 2), pages("CLUB", 1), get("/fichajes?limit=30")]);
   let changed = false;
   if (leagues.status === "fulfilled" && leagues.value.length) {
     replace(LEAGUES, leagues.value.map(leagueFrom));
@@ -133,4 +133,39 @@ export function restoreMockOrgs() {
   replace(LEAGUES, [...MOCK.leagues]);
   replace(CLUBS, [...MOCK.clubs]);
   replace(MOCK_SIGNINGS, [...MOCK.signings]);
+}
+
+// Página de un club o liga por id (la oferta trae organizationPageId): club + su liga.
+export async function loadOrgPage(id: string): Promise<{ club?: Club; league?: League }> {
+  const p = await get(`/organization-pages/${id}`);
+  if (!p?.id) return {};
+  if (p.type === "LEAGUE") return { league: leagueFrom(p) };
+  const club = clubFrom(p);
+  let league: League | undefined;
+  if (p.leagueId) {
+    try {
+      const lg = await get(`/organization-pages/${p.leagueId}`);
+      if (lg?.id) league = leagueFrom(lg);
+    } catch {}
+  }
+  return { club, league };
+}
+
+// Traducción de la oferta como la web (/jobs/:id/translation).
+export async function loadOfferTranslation(jobId: string, lang: string): Promise<{ title: string; description: string; same: boolean }> {
+  return get(`/jobs/${jobId}/translation?lang=${encodeURIComponent(lang)}`);
+}
+
+// Busca la página de un club por nombre (para el club actual o la trayectoria).
+export async function findClubByName(name: string): Promise<Club | null> {
+  const local = CLUBS.find((c) => c.name.toLowerCase() === name.toLowerCase());
+  if (local) return local;
+  try {
+    const res = await get(`/organization-pages?type=CLUB&q=${encodeURIComponent(name)}&limit=5`);
+    const list: any[] = res?.data ?? [];
+    const hit = list.find((p) => String(p.name).toLowerCase() === name.toLowerCase()) ?? list[0];
+    return hit ? clubFrom(hit) : null;
+  } catch {
+    return null;
+  }
 }

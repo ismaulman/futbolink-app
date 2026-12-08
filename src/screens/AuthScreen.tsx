@@ -1,5 +1,6 @@
 import { Ionicons } from "@expo/vector-icons";
 import * as AppleAuthentication from "expo-apple-authentication";
+import Flag from "../components/Flag";
 import { ReactNode, useEffect, useRef, useState } from "react";
 import { Image, KeyboardAvoidingView, Platform, Pressable, ScrollView, StyleSheet, View, type TextInputInstance } from "react-native";
 import Animated, {
@@ -105,7 +106,7 @@ function SignedChip({ item, style, delay }: { item: (typeof WELCOME_SIGNINGS)[nu
           {t("auth.signedAt", { club: item.club })}
         </Text>
         <Text style={styles.signedSub} numberOfLines={1}>
-          {item.player} · {item.flag} {item.league}
+          {item.player} · {item.league}
         </Text>
       </View>
     </Animated.View>

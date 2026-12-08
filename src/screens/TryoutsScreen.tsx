@@ -1,5 +1,6 @@
 import { Ionicons } from "@expo/vector-icons";
 import { useMemo, useState } from "react";
+import Flag from "../components/Flag";
 import { Linking, Pressable, ScrollView, StyleSheet, TextInput, View } from "react-native";
 import { useTranslation } from "react-i18next";
 import Text from "../components/AppText";
@@ -43,7 +44,7 @@ export default function TryoutsScreen({ onBack }: Props) {
     const facts: [string, string][] = [
       [t("tryouts.category"), selected.category],
       [t("tryouts.modality"), selected.modality],
-      [t("tryouts.country"), `${selected.flag} ${selected.country}`],
+      [t("tryouts.country"), selected.country],
       [t("tryouts.language"), selected.language],
     ];
     return (
@@ -143,7 +144,7 @@ export default function TryoutsScreen({ onBack }: Props) {
               <View style={styles.cardTop}>
                 <Text style={styles.badge}>{c.modality}</Text>
                 <Text style={styles.place}>
-                  {c.flag} {c.country}
+                  <Flag country={c.country} size={13} /> {c.country}
                 </Text>
               </View>
               <Text style={styles.cardTitle}>{c.title}</Text>

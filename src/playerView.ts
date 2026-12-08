@@ -28,6 +28,8 @@ export type PlayerView = Player & {
   euPassport: boolean | null;
   languages: { language: string; level: string }[];
   agent: string;
+  agentImg?: string | null;
+  agentUrl?: string | null;
   league: string;
   hasCv: boolean;
   photoUri: string;
@@ -149,7 +151,7 @@ export function viewOfProfile(user: User, profile: Profile, verified: boolean, p
     secondNationality: profile.secondNationality,
     euPassport: profile.euPassport,
     languages: profile.languages,
-    agent: profile.agent,
+    agent: profile.agent || profile.agencyName,
     league: current?.league ?? "",
     hasCv: !!profile.cvName,
     photoUri: profile.photoUri,

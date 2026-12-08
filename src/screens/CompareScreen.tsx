@@ -1,5 +1,6 @@
 import { Ionicons } from "@expo/vector-icons";
 import { ReactNode } from "react";
+import Flag from "../components/Flag";
 import { Pressable, ScrollView, StyleSheet, View } from "react-native";
 import { useTranslation } from "react-i18next";
 import Text from "../components/AppText";
@@ -111,7 +112,7 @@ export default function CompareScreen({ ids, onChange, reports, needs, onOpenPla
               <Text style={styles.group}>{t("scout.basics")}</Text>
               <Row label={t("scout.position")} cells={players.map((p) => tc(p.position))} />
               <Row label={t("scout.age")} cells={players.map((p) => String(p.age))} />
-              <Row label={t("scout.nationality")} cells={players.map((p) => `${p.flag} ${p.country}`)} />
+              <Row label={t("scout.nationality")} cells={players.map((p) => `$<Flag country={p.country} size={13} /> ${p.country}`)} />
               <Row label={t("scout.height")} cells={players.map((p) => p.height)} />
               <Row label={t("scout.verified")} cells={players.map((p) => (p.verified ? t("common.yes") : t("common.no")))} />
               <Row label={t("scout.views")} cells={players.map((p) => p.views.toLocaleString())} highlight={players.map((p) => p.views)} />
@@ -147,7 +148,7 @@ export default function CompareScreen({ ids, onChange, reports, needs, onOpenPla
               >
                 <View style={styles.flex}>
                   <Text style={styles.pickName}>
-                    {p.flag} {p.name}
+                    <Flag country={p.country} size={13} /> {p.name}
                   </Text>
                   <Text style={styles.pickMeta}>
                     {tc(p.position)} · {p.age}

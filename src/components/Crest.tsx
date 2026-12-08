@@ -30,8 +30,8 @@ export default function Crest({ name, size = 44, colors, rounded, logo }: Props)
   logo = logo ?? clubByName(name)?.logo ?? LEAGUES.find((l) => l.name === name)?.logo ?? null;
   if (logo && !broken) {
     return (
-      <View style={[styles.logoBox, { width: size, height: size, borderRadius: rounded ? size / 2 : size * 0.3 }]}>
-        <Image source={{ uri: logo }} style={{ width: size * 0.84, height: size * 0.84 }} resizeMode="contain" onError={() => setBroken(true)} />
+      <View style={{ width: size, height: size, alignItems: "center", justifyContent: "center" }}>
+        <Image source={{ uri: logo }} style={{ width: size, height: size }} resizeMode="contain" onError={() => setBroken(true)} />
       </View>
     );
   }

@@ -1,5 +1,6 @@
 import { loadClubsOfLeague } from "../liveData";
 import { Ionicons } from "@expo/vector-icons";
+import Flag from "../components/Flag";
 import { LinearGradient } from "expo-linear-gradient";
 import { useEffect, useState } from "react";
 import { Image, ScrollView, StyleSheet, View } from "react-native";
@@ -96,7 +97,7 @@ export default function OrgDetailScreen(props: Props) {
           {isLeague && !league?.banner && (
             <Animated.View entering={FadeIn.duration(500)} style={styles.coverFlagWrap}>
               <Text style={styles.coverFlag}>
-              {league!.flag}
+              
             </Text>
             </Animated.View>
           )}
@@ -117,7 +118,7 @@ export default function OrgDetailScreen(props: Props) {
           <Text style={styles.name}>{name}</Text>
           {isLeague ? (
             <Text style={styles.meta}>
-              {league!.flag} {tc(league!.country)} · {league!.division} · {tc(league!.level)}
+              <Flag country={league!.country} size={14} /> {tc(league!.country)} · {league!.division} · {tc(league!.level)}
             </Text>
           ) : (
             <View style={styles.metaRow}>
@@ -126,7 +127,7 @@ export default function OrgDetailScreen(props: Props) {
                 <PressableScale onPress={() => props.onOpenLeague(clubLeague)} style={styles.leagueChip} feel="select">
                   <Ionicons name="trophy" size={12} color={COLORS.primaryDark} />
                   <Text style={styles.leagueChipText}>
-                    {clubLeague.flag} {clubLeague.name}
+                    <Flag country={clubLeague.country} size={13} /> {clubLeague.name}
                   </Text>
                 </PressableScale>
               )}

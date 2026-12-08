@@ -1,5 +1,6 @@
 import { Ionicons } from "@expo/vector-icons";
 import { useMemo, useState } from "react";
+import Flag from "../components/Flag";
 import { FlatList, Pressable, StyleSheet, TextInput, View } from "react-native";
 import { useTranslation } from "react-i18next";
 import Text from "../components/AppText";
@@ -52,7 +53,7 @@ function PlayerCard({ player, saved, onOpen, onToggleSave }: CardProps) {
           {t("player.age", { count: player.age })} · {player.height} · {tc(player.category)}
         </Text>
         <Text style={styles.meta}>
-          {player.flag} {tc(player.country)} · {player.club}
+          <Flag country={player.country} size={13} /> {tc(player.country)} · {player.club}
         </Text>
       </View>
       <Pressable

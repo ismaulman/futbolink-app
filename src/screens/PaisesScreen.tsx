@@ -1,5 +1,6 @@
 import { Ionicons } from "@expo/vector-icons";
 import { useMemo, useState } from "react";
+import Flag from "../components/Flag";
 import { Pressable, ScrollView, StyleSheet, View } from "react-native";
 import { useTranslation } from "react-i18next";
 import Text from "../components/AppText";
@@ -41,7 +42,7 @@ export default function PaisesScreen({ offers: allOffers, onOpenOffer }: Props) 
           <Text style={styles.backText}>{t("countries.back")}</Text>
         </Pressable>
         <Text style={styles.title}>
-          {selected.flag} {tc(selected.name)}
+          <Flag country={selected.name} size={20} /> {tc(selected.name)}
         </Text>
         <Text style={styles.meta}>
           {t("countries.summary", { offers: selected.offers.length, leagues: selected.leagues })}
@@ -76,7 +77,7 @@ export default function PaisesScreen({ offers: allOffers, onOpenOffer }: Props) 
           onPress={() => setCountry(c.name)}
           style={({ pressed }) => [styles.row, pressed && { backgroundColor: COLORS.surface }]}
         >
-          <Text style={styles.flag}>{c.flag}</Text>
+          <Flag country={c.name} size={26} />
           <View style={styles.rowBody}>
             <Text style={styles.rowTitle}>{tc(c.name)}</Text>
             <Text style={styles.meta}>

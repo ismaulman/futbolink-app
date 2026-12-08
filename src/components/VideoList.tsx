@@ -1,6 +1,8 @@
 import { Ionicons } from "@expo/vector-icons";
-import { useState } from "react";
-import { Image, Linking, Platform, Pressable, StyleSheet, View } from "react-native";
+import { useEffect, useState } from "react";
+import { Image, Linking, Modal, Platform, Pressable, StatusBar, StyleSheet, View } from "react-native";
+import * as ScreenOrientation from "expo-screen-orientation";
+import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { WebView } from "react-native-webview";
 import { useTranslation } from "react-i18next";
 import { parseVideo } from "../video";
@@ -8,10 +10,37 @@ import { COLORS, RADIUS } from "../theme";
 
 type Props = { urls: string[]; onRemove?: (url: string) => void };
 
-// Reproductor de YouTube dentro de la app (sin salir a YouTube).
-const playerHtml = (id: string) => `<!DOCTYPE html><html><head><meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1">
-<style>html,body{margin:0;padding:0;background:#000;height:100%}iframe{position:absolute;inset:0;width:100%;height:100%;border:0}</style></head>
-<body><iframe src="https://www.youtube.com/embed/${id}?autoplay=1&playsinline=1&rel=0&modestbranding=1" allow="autoplay; encrypted-media; picture-in-picture; fullscreen" allowfullscreen></iframe></body></html>`;
+// Reproductor a pantalla completa dentro de la app: se puede girar el teléfono.
+export function VideoPlayerModal({ id, onClose }: { id: string | null; onClose: () => void }) {
+  const insets = useSafeAreaInsets();
+  useEffect(() => {
+    if (!id || Platform.OS === "web") return;
+    ScreenOrientation.unlockAsync().catch(() => {});
+    return () => {
+      ScreenOrientation.lockAsync(ScreenOrientation.OrientationLock.PORTRAIT_UP).catch(() => {});
+    };
+  }, [id]);
+  return (
+    <Modal visible={!!id} animationType="fade" supportedOrientations={["portrait", "landscape"]} onRequestClose={onClose}>
+      <StatusBar hidden />
+      <View style={styles.modal}>
+        {!!id && (
+          <WebView
+            source={{ uri: `https://www.youtube.com/embed/${id}?autoplay=1&playsinline=1&rel=0&modestbranding=1&fs=1` }}
+            allowsInlineMediaPlayback
+            mediaPlaybackRequiresUserAction={false}
+            allowsFullscreenVideo
+            javaScriptEnabled
+            style={styles.web}
+          />
+        )}
+        <Pressable onPress={onClose} hitSlop={12} style={[styles.close, { top: insets.top + 8 }]}>
+          <Ionicons name="close" size={26} color="#fff" />
+        </Pressable>
+      </View>
+    </Modal>
+  );
+}
 
 // Videos del perfil: miniatura de YouTube con botón de play; al tocar se reproduce acá mismo.
 export default function VideoList({ urls, onRemove }: Props) {
@@ -24,18 +53,6 @@ export default function VideoList({ urls, onRemove }: Props) {
         if (!video) return null;
         return (
           <View key={raw} style={styles.item}>
-            {playing === video.id && Platform.OS !== "web" ? (
-              <View style={styles.thumbBox}>
-                <WebView
-                  source={{ html: playerHtml(video.id), baseUrl: "https://futbolink.net" }}
-                  allowsInlineMediaPlayback
-                  mediaPlaybackRequiresUserAction={false}
-                  allowsFullscreenVideo
-                  javaScriptEnabled
-                  style={styles.player}
-                />
-              </View>
-            ) : (
             <Pressable
               onPress={() => (Platform.OS === "web" ? Linking.openURL(video.url) : setPlaying(video.id))}
               accessibilityLabel={t("video.watch")}
@@ -46,7 +63,6 @@ export default function VideoList({ urls, onRemove }: Props) {
                 <Ionicons name="play" size={22} color={COLORS.white} />
               </View>
             </Pressable>
-            )}
             {onRemove && (
               <Pressable
                 onPress={() => onRemove(raw)}
@@ -60,6 +76,7 @@ export default function VideoList({ urls, onRemove }: Props) {
           </View>
         );
       })}
+      <VideoPlayerModal id={playing} onClose={() => setPlaying(null)} />
     </View>
   );
 }
@@ -76,7 +93,9 @@ const styles = StyleSheet.create({
     justifyContent: "center",
   },
   thumb: { ...StyleSheet.absoluteFill },
-  player: { ...StyleSheet.absoluteFill, backgroundColor: "#000" },
+  modal: { flex: 1, backgroundColor: "#000", justifyContent: "center" },
+  web: { flex: 1, backgroundColor: "#000" },
+  close: { position: "absolute", left: 14, width: 40, height: 40, borderRadius: 20, backgroundColor: "rgba(255,255,255,0.15)", alignItems: "center", justifyContent: "center" },
   play: {
     width: 48,
     height: 48,

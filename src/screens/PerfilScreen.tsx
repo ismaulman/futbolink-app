@@ -30,6 +30,8 @@ type Props = {
   extraTools?: Tool[];
   // Jugador: su perfil se muestra igual que en la web (vista pública + completar/editar).
   ownView?: PlayerView;
+  onChangePhoto?: () => void;
+  onOpenCurrentClub?: (name: string) => void;
 };
 
 function Stat({ value, label }: { value: string; label: string }) {
@@ -52,7 +54,7 @@ function InfoRow({ label, value }: { label: string; value: string }) {
 
 // Perfil estilo Instagram/LinkedIn: avatar + números arriba, datos en listas
 // planas con divisores finos, sin cajas ni negritas pesadas.
-export default function PerfilScreen({ user, profile, appliedCount, onEdit, onSettings, verified, onVerify, onOpenPages, onOpenCV, onOpenRepresentation, extraTools = [], ownView }: Props) {
+export default function PerfilScreen({ user, profile, appliedCount, onEdit, onSettings, verified, onVerify, onOpenPages, onOpenCV, onOpenRepresentation, extraTools = [], ownView, onChangePhoto, onOpenCurrentClub }: Props) {
   const { t } = useTranslation();
   const tiles = (
     [
@@ -90,6 +92,8 @@ export default function PerfilScreen({ user, profile, appliedCount, onEdit, onSe
         folders={[]}
         onToggleFolder={() => {}}
         onBack={() => {}}
+        onChangePhoto={onChangePhoto}
+        onOpenCurrentClub={onOpenCurrentClub}
         ownBlock={
           <View style={styles.ownBlock}>
             <Pressable onPress={onEdit} style={styles.progressCard}>
@@ -214,7 +218,7 @@ export default function PerfilScreen({ user, profile, appliedCount, onEdit, onSe
             <View style={styles.inlineChips}>
               {profile.languages.map((l) => (
                 <Text key={l.language} style={styles.miniChip}>
-                  {LANGUAGES.find((x) => x.name === l.language)?.flag} {l.language} · {l.level}
+                  {l.language} · {l.level}
                 </Text>
               ))}
             </View>

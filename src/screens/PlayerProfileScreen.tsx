@@ -1,12 +1,15 @@
 import { Ionicons } from "@expo/vector-icons";
 import { useMemo, useState } from "react";
-import { Image, Pressable, ScrollView, StyleSheet, View } from "react-native";
+import Flag from "../components/Flag";
+import { Image, Linking, Pressable, ScrollView, StyleSheet, View } from "react-native";
 import Animated, { FadeIn, FadeInDown } from "react-native-reanimated";
 import { useTranslation } from "react-i18next";
 import Text from "../components/AppText";
 import Avatar from "../components/Avatar";
 import Crest from "../components/Crest";
-import { MiniPitch, abbrOf } from "../components/PositionField";
+import { abbrOf } from "../components/PositionField";
+import PositionPitch from "../components/PositionPitch";
+import PhotoViewer from "../components/PhotoViewer";
 import ScreenHeader from "../components/ScreenHeader";
 import VideoList from "../components/VideoList";
 import { Folder, Player, Role } from "../data";
@@ -40,15 +43,23 @@ type Props = {
   embedded?: boolean;
   onSettings?: () => void;
   ownBlock?: React.ReactNode;
+  onChangePhoto?: () => void; // tu perfil: tocar la foto para cambiarla
+  onOpenCurrentClub?: (name: string) => void;
 };
 
 type Tab = "info" | "stats" | "career";
 
-function Row({ label, value, last }: { label: string; value: string; last?: boolean }) {
+function Row({ label, value, last, flag, flags }: { label: string; value: string; last?: boolean; flag?: string; flags?: string[] }) {
+  const list = flags ?? (flag ? [flag] : []);
   return (
     <View style={[styles.row, !last && styles.rowDivider]}>
       <Text style={styles.rowLabel}>{label}</Text>
-      <Text style={styles.rowValue}>{value}</Text>
+      <View style={styles.rowRight}>
+        {list.map((c) => (
+          <Flag key={c} country={c} size={15} />
+        ))}
+        <Text style={styles.rowValue}>{value}</Text>
+      </View>
     </View>
   );
 }
@@ -86,7 +97,10 @@ export default function PlayerProfileScreen({
   embedded,
   onSettings,
   ownBlock,
+  onChangePhoto,
+  onOpenCurrentClub,
 }: Props) {
+  const [viewer, setViewer] = useState<number | null>(null);
   const { t } = useTranslation();
   const v = useMemo(() => view ?? viewOfPlayer(player), [view, player]);
   const [tab, setTab] = useState<Tab>("info");
@@ -95,9 +109,8 @@ export default function PlayerProfileScreen({
   const canPropose = !isOwn && viewerRole !== "player";
   const dash = "—";
 
-  const nationality = [v.country && `${v.flag} ${tc(v.country)}`, v.secondNationality && `${flagOf(v.secondNationality)} ${tc(v.secondNationality)}`]
-    .filter(Boolean)
-    .join("  ·  ");
+  const nationality = [v.country && tc(v.country), v.secondNationality && tc(v.secondNationality)].filter(Boolean).join(" · ");
+  const nationalityFlags = [v.country, v.secondNationality].filter(Boolean) as string[];
 
   const rows = sel === "ALL" ? v.seasons : v.seasons[sel] ? [v.seasons[sel]] : v.seasons;
   const M = sum(rows, "matches");
@@ -152,7 +165,7 @@ export default function PlayerProfileScreen({
       {embedded ? (
         <View style={styles.embedTop}>
           <Text style={styles.embedTitle} numberOfLines={1}>
-            {v.name}
+            {t("pp.myProfile")}
           </Text>
           {onSettings && (
             <Pressable onPress={onSettings} hitSlop={10} accessibilityLabel={t("profile.settings")}>
@@ -190,7 +203,14 @@ export default function PlayerProfileScreen({
             </View>
           )}
           <View style={styles.hero}>
-            <Avatar name={v.name} uri={v.photoUri || undefined} size={84} />
+            <Pressable onPress={onChangePhoto} disabled={!onChangePhoto} style={styles.avatarWrap}>
+              <Avatar name={v.name} uri={v.photoUri || undefined} size={84} />
+              {!!onChangePhoto && (
+                <View style={styles.camera}>
+                  <Ionicons name="camera" size={14} color={COLORS.white} />
+                </View>
+              )}
+            </Pressable>
             <View style={styles.heroBody}>
               <View style={styles.nameRow}>
                 <Text style={styles.name} numberOfLines={2}>
@@ -212,59 +232,51 @@ export default function PlayerProfileScreen({
                 )}
               </View>
               <Text style={styles.meta}>
-                {[v.age ? t("player.age", { count: v.age }) : "", v.country ? `${v.flag} ${tc(v.country)}` : ""].filter(Boolean).join(" · ")}
+                {v.age ? `${t("player.age", { count: v.age })} · ` : ""}{!!v.country && <Flag country={v.country} size={13} />} {tc(v.country)}
               </Text>
             </View>
           </View>
 
-          {/* Lo más importante de un vistazo: club actual y números */}
-          <View style={styles.summary}>
-            <Pressable onPress={() => setTab("career")} style={styles.summaryClub}>
-              {v.club ? <Crest name={v.club} size={44} logo={v.items.find((i) => i.current)?.logo} /> : <View style={styles.noClub}><Ionicons name="shield-outline" size={20} color={COLORS.subtle} /></View>}
-              <View style={styles.flex}>
-                <Text style={styles.rowLabel}>{t("profile.currentClub")}</Text>
-                <Text style={styles.summaryClubName} numberOfLines={1}>{v.club || t("profile.noClub")}</Text>
-                {!!v.club && <Text style={styles.metaTight} numberOfLines={1}>{[v.league, tc(v.category)].filter(Boolean).join(" · ")}</Text>}
-              </View>
-              <Ionicons name="chevron-forward" size={18} color={COLORS.subtle} />
-            </Pressable>
-            <View style={styles.summaryNums}>
-              {([
-                [sum(v.seasons, "matches"), t("pp.matches"), "stats"],
-                v.isGoalkeeper ? [sum(v.seasons, "cleanSheets"), t("pp.cleanSheets"), "stats"] : [sum(v.seasons, "goals"), t("pp.goals"), "stats"],
-                [v.videoUrls?.length ?? 0, t("profile.videos"), "info"],
-                [v.photos.length, t("pp.photos"), "info"],
-              ] as [number, string, Tab][]).map(([n, l, to], i) => (
-                <Pressable
-                  key={l}
-                  onPress={() => {
-                    haptic.select();
-                    setTab(to);
-                  }}
-                  style={[styles.summaryNum, i > 0 && styles.factDivider]}
-                >
-                  <Text style={styles.factValue}>{n}</Text>
-                  <Text style={styles.factLabel} numberOfLines={1}>{l}</Text>
-                </Pressable>
-              ))}
+          {/* Club actual: enlazado a la página del club */}
+          <Pressable
+            onPress={() => (v.club && onOpenCurrentClub ? onOpenCurrentClub(v.club) : setTab("career"))}
+            style={({ pressed }) => [styles.clubCard, pressed && styles.pressed]}
+          >
+            {v.club ? <Crest name={v.club} size={46} logo={v.items.find((i) => i.current)?.logo} /> : <Ionicons name="shield-outline" size={30} color={COLORS.subtle} />}
+            <View style={styles.flex}>
+              <Text style={styles.rowLabel}>{t("profile.currentClub")}</Text>
+              <Text style={styles.summaryClubName} numberOfLines={1}>{v.club || t("profile.noClub")}</Text>
+              {!!v.club && <Text style={styles.metaTight} numberOfLines={1}>{[v.league, tc(v.category)].filter(Boolean).join(" · ")}</Text>}
             </View>
-          </View>
+            <Ionicons name="chevron-forward" size={18} color={COLORS.subtle} />
+          </Pressable>
 
-          <View style={styles.repRow}>
-            <View style={styles.repIcon}>
-              <Ionicons name="briefcase-outline" size={16} color={COLORS.ink} />
-            </View>
+          {/* Representación, como la card de la web: agente oficial o "Free Agent" */}
+          <Pressable
+            disabled={!v.agentUrl}
+            onPress={() => v.agentUrl && Linking.openURL(v.agentUrl)}
+            style={({ pressed }) => [styles.clubCard, styles.mt8, pressed && styles.pressed]}
+          >
+            {v.agent ? <Avatar name={v.agent} uri={v.agentImg ?? undefined} size={46} /> : <Ionicons name="briefcase-outline" size={28} color={COLORS.primaryDark} />}
             <View style={styles.flex}>
               <Text style={styles.rowLabel}>{t("pp.agent")}</Text>
-              <Text style={styles.repText}>{v.agent || t("pp.noAgent")}</Text>
+              {v.agent ? (
+                <>
+                  <Text style={styles.summaryClubName} numberOfLines={1}>{v.agent}</Text>
+                  <Text style={styles.metaTight}>{t("pp.officialAgent")}</Text>
+                </>
+              ) : (
+                <Text style={[styles.summaryClubName, styles.freeAgent]}>Free Agent</Text>
+              )}
             </View>
             {v.hasCv && (
-              <PressableScale onPress={() => haptic.select()} style={styles.cvBtn}>
+              <View style={styles.cvBtn}>
                 <Ionicons name="document-text-outline" size={15} color={COLORS.ink} />
                 <Text style={styles.cvText}>{t("pp.cv")}</Text>
-              </PressableScale>
+              </View>
             )}
-          </View>
+            {!!v.agentUrl && <Ionicons name="chevron-forward" size={18} color={COLORS.subtle} />}
+          </Pressable>
         </View>
 
         {ownBlock}
@@ -295,9 +307,9 @@ export default function PlayerProfileScreen({
           <View key="info">
             <Card title={t("pp.personal")}>
               <Row label={t("pp.birthdate")} value={v.birthday ? `${v.birthday}${v.age ? ` (${t("player.age", { count: v.age })})` : ""}` : dash} />
-              <Row label={t("profile.nationality")} value={nationality || dash} />
+              <Row label={t("profile.nationality")} value={nationality || dash} flags={nationalityFlags} />
               <Row label={t("profile.euPassport")} value={v.euPassport === null ? dash : v.euPassport ? t("pp.yes") : t("pp.no")} />
-              <Row label={t("pp.residence")} value={v.residence ? `${flagOf(v.residence)} ${tc(v.residence)}` : dash} last />
+              <Row label={t("pp.residence")} value={v.residence ? tc(v.residence) : dash} flag={v.residence} last />
             </Card>
 
             <Card title={t("pp.physical")}>
@@ -310,7 +322,7 @@ export default function PlayerProfileScreen({
             <Card title={t("profile.position")}>
               <View style={styles.pitchRow}>
                 <View style={styles.pitchBox}>
-                  <MiniPitch primary={v.position} secondary={v.secondaryPosition} />
+                  <PositionPitch position={v.position} secondary={v.secondaryPosition} width={140} />
                 </View>
                 <View style={styles.flex}>
                   <Text style={styles.rowLabel}>{t("pp.primary")}</Text>
@@ -338,8 +350,10 @@ export default function PlayerProfileScreen({
               {v.videoUrls && v.videoUrls.length > 0 && <VideoList urls={v.videoUrls} />}
               {v.photos.length > 0 && (
                 <View style={styles.photos}>
-                  {v.photos.map((uri) => (
-                    <Image key={uri} source={{ uri }} style={styles.photo} />
+                  {v.photos.map((uri, i) => (
+                    <Pressable key={uri} onPress={() => setViewer(i)} style={styles.photoBox}>
+                      <Image source={{ uri }} style={styles.photoImg} resizeMode="cover" />
+                    </Pressable>
                   ))}
                 </View>
               )}
@@ -483,7 +497,7 @@ export default function PlayerProfileScreen({
                       <Text style={styles.meta}>{[it.league, it.category ? tc(it.category) : ""].filter(Boolean).join(" · ")}</Text>
                       <Text style={styles.meta}>
                         {it.period}
-                        {it.country ? `  ·  ${flagOf(it.country)} ${tc(it.country)}` : ""}
+                        {it.country ? "  ·  " : ""}{!!it.country && <Flag country={it.country} size={12} />}{it.country ? ` ${tc(it.country)}` : ""}
                       </Text>
                     </View>
                   </View>
@@ -494,6 +508,7 @@ export default function PlayerProfileScreen({
         )}
       </ScrollView>
 
+      <PhotoViewer photos={v.photos} index={viewer} onClose={() => setViewer(null)} />
       {canPropose && (
         <View style={styles.footer}>
           {(onToggleCompare || onWriteReport) && (
@@ -531,6 +546,13 @@ function Num({ v, l }: { v: number; l: string }) {
 }
 
 const styles = StyleSheet.create({
+  mt8: { marginTop: 8 },
+  avatarWrap: { position: "relative" },
+  camera: { position: "absolute", right: 0, bottom: 0, width: 26, height: 26, borderRadius: 13, backgroundColor: COLORS.primary, borderWidth: 2, borderColor: COLORS.white, alignItems: "center", justifyContent: "center" },
+  clubCard: { flexDirection: "row", alignItems: "center", gap: 12, marginHorizontal: 16, marginTop: 16, padding: 14, borderRadius: RADIUS.md, backgroundColor: COLORS.white, ...SHADOW.card },
+  freeAgent: { color: COLORS.primaryDark },
+  photoBox: { width: "31.5%", aspectRatio: 1, borderRadius: RADIUS.sm, overflow: "hidden", backgroundColor: COLORS.surface },
+  photoImg: { width: "100%", height: "100%" },
   embedTop: { flexDirection: "row", alignItems: "center", justifyContent: "space-between", paddingHorizontal: 16, height: 52, backgroundColor: COLORS.surface },
   embedTitle: { flex: 1, fontSize: 20, fontWeight: "700", color: COLORS.ink },
   screen: { flex: 1, backgroundColor: COLORS.surface },
@@ -582,7 +604,8 @@ const styles = StyleSheet.create({
   row: { flexDirection: "row", justifyContent: "space-between", gap: 16, paddingVertical: 11 },
   rowDivider: { borderBottomWidth: StyleSheet.hairlineWidth, borderBottomColor: COLORS.border },
   rowLabel: { fontSize: 13, color: COLORS.muted },
-  rowValue: { flex: 1, fontSize: 14, fontWeight: "500", color: COLORS.ink, textAlign: "right" },
+  rowRight: { flex: 1, flexDirection: "row", alignItems: "center", justifyContent: "flex-end", gap: 6 },
+  rowValue: { flexShrink: 1, fontSize: 14, fontWeight: "500", color: COLORS.ink, textAlign: "right" },
   pitchRow: { flexDirection: "row", gap: 16, alignItems: "center", marginTop: 6 },
   pitchBox: { width: 130 },
   posBig: { fontSize: 16, fontWeight: "700", color: COLORS.primaryDark, marginTop: 2 },

@@ -1,5 +1,6 @@
 import { Ionicons } from "@expo/vector-icons";
 import { useState } from "react";
+import Flag from "../components/Flag";
 import { Pressable, ScrollView, StyleSheet, View } from "react-native";
 import { useTranslation } from "react-i18next";
 import Text from "../components/AppText";
@@ -88,7 +89,7 @@ export default function MyApplicationsScreen({ offers, statuses, onOpenOffer, on
                   {offer.title}
                 </Text>
                 <Text style={styles.rowMeta} numberOfLines={1}>
-                  {offer.club} · {offer.flag} {offer.region}
+                  {offer.club} · <Flag country={offer.country} size={12} /> {offer.region}
                 </Text>
               </View>
               <StatusPill status={statusOf(offer)} />

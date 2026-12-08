@@ -12,7 +12,7 @@ import Text from "./AppText";
 // Posiciones del catálogo de la web, ordenadas por línea, con sigla y lugar en la cancha (x, y en %).
 type Zone = "gk" | "defense" | "midfield" | "attack";
 const SPOTS: { name: string; abbr: string; zone: Zone; x: number; y: number }[] = [
-  { name: "Portero", abbr: "POR", zone: "gk", x: 50, y: 92 },
+  { name: "Portero", abbr: "PT", zone: "gk", x: 50, y: 92 },
   { name: "Lateral Izquierdo", abbr: "LI", zone: "defense", x: 14, y: 74 },
   { name: "Defensor Central Izquierdo", abbr: "DCI", zone: "defense", x: 37, y: 78 },
   { name: "Defensor Central Derecho", abbr: "DCD", zone: "defense", x: 63, y: 78 },

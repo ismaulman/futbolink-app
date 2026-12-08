@@ -1,5 +1,6 @@
 import { useState } from "react";
 import { Pressable, ScrollView, StyleSheet, TextInput, View } from "react-native";
+import Flag from "../components/Flag";
 import { useTranslation } from "react-i18next";
 import Text from "../components/AppText";
 import ScreenHeader from "../components/ScreenHeader";
@@ -74,7 +75,7 @@ export default function RepresentationScreen({ plan, requests, agentId, onReques
           <View style={styles.agentCard}>
             <Text style={styles.kicker}>{t("rep.currentAgent")}</Text>
             <Text style={styles.agentName}>
-              {agent.flag} {agent.name}
+              <Flag country={agent.country} size={13} /> {agent.name}
             </Text>
             <Text style={styles.sub}>{agent.kind === "agency" ? t("rep.agency") : t("rep.agent")} · {tc(agent.country)}</Text>
             <Pressable onPress={onReleaseAgent} style={styles.ghost}>
@@ -91,7 +92,7 @@ export default function RepresentationScreen({ plan, requests, agentId, onReques
               return (
                 <View key={r.id} style={styles.card}>
                   <Text style={styles.agentName}>
-                    {a?.flag} {a?.name ?? t("rep.agencyFallback")}
+                    <Flag country={a?.country} size={13} /> {a?.name ?? t("rep.agencyFallback")}
                   </Text>
                   <Text style={styles.sub}>{t("rep.inviteBody")}</Text>
                   <View style={styles.row}>
@@ -134,7 +135,7 @@ export default function RepresentationScreen({ plan, requests, agentId, onReques
                 <View style={{ flex: 1 }}>
                   <Text style={styles.agentName}>{a.name}</Text>
                   <Text style={styles.sub}>
-                    {a.kind === "agency" ? t("rep.agency") : t("rep.agent")} · {a.flag} {tc(a.country)}
+                    {a.kind === "agency" ? t("rep.agency") : t("rep.agent")} · <Flag country={a.country} size={13} /> {tc(a.country)}
                   </Text>
                 </View>
               </View>

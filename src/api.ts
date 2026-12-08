@@ -189,6 +189,8 @@ export function offerFromApi(j: any, labels: { salaryOpen: string }): Offer {
     requirements: Array.isArray(j.extra) ? j.extra : [],
     logo: j.imgUrl || r.imgUrl || null,
     contractTypes: j.contractTypes ?? "",
+    featured: j.tier === "PREMIUM",
+    orgPageId: j.organizationPageId ?? null,
   };
 }
 
@@ -250,4 +252,17 @@ export async function fetchSeasons(userId: string) {
     cleanSheets: Number(x.cleanSheets) || 0,
     goalsConceded: Number(x.goalsConceded) || 0,
   }));
+}
+
+// ---------------------------------------------------------------- representación (card "Free Agent")
+export async function fetchCurrentAgent(userId: string): Promise<{ name: string; imgUrl: string | null; url: string } | null> {
+  try {
+    const a = await request<any>("GET", `/user/${userId}/current-agent-public`);
+    if (!a?.id) return null;
+    const name = a.nameAgency || [a.name, a.lastname].filter(Boolean).join(" ");
+    const link = String(a.linkUrl ?? "");
+    return { name, imgUrl: a.imgUrl ?? null, url: link.startsWith("http") ? link : `https://futbolink.net${link.startsWith("/") ? "" : "/"}${link}` };
+  } catch {
+    return null;
+  }
 }

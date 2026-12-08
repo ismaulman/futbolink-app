@@ -1,5 +1,6 @@
 import { Ionicons } from "@expo/vector-icons";
 import { useMemo, useState } from "react";
+import Flag from "../components/Flag";
 import { FlatList, Modal, Pressable, StyleSheet, TextInput, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { useTranslation } from "react-i18next";
@@ -52,7 +53,7 @@ export default function CountryField({ label, value, onChange, placeholder }: Pr
           {(value as string[]).map((c) => (
             <PressableScale key={c} onPress={() => pick(c)} style={styles.tag} feel="select">
               <Text style={styles.tagText}>
-                {flagOf(c)} {tc(c)}
+                <Flag country={c} size={14} /> {tc(c)}
               </Text>
               <Ionicons name="close" size={14} color={COLORS.primaryDark} />
             </PressableScale>
@@ -68,7 +69,7 @@ export default function CountryField({ label, value, onChange, placeholder }: Pr
             <Text style={[styles.label, !!value && styles.labelUp]}>{label}</Text>
             {!!value && (
               <Text style={styles.value}>
-                {flagOf(value as string)} {tc(value as string)}
+                <Flag country={value as string} size={16} /> {tc(value as string)}
               </Text>
             )}
           </View>
@@ -103,7 +104,7 @@ export default function CountryField({ label, value, onChange, placeholder }: Pr
               const on = multi ? (value as string[]).includes(item.name) : value === item.name;
               return (
                 <Pressable onPress={() => pick(item.name)} style={({ pressed }) => [styles.row, pressed && styles.pressed]}>
-                  <Text style={styles.flag}>{item.flag}</Text>
+                  <Flag country={item.name} size={22} />
                   <Text style={[styles.rowText, on && styles.rowOn]}>{tc(item.name)}</Text>
                   {on && <Ionicons name="checkmark-circle" size={22} color={COLORS.primary} />}
                 </Pressable>

@@ -1,5 +1,6 @@
 import { Ionicons } from "@expo/vector-icons";
 import { useMemo, useState } from "react";
+import Flag from "../components/Flag";
 import { ScrollView, StyleSheet, View } from "react-native";
 import Animated, { FadeInDown } from "react-native-reanimated";
 import { useTranslation } from "react-i18next";
@@ -34,7 +35,7 @@ export default function LeaguesScreen({ mode, onOpenLeague, onOpenClub, onBack }
       <ScrollView contentContainerStyle={styles.content} showsVerticalScrollIndicator={false}>
         <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.filters}>
           <Chips
-            options={[{ value: "", label: t("common.all") }, ...countries.map((c) => ({ value: c, label: `${LEAGUES.find((l) => l.country === c)?.flag} ${tc(c)}` }))]}
+            options={[{ value: "", label: t("common.all") }, ...countries.map((c) => ({ value: c, label: tc(c) }))]}
             value={country}
             onChange={setCountry}
           />
@@ -50,7 +51,7 @@ export default function LeaguesScreen({ mode, onOpenLeague, onOpenClub, onBack }
                   <View style={styles.flex}>
                     <Text style={styles.title}>{l.name}</Text>
                     <Text style={styles.meta}>
-                      {l.flag} {tc(l.country)} · {l.division}
+                      <Flag country={l.country} size={12} /> {tc(l.country)} · {l.division}
                     </Text>
                   </View>
                   <View style={styles.count}>
@@ -67,7 +68,7 @@ export default function LeaguesScreen({ mode, onOpenLeague, onOpenClub, onBack }
                   <View style={styles.flex}>
                     <Text style={styles.title}>{c.name}</Text>
                     <Text style={styles.meta}>
-                      {leagueById(c.leagueId)?.flag} {c.city} · {leagueById(c.leagueId)?.name}
+                      <Flag country={leagueById(c.leagueId)?.country ?? c.country} size={12} /> {c.city} · {leagueById(c.leagueId)?.name}
                     </Text>
                   </View>
                   <Ionicons name="chevron-forward" size={18} color={COLORS.subtle} />

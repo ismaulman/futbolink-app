@@ -1,5 +1,6 @@
 import { Ionicons } from "@expo/vector-icons";
 import { useMemo, useState } from "react";
+import Flag from "../components/Flag";
 import { Pressable, ScrollView, StyleSheet, TextInput, View } from "react-native";
 import { useTranslation } from "react-i18next";
 import Text from "../components/AppText";
@@ -178,7 +179,7 @@ export default function CandidatesScreen({
                       {tc(player.position)} · {t("player.age", { count: player.age })}
                     </Text>
                     <Text style={styles.meta}>
-                      {player.flag} {tc(player.country)} · {timeAgo(t, candidate.hoursAgo)}
+                      <Flag country={player.country} size={13} /> {tc(player.country)} · {timeAgo(t, candidate.hoursAgo)}
                     </Text>
                   </View>
                   <View style={styles.scoreBox}>

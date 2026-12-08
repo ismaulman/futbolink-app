@@ -1,5 +1,6 @@
 import { Ionicons } from "@expo/vector-icons";
 import { useState } from "react";
+import Flag from "../components/Flag";
 import { Pressable, ScrollView, StyleSheet, View } from "react-native";
 import { useTranslation } from "react-i18next";
 import ChipGroup from "../components/ChipGroup";
@@ -64,7 +65,7 @@ export default function MatchScreen({ onOpenPlayer, onBack }: Props) {
                 <Pressable style={styles.cardBody} onPress={() => onOpenPlayer(player)}>
                   <Text style={styles.name}>{player.name}</Text>
                   <Text style={styles.meta}>
-                    {tc(player.position)} · {t("player.age", { count: player.age })} · {player.flag} {tc(player.country)}
+                    {tc(player.position)} · {t("player.age", { count: player.age })} · <Flag country={player.country} size={13} /> {tc(player.country)}
                   </Text>
                 </Pressable>
                 <Text style={[styles.score, score < 50 && styles.scoreLow]}>{score}%</Text>

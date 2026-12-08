@@ -62,6 +62,8 @@ export type Offer = {
   requirements: string[]; // competencias requeridas
   logo?: string | null; // logo/imagen de la oferta (imgUrl en la web)
   contractTypes?: string; // tipo de contrato (contractTypes en la web)
+  featured?: boolean; // oferta destacada (tier PREMIUM en la web)
+  orgPageId?: string | null; // página del club que publica (organizationPageId)
 };
 
 export const MOCK_OFFERS: Offer[] = [

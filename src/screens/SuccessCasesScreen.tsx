@@ -1,5 +1,6 @@
 import { Ionicons } from "@expo/vector-icons";
 import { useState } from "react";
+import Flag from "../components/Flag";
 import { Image, Pressable, ScrollView, StyleSheet, View } from "react-native";
 import { useTranslation } from "react-i18next";
 import Text from "../components/AppText";
@@ -25,7 +26,7 @@ export default function SuccessCasesScreen({ onBack }: Props) {
           <Image source={item.image} style={styles.hero} resizeMode="cover" />
           <Text style={styles.badge}>{t("success.badge")}</Text>
           <Text style={styles.name}>
-            {item.name} {item.flag}
+            {item.name}
           </Text>
           <Text style={styles.role}>{item.role}</Text>
           <Text style={styles.quote}>“{item.testimonial}”</Text>
@@ -55,7 +56,7 @@ export default function SuccessCasesScreen({ onBack }: Props) {
             <Image source={item.image} style={styles.photo} resizeMode="cover" />
             <View style={styles.cardBody}>
               <Text style={styles.cardName} numberOfLines={1}>
-                {item.name} {item.flag}
+                {item.name}
               </Text>
               <Text style={styles.cardRole} numberOfLines={1}>
                 {item.role}

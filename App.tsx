@@ -11,7 +11,8 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import Celebration, { CelebrationData } from "./src/components/Celebration";
 import { Alert, BackHandler, PanResponder, StyleSheet, View } from "react-native";
 import * as api from "./src/api";
-import { loadLiveOrgs, restoreMockOrgs } from "./src/liveData";
+import * as ScreenOrientation from "expo-screen-orientation";
+import { findClubByName, loadLiveOrgs, restoreMockOrgs } from "./src/liveData";
 import Animated, { FadeIn, SlideInLeft, SlideInRight } from "react-native-reanimated";
 import { feedback, haptic } from "./src/ui/feedback";
 import { SafeAreaProvider, SafeAreaView } from "react-native-safe-area-context";
@@ -121,6 +122,7 @@ export default function App() {
   const detailLoaded = useRef<Set<string>>(new Set());
   const [, setOrgsTick] = useState(0);
   const [ownSeasons, setOwnSeasons] = useState<Season[]>([]);
+  const [ownAgent, setOwnAgent] = useState<{ name: string; imgUrl: string | null; url: string } | null>(null);
   const [editingOfferId, setEditingOfferId] = useState<string | null>(null);
   const [repRequests, setRepRequests] = useState<RepRequest[]>(INITIAL_REP_REQUESTS);
   const [repAgentId, setRepAgentId] = useState<string | null>(null);
@@ -151,6 +153,8 @@ export default function App() {
   const [threads, setThreads] = useState<Thread[]>(MOCK_THREADS);
   const [openThreadId, setOpenThreadId] = useState<string | null>(null);
   const [profile, setProfile] = useState<Profile>(INITIAL_PROFILE);
+  const profileRef = useRef(profile);
+  profileRef.current = profile;
   const [prefs, setPrefs] = useState<NotificationPrefs>(INITIAL_PREFS);
   const [sentProposals] = useState(INITIAL_SENT_PROPOSALS);
   const [reports, setReports] = useState<ScoutReport[]>(INITIAL_REPORTS);
@@ -173,7 +177,7 @@ export default function App() {
         .then(() => {
           feedback.success();
           const o = allOffersRef.current.find((x) => x.id === offerId);
-          setCelebrate({ title: t("celebrate.appliedTitle"), subtitle: o ? `${o.title} · ${o.club}` : t("celebrate.appliedSub") });
+          setCelebrate({ title: t("celebrate.appliedTitle"), subtitle: t("celebrate.appliedSub") });
           setAppliedIds((c) => (c.includes(offerId) ? c : [...c, offerId]));
         })
         .catch((e: Error) => {
@@ -185,7 +189,7 @@ export default function App() {
     if (!appliedIds.includes(offerId)) {
       feedback.success();
       const o = allOffersRef.current.find((x) => x.id === offerId);
-      setCelebrate({ title: t("celebrate.appliedTitle"), subtitle: o ? `${o.title} · ${o.club}` : t("celebrate.appliedSub") });
+      setCelebrate({ title: t("celebrate.appliedTitle"), subtitle: t("celebrate.appliedSub") });
     }
     setAppliedIds((current) =>
       current.includes(offerId) ? current : [...current, offerId],
@@ -325,6 +329,7 @@ export default function App() {
     api.logout();
     restoreMockOrgs();
     setOwnSeasons([]);
+    setOwnAgent(null);
     setNotifications(INITIAL_NOTIFICATIONS);
     setSession(null);
     setLiveOffers(null);
@@ -397,6 +402,10 @@ export default function App() {
     return true;
   };
   useEffect(() => {
+    // La app va vertical; solo el reproductor de video permite girar.
+    ScreenOrientation.lockAsync(ScreenOrientation.OrientationLock.PORTRAIT_UP).catch(() => {});
+  }, []);
+  useEffect(() => {
     const sub = BackHandler.addEventListener("hardwareBackPress", () => goBackRef.current());
     return () => sub.remove();
   }, []);
@@ -412,13 +421,26 @@ export default function App() {
         setLiveOffers([]);
         Alert.alert(t("api.errServer"), e.message);
       });
+    // Escudos de la trayectoria: si la web no los guardó, se buscan por nombre del club.
+    setTimeout(() => {
+      const missing = profileRef.current.career.filter((c) => !c.logo && c.club).slice(0, 12);
+      Promise.all(missing.map((c) => findClubByName(c.club).then((club) => [c.id, club?.logo ?? null] as const))).then((pairs) => {
+        if (!alive) return;
+        const found = new Map(pairs.filter(([, l]) => !!l));
+        if (found.size) setProfile((p) => ({ ...p, career: p.career.map((c) => (found.has(c.id) ? { ...c, logo: found.get(c.id) } : c)) }));
+      });
+    }, 800);
+    api.fetchCurrentAgent(session.userId).then((a) => alive && setOwnAgent(a));
     api
       .fetchSeasons(session.userId)
       .then((list) => alive && setOwnSeasons(list))
       .catch(() => {});
-    loadLiveOrgs()
-      .then((changed) => alive && changed && setOrgsTick((n) => n + 1))
-      .catch(() => {});
+    // Lo secundario se carga un poco después, para que la app responda enseguida.
+    const later = setTimeout(() => {
+      loadLiveOrgs()
+        .then((changed) => alive && changed && setOrgsTick((n) => n + 1))
+        .catch(() => {});
+    }, 1500);
     api
       .fetchNotifications(user?.role === "agency" ? "offerer" : "seeker")
       .then((list) => alive && setNotifications(list as AppNotification[]))
@@ -430,6 +452,7 @@ export default function App() {
         .catch(() => {});
     return () => {
       alive = false;
+      clearTimeout(later);
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [session]);
@@ -988,23 +1011,22 @@ export default function App() {
     content = (
       <OfertaScreen
         offer={selectedOffer}
+        live={!!session}
         applied={appliedIds.includes(selectedOffer.id)}
         onBack={() => setSelectedOffer(null)}
         onApply={() => apply(selectedOffer.id)}
-        onOpenClub={(name) => {
-          const c = clubByName(name);
-          if (c) {
-            setSelectedOffer(null);
-            setSelectedClub(c);
-          }
+        onOpenClub={(c) => {
+          setSelectedOffer(null);
+          setSelectedClub(c);
         }}
-        onOpenLeague={(name, country) => {
-          const l = leagueByName(name, country);
-          if (l) {
-            setSelectedOffer(null);
-            setSelectedClub(null);
-            setSelectedLeague(l);
-          }
+        onOpenLeague={(l) => {
+          setSelectedOffer(null);
+          setSelectedClub(null);
+          setSelectedLeague(l);
+        }}
+        onOpenCountry={() => {
+          setSelectedOffer(null);
+          setOverlay("countries");
         }}
       />
     );
@@ -1133,7 +1155,22 @@ export default function App() {
   } else {
     content = (
       <PerfilScreen
-        ownView={user.role === "player" ? { ...viewOfProfile(user, profile, verification === "verified", t("career.present")), seasons: ownSeasons } : undefined}
+        ownView={
+          user.role === "player"
+            ? {
+                ...viewOfProfile(user, profile, verification === "verified", t("career.present")),
+                seasons: ownSeasons,
+                ...(ownAgent ? { agent: ownAgent.name, agentImg: ownAgent.imgUrl, agentUrl: ownAgent.url } : {}),
+              }
+            : undefined
+        }
+        onChangePhoto={() => {
+          setEditStart("photo");
+          setOverlay("edit");
+        }}
+        onOpenCurrentClub={(name) => {
+          findClubByName(name).then((c) => c && setSelectedClub(c));
+        }}
         user={user}
         profile={profile}
         appliedCount={appliedIds.length}

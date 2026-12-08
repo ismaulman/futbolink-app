@@ -1210,8 +1210,8 @@
   "wiz.s_career": "Career",
   "wiz.s_contact": "Contact",
   "wiz.s_agency": "Agency",
-  "celebrate.appliedTitle": "Application sent!",
-  "celebrate.appliedSub": "We'll let you know when the club views your profile.",
+  "celebrate.appliedTitle": "Application sent",
+  "celebrate.appliedSub": "Your profile reached the recruiter and will be reviewed. We'll let you know when they see it.",
   "home.item_birthday": "date of birth",
   "home.item_gender": "gender",
   "home.item_career": "career",
@@ -1471,5 +1471,11 @@
   "offer.badgeStaff": "Staff",
   "signings.type_BAJA": "Release",
   "pp.completeness": "Profile {{n}}% complete",
-  "pp.complete": "Complete"
+  "pp.complete": "Complete",
+  "offer.translate": "Translate",
+  "offer.original": "Show original",
+  "offer.featured": "Featured",
+  "offer.location": "Location",
+  "pp.myProfile": "My profile",
+  "pp.officialAgent": "Official agent"
 }

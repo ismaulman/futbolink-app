@@ -1,5 +1,6 @@
 import { useState } from "react";
 import { FlatList, Pressable, StyleSheet, TextInput, View } from "react-native";
+import Flag from "../components/Flag";
 import { useTranslation } from "react-i18next";
 import Text from "../components/AppText";
 import Avatar from "../components/Avatar";
@@ -92,7 +93,7 @@ export default function FichajesScreen() {
                 </Text>
                 {!!(item.toLeague || item.toCountry) && (
                   <Text style={styles.meta} numberOfLines={1}>
-                    {item.flag} {item.toLeague ?? tc(item.toCountry)}
+                    <Flag country={item.toCountry} size={12} /> {item.toLeague ?? tc(item.toCountry)}
                   </Text>
                 )}
               </View>

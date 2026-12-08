@@ -16,7 +16,7 @@ export default function Celebration({ data, onDone }: Props) {
   const insets = useSafeAreaInsets();
   useEffect(() => {
     if (!data) return;
-    const id = setTimeout(onDone, 3000);
+    const id = setTimeout(onDone, 4500);
     return () => clearTimeout(id);
   }, [data, onDone]);
 
@@ -35,7 +35,7 @@ export default function Celebration({ data, onDone }: Props) {
         <View style={styles.body}>
           <Text style={styles.title}>{data.title}</Text>
           {!!data.subtitle && (
-            <Text style={styles.subtitle} numberOfLines={2}>
+            <Text style={styles.subtitle} numberOfLines={3}>
               {data.subtitle}
             </Text>
           )}

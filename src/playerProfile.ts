@@ -1,4 +1,3 @@
-import { emojiFlag } from "./flags";
 // Opciones del perfil, las mismas que pide la web (helpers/playerProfileOptions,
 // ProfileFormUi y types/recruitMatch). Si cambian allá, cambiarlas acá.
 
@@ -139,7 +138,8 @@ export const COUNTRIES: { name: string; flag: string }[] = [
   { name: "Costa de Marfil", flag: "🇨🇮" },
 ];
 
-export const flagOf = (country: string) => COUNTRIES.find((c) => c.name === country)?.flag ?? emojiFlag(country);
+// Ya no se usan emojis de bandera: las banderas se muestran con <Flag> (imagen, como la web).
+export const flagOf = (_country: string) => "";
 
 // dd/mm/aaaa → edad (o null si la fecha no es válida).
 export function ageFrom(birthday: string): number | null {

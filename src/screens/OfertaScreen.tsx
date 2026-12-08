@@ -1,35 +1,86 @@
 import { Ionicons } from "@expo/vector-icons";
-import { Pressable, ScrollView, StyleSheet, View } from "react-native";
-import Text from "../components/AppText";
-import { Offer } from "../data";
-import { timeAgo } from "../i18n/format";
-import { tc } from "../i18n";
-import { COLORS, RADIUS } from "../theme";
+import { ComponentProps, useEffect, useState } from "react";
+import { ActivityIndicator, Image, Pressable, ScrollView, StyleSheet, View } from "react-native";
+import Animated, { FadeIn } from "react-native-reanimated";
+import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { useTranslation } from "react-i18next";
+import Text from "../components/AppText";
 import Crest from "../components/Crest";
+import Flag from "../components/Flag";
+import { FeaturedSeal } from "../components/OfferCard";
+import { Offer } from "../data";
+import { tc } from "../i18n";
+import { timeAgo } from "../i18n/format";
+import { loadOfferTranslation, loadOrgPage } from "../liveData";
+import { Club, League } from "../orgs";
+import { COLORS, RADIUS, SHADOW } from "../theme";
 import PressableScale from "../ui/PressableScale";
+import { haptic } from "../ui/feedback";
+
+type IconName = ComponentProps<typeof Ionicons>["name"];
 
 type Props = {
   offer: Offer;
   applied: boolean;
+  live?: boolean;
   onBack: () => void;
   onApply: () => void;
-  onOpenClub?: (name: string) => void;
-  onOpenLeague?: (name: string, country: string) => void;
+  onOpenClub?: (club: Club) => void;
+  onOpenLeague?: (league: League) => void;
+  onOpenCountry?: (country: string) => void;
 };
 
-function Row({ label, value }: { label: string; value: string }) {
+function Info({ icon, label, value, accent }: { icon: IconName; label: string; value: string; accent?: boolean }) {
   return (
-    <View style={styles.row}>
-      <Text style={styles.rowLabel}>{label}</Text>
-      <Text style={styles.rowValue}>{value}</Text>
+    <View style={styles.info}>
+      <View style={styles.infoIcon}>
+        <Ionicons name={icon} size={17} color={COLORS.primaryDark} />
+      </View>
+      <View style={styles.flex}>
+        <Text style={styles.infoLabel}>{label}</Text>
+        <Text style={[styles.infoValue, accent && styles.accent]}>{value}</Text>
+      </View>
     </View>
   );
 }
 
-export default function OfertaScreen({ offer, applied, onBack, onApply, onOpenClub, onOpenLeague }: Props) {
-  const { t } = useTranslation();
-  const ageText =
+// Detalle de oferta como /jobs/[id] de la web: logo grande, destacada, país y liga
+// enlazados, datos con íconos, traducción, requisitos y descripción.
+export default function OfertaScreen({ offer, applied, live, onBack, onApply, onOpenClub, onOpenLeague, onOpenCountry }: Props) {
+  const { t, i18n } = useTranslation();
+  const insets = useSafeAreaInsets();
+  const [org, setOrg] = useState<{ club?: Club; league?: League }>({});
+  const [tr, setTr] = useState<{ title: string; description: string } | null>(null);
+  const [trLoading, setTrLoading] = useState(false);
+  const [showTr, setShowTr] = useState(false);
+  const [logoBroken, setLogoBroken] = useState(false);
+
+  useEffect(() => {
+    if (!live || !offer.orgPageId) return;
+    let alive = true;
+    loadOrgPage(offer.orgPageId)
+      .then((r) => alive && setOrg(r))
+      .catch(() => {});
+    return () => {
+      alive = false;
+    };
+  }, [live, offer.orgPageId]);
+
+  const translate = async () => {
+    haptic.select();
+    if (tr) return setShowTr((v) => !v);
+    setTrLoading(true);
+    try {
+      const res = await loadOfferTranslation(offer.id, i18n.language.slice(0, 2));
+      setTr({ title: res.title, description: res.description });
+      setShowTr(true);
+    } catch {
+    } finally {
+      setTrLoading(false);
+    }
+  };
+
+  const age =
     offer.minAge && offer.maxAge
       ? t("offer.ageRange", { min: offer.minAge, max: offer.maxAge })
       : offer.minAge
@@ -37,93 +88,131 @@ export default function OfertaScreen({ offer, applied, onBack, onApply, onOpenCl
         : offer.maxAge
           ? t("offer.ageTo", { max: offer.maxAge })
           : t("offer.noLimit");
+  const title = showTr && tr ? tr.title : offer.title;
+  const description = showTr && tr ? tr.description : offer.description;
+
+  const rows: [IconName, string, string, boolean?][] = [
+    ["location-outline", t("offer.location"), offer.region],
+    ["football-outline", offer.type === "player" ? t("offer.positions") : t("offer.role"), offer.positions.map(tc).join(", ")],
+    ["trophy-outline", t("offer.category"), tc(offer.category)],
+    ["calendar-outline", t("offer.contractDuration"), offer.contractDuration],
+    ["document-text-outline", t("offer.contract"), offer.contractTypes ?? ""],
+    ["person-outline", t("offer.age"), age],
+    ["card-outline", t("offer.euPassport"), offer.euPassport === "Si" ? t("offer.euRequired") : t("offer.euNotRequired"), offer.euPassport === "Si"],
+    ["male-female-outline", t("offer.gender"), tc(offer.sportGenres)],
+    ["ribbon-outline", t("offer.minExperience"), tc(offer.minExperience)],
+    ["airplane-outline", t("offer.travel"), offer.availabilityToTravel === "Si" ? t("common.yes") : ""],
+  ];
+
   return (
     <View style={styles.screen}>
       <View style={styles.topBar}>
-        <Pressable onPress={onBack} style={styles.backButton}>
-          <Ionicons name="arrow-back" size={22} color={COLORS.ink} />
+        <Pressable onPress={onBack} hitSlop={10} style={styles.back}>
+          <Ionicons name="chevron-back" size={24} color={COLORS.ink} />
         </Pressable>
-        <Text style={styles.topTitle}>{t("offer.title")}</Text>
+        {live && (
+          <Pressable onPress={translate} hitSlop={8} style={[styles.translate, showTr && styles.translateOn]}>
+            {trLoading ? <ActivityIndicator size="small" color={COLORS.primaryDark} /> : <Ionicons name="language-outline" size={16} color={COLORS.primaryDark} />}
+            <Text style={styles.translateText}>{showTr ? t("offer.original") : t("offer.translate")}</Text>
+          </Pressable>
+        )}
       </View>
 
-      <ScrollView
-        contentContainerStyle={styles.content}
-        showsVerticalScrollIndicator={false}
-      >
-        <Text style={styles.location}>
-          {offer.flag} {tc(offer.country)} · {offer.region}
-        </Text>
-        <Text style={styles.title}>{offer.title}</Text>
-        <View style={styles.orgRow}>
-          <PressableScale onPress={() => onOpenClub?.(offer.club)} style={styles.orgChip} feel="select">
-            <Crest name={offer.club} size={26} logo={offer.logo} />
-            <Text style={styles.orgText}>{offer.club}</Text>
-          </PressableScale>
-          {!!offer.league && (
-            <PressableScale onPress={() => onOpenLeague?.(offer.league, offer.country)} style={styles.orgChip} feel="select">
-              <Ionicons name="trophy" size={14} color={COLORS.primaryDark} />
-              <Text style={styles.orgText}>{offer.league}</Text>
+      <ScrollView contentContainerStyle={styles.content} showsVerticalScrollIndicator={false}>
+        <Animated.View entering={FadeIn.duration(300)} style={styles.hero}>
+          {offer.logo && !logoBroken ? (
+            <Image source={{ uri: offer.logo }} style={styles.logo} resizeMode="contain" onError={() => setLogoBroken(true)} />
+          ) : (
+            <Crest name={org.club?.name ?? offer.title} size={96} logo={org.club?.logo} />
+          )}
+        </Animated.View>
+
+        {offer.featured && (
+          <View style={styles.featured}>
+            <FeaturedSeal size={16} />
+            <Text style={styles.featuredText}>{t("offer.featured")}</Text>
+          </View>
+        )}
+        <Text style={styles.title}>{title}</Text>
+
+        {/* País, club y liga: enlazados como en la web */}
+        <View style={styles.links}>
+          {!!offer.country && (
+            <PressableScale onPress={() => onOpenCountry?.(offer.country)} feel="select" style={styles.chip}>
+              <Flag country={offer.country} size={18} />
+              <Text style={styles.chipText}>{tc(offer.country)}</Text>
+            </PressableScale>
+          )}
+          {!!org.club && (
+            <PressableScale onPress={() => onOpenClub?.(org.club!)} feel="select" style={styles.chip}>
+              <Crest name={org.club.name} logo={org.club.logo} size={20} />
+              <Text style={styles.chipText}>{org.club.name}</Text>
+            </PressableScale>
+          )}
+          {!!org.league && (
+            <PressableScale onPress={() => onOpenLeague?.(org.league!)} feel="select" style={styles.chip}>
+              {org.league.logo ? <Crest name={org.league.name} logo={org.league.logo} size={20} /> : <Ionicons name="trophy-outline" size={15} color={COLORS.primaryDark} />}
+              <Text style={styles.chipText}>{org.league.name}</Text>
             </PressableScale>
           )}
         </View>
 
-        <Text style={styles.salary}>{offer.salary || t("offer.consult")}</Text>
-
-        <View style={styles.list}>
-          <Row
-            label={offer.type === "player" ? t("offer.positions") : t("offer.role")}
-            value={offer.positions.map(tc).join(", ")}
-          />
-          <Row label={t("offer.category")} value={tc(offer.category)} />
-          <Row label={t("offer.contract")} value={offer.contractDuration} />
-          <Row label={t("offer.gender")} value={tc(offer.sportGenres)} />
-          <Row label={t("offer.minExperience")} value={tc(offer.minExperience)} />
-          <Row label={t("offer.age")} value={ageText} />
-          <Row
-            label={t("offer.euPassport")}
-            value={offer.euPassport === "Si" ? t("offer.euRequired") : t("offer.euNotRequired")}
-          />
-          <Row
-            label={t("offer.travel")}
-            value={offer.availabilityToTravel === "Si" ? t("common.yes") : t("common.no")}
-          />
+        <View style={styles.salaryBox}>
+          <Ionicons name="cash-outline" size={20} color={COLORS.primaryDark} />
+          <Text style={styles.salary}>{offer.salary || t("api.salaryOpen")}</Text>
+          <Text style={styles.posted}>{timeAgo(t, offer.postedHoursAgo)}</Text>
         </View>
 
-        <Text style={styles.sectionTitle}>{t("offer.description")}</Text>
-        <Text style={styles.body}>{offer.description}</Text>
+        <View style={styles.card}>
+          {rows
+            .filter(([, , v]) => !!v && v !== "—")
+            .map(([icon, label, value, accent]) => (
+              <Info key={label} icon={icon} label={label} value={value} accent={accent} />
+            ))}
+        </View>
 
-        <Text style={styles.sectionTitle}>{t("offer.skills")}</Text>
-        {offer.requirements.map((item) => (
-          <View key={item} style={styles.bulletRow}>
-            <Ionicons name="checkmark" size={16} color={COLORS.primaryDark} />
-            <Text style={styles.bulletText}>{item}</Text>
-          </View>
-        ))}
+        {offer.requirements.length > 0 && (
+          <>
+            <Text style={styles.section}>{t("offer.skills")}</Text>
+            <View style={styles.card}>
+              {offer.requirements.map((item) => (
+                <View key={item} style={styles.bullet}>
+                  <Ionicons name="checkmark-circle" size={17} color={COLORS.primary} />
+                  <Text style={styles.bulletText}>{item}</Text>
+                </View>
+              ))}
+            </View>
+          </>
+        )}
 
-        <Text style={styles.sectionTitle}>{t("offer.benefits")}</Text>
-        {offer.extras.map((item) => (
-          <View key={item} style={styles.bulletRow}>
-            <Ionicons name="add-circle-outline" size={16} color={COLORS.primaryDark} />
-            <Text style={styles.bulletText}>{tc(item)}</Text>
-          </View>
-        ))}
+        {offer.extras.length > 0 && (
+          <>
+            <Text style={styles.section}>{t("offer.benefits")}</Text>
+            <View style={styles.card}>
+              {offer.extras.map((item) => (
+                <View key={item} style={styles.bullet}>
+                  <Ionicons name="gift-outline" size={17} color={COLORS.primaryDark} />
+                  <Text style={styles.bulletText}>{tc(item)}</Text>
+                </View>
+              ))}
+            </View>
+          </>
+        )}
 
-        <Text style={styles.posted}>{timeAgo(t, offer.postedHoursAgo)}</Text>
+        {!!description && (
+          <>
+            <Text style={styles.section}>{t("offer.description")}</Text>
+            <View style={styles.card}>
+              <Text style={styles.body}>{description}</Text>
+            </View>
+          </>
+        )}
       </ScrollView>
 
-      <View style={styles.footer}>
-        <Pressable
-          onPress={onApply}
-          disabled={applied}
-          style={({ pressed }) => [
-            styles.applyButton,
-            applied && styles.appliedButton,
-            pressed && { opacity: 0.85 },
-          ]}
-        >
-          <Text style={[styles.applyText, applied && styles.appliedText]}>
-            {applied ? t("offer.appliedFull") : t("offer.applyNow")}
-          </Text>
+      <View style={[styles.footer, { paddingBottom: insets.bottom + 12 }]}>
+        <Pressable onPress={onApply} disabled={applied} style={({ pressed }) => [styles.applyButton, applied && styles.appliedButton, pressed && styles.pressed]}>
+          <Ionicons name={applied ? "checkmark-circle" : "paper-plane-outline"} size={18} color={applied ? COLORS.primaryDark : COLORS.white} />
+          <Text style={[styles.applyText, applied && styles.appliedText]}>{applied ? t("offer.appliedFull") : t("offer.applyNow")}</Text>
         </Pressable>
       </View>
     </View>
@@ -131,92 +220,39 @@ export default function OfertaScreen({ offer, applied, onBack, onApply, onOpenCl
 }
 
 const styles = StyleSheet.create({
-  orgRow: { flexDirection: "row", flexWrap: "wrap", gap: 8, marginTop: 10 },
-  orgChip: {
-    flexDirection: "row",
-    alignItems: "center",
-    gap: 8,
-    height: 38,
-    paddingLeft: 6,
-    paddingRight: 14,
-    borderRadius: RADIUS.pill,
-    backgroundColor: COLORS.surface,
-  },
-  orgText: { fontSize: 14, fontWeight: "600", color: COLORS.ink },
-  screen: { flex: 1 },
-  topBar: {
-    flexDirection: "row",
-    alignItems: "center",
-    paddingHorizontal: 12,
-    paddingVertical: 10,
-    gap: 8,
-  },
-  backButton: {
-    width: 36,
-    height: 36,
-    borderRadius: RADIUS.sm,
-    borderWidth: 1,
-    borderColor: COLORS.border,
-    backgroundColor: COLORS.white,
-    alignItems: "center",
-    justifyContent: "center",
-  },
-  topTitle: { fontSize: 16, fontWeight: "500", color: COLORS.ink },
-  content: { padding: 16, paddingBottom: 24 },
-  location: { fontSize: 12, color: COLORS.muted },
-  title: {
-    fontSize: 22,
-    fontWeight: "500",
-    color: COLORS.ink,
-    marginTop: 4,
-  },
-  club: { fontSize: 14, color: COLORS.muted, marginTop: 4 },
-  salary: { fontSize: 18, fontWeight: "500", color: COLORS.ink, marginTop: 12 },
-  list: { marginTop: 12, borderTopWidth: 1, borderTopColor: COLORS.divider },
-  row: {
-    flexDirection: "row",
-    justifyContent: "space-between",
-    gap: 16,
-    paddingVertical: 11,
-    borderBottomWidth: 1,
-    borderBottomColor: COLORS.divider,
-  },
-  rowLabel: { fontSize: 14, color: COLORS.muted },
-  rowValue: { flex: 1, fontSize: 14, color: COLORS.ink, textAlign: "right" },
-  sectionTitle: {
-    fontSize: 15,
-    fontWeight: "500",
-    color: COLORS.ink,
-    marginTop: 20,
-    marginBottom: 8,
-  },
-  body: { fontSize: 14, lineHeight: 21, color: COLORS.ink },
-  bulletRow: {
-    flexDirection: "row",
-    alignItems: "flex-start",
-    gap: 8,
-    marginBottom: 6,
-  },
-  bulletText: { flex: 1, fontSize: 14, lineHeight: 20, color: COLORS.ink },
-  posted: { fontSize: 12, color: COLORS.muted, marginTop: 20 },
-  footer: {
-    padding: 16,
-    borderTopWidth: 1,
-    borderTopColor: COLORS.border,
-    backgroundColor: COLORS.white,
-  },
-  applyButton: {
-    backgroundColor: COLORS.primary,
-    borderRadius: RADIUS.sm,
-    height: 44,
-    justifyContent: "center",
-    alignItems: "center",
-  },
-  appliedButton: {
-    backgroundColor: COLORS.primarySoft,
-    borderWidth: 1,
-    borderColor: COLORS.primary,
-  },
-  applyText: { fontSize: 15, fontWeight: "500", color: COLORS.white },
+  flex: { flex: 1, minWidth: 0 },
+  pressed: { opacity: 0.85 },
+  screen: { flex: 1, backgroundColor: COLORS.surface },
+  topBar: { flexDirection: "row", alignItems: "center", justifyContent: "space-between", paddingHorizontal: 12, height: 50 },
+  back: { width: 40, height: 40, alignItems: "center", justifyContent: "center" },
+  translate: { flexDirection: "row", alignItems: "center", gap: 6, height: 34, paddingHorizontal: 12, borderRadius: RADIUS.pill, borderWidth: 1, borderColor: COLORS.primaryBorder, backgroundColor: COLORS.white },
+  translateOn: { backgroundColor: COLORS.primarySoft },
+  translateText: { fontSize: 13, fontWeight: "600", color: COLORS.primaryDark },
+  content: { padding: 16, paddingBottom: 30 },
+  hero: { alignItems: "center", paddingVertical: 8 },
+  logo: { width: 120, height: 120 },
+  featured: { flexDirection: "row", alignItems: "center", gap: 5, alignSelf: "center", marginTop: 10, paddingHorizontal: 10, paddingVertical: 4, borderRadius: RADIUS.pill, backgroundColor: "#FEF6E0" },
+  featuredText: { fontSize: 12, fontWeight: "700", color: "#9A6B00" },
+  title: { fontSize: 22, lineHeight: 28, fontWeight: "700", color: COLORS.ink, textAlign: "center", marginTop: 10 },
+  links: { flexDirection: "row", flexWrap: "wrap", justifyContent: "center", gap: 8, marginTop: 14 },
+  chip: { flexDirection: "row", alignItems: "center", gap: 7, height: 36, paddingHorizontal: 12, borderRadius: RADIUS.pill, backgroundColor: COLORS.white, borderWidth: 1, borderColor: COLORS.border },
+  chipText: { fontSize: 14, fontWeight: "600", color: COLORS.ink },
+  salaryBox: { flexDirection: "row", alignItems: "center", gap: 8, marginTop: 18, padding: 14, borderRadius: RADIUS.md, backgroundColor: COLORS.primarySoft },
+  salary: { flex: 1, fontSize: 18, fontWeight: "700", color: COLORS.primaryDark },
+  posted: { fontSize: 12, color: COLORS.muted },
+  card: { marginTop: 12, padding: 14, borderRadius: RADIUS.md, backgroundColor: COLORS.white, ...SHADOW.card },
+  info: { flexDirection: "row", alignItems: "center", gap: 12, paddingVertical: 8 },
+  infoIcon: { width: 34, height: 34, borderRadius: 17, backgroundColor: COLORS.primarySoft, alignItems: "center", justifyContent: "center" },
+  infoLabel: { fontSize: 12, color: COLORS.muted },
+  infoValue: { fontSize: 15, fontWeight: "600", color: COLORS.ink, marginTop: 1 },
+  accent: { color: COLORS.primaryDark },
+  section: { fontSize: 13, fontWeight: "700", color: COLORS.muted, textTransform: "uppercase", letterSpacing: 0.5, marginTop: 22 },
+  bullet: { flexDirection: "row", alignItems: "flex-start", gap: 10, paddingVertical: 6 },
+  bulletText: { flex: 1, fontSize: 15, color: COLORS.ink },
+  body: { fontSize: 15, lineHeight: 23, color: COLORS.ink },
+  footer: { paddingHorizontal: 16, paddingTop: 12, backgroundColor: COLORS.white, borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: COLORS.border },
+  applyButton: { flexDirection: "row", gap: 8, height: 52, borderRadius: RADIUS.sm, backgroundColor: COLORS.primary, alignItems: "center", justifyContent: "center" },
+  appliedButton: { backgroundColor: COLORS.primarySoft },
+  applyText: { fontSize: 16, fontWeight: "700", color: COLORS.white },
   appliedText: { color: COLORS.primaryDark },
 });
