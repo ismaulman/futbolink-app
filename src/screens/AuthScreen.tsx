@@ -19,6 +19,8 @@ import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { useTranslation } from "react-i18next";
 import Text from "../components/AppText";
 import { AGENCY_PUESTOS, ROLE_KEYS, Role, STAFF_PUESTOS, User } from "../data";
+import Recaptcha from "../components/Recaptcha";
+import { ApiError, Session, login as apiLogin } from "../api";
 import { WELCOME_CLUB_LOGOS, WELCOME_PHOTOS, WELCOME_SIGNINGS } from "../welcomeShowcase";
 import { COLORS, RADIUS, SHADOW } from "../theme";
 import Button from "../ui/Button";
@@ -27,7 +29,7 @@ import Input from "../ui/Input";
 import PressableScale from "../ui/PressableScale";
 import { feedback, haptic } from "../ui/feedback";
 
-type Props = { onSubmit: (user: User, isNew?: boolean) => void };
+type Props = { onSubmit: (user: User, isNew?: boolean, session?: Session) => void };
 
 // welcome = portada con Apple/Google/email (como LinkedIn); login = email y contraseña;
 // register = alta en pasos: 0 tipo de perfil, 1 puesto, 2 tus datos, 3 seguridad.
@@ -123,6 +125,8 @@ export default function AuthScreen({ onSubmit }: Props) {
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [demoRole, setDemoRole] = useState<Role>("player");
+  const [captcha, setCaptcha] = useState(false);
+  const [busy, setBusy] = useState(false);
   const passRef = useRef<TextInputInstance>(null);
 
   // Registro
@@ -155,9 +159,9 @@ export default function AuthScreen({ onSubmit }: Props) {
     haptic.error();
     setError(msg);
   };
-  const enter = (user: User, isNew = false) => {
+  const enter = (user: User, isNew = false, session?: Session) => {
     feedback.success();
-    onSubmit(user, isNew);
+    onSubmit(user, isNew, session);
   };
 
   // ---------------------------------------------------------------- acciones
@@ -178,11 +182,31 @@ export default function AuthScreen({ onSubmit }: Props) {
   // Google necesita las credenciales de la plataforma; mientras tanto, entra de prueba.
   const signInGoogle = () => enter({ name: t("auth.defaultUser"), email: "", role: "player" });
 
+  // Inicio de sesión real contra el servidor de FutboLink (pide el captcha como la web).
   const login = () => {
     if (!validEmail(email)) return fail(t("auth.errEmail"));
     if (!password) return fail(t("auth.errPasswordLogin"));
-    enter({ name: nameFromEmail(email, t("auth.defaultUser")), email: email.trim(), role: demoRole });
+    setError("");
+    setCaptcha(true);
   };
+  const loginWithCaptcha = async (captchaToken: string) => {
+    setCaptcha(false);
+    setBusy(true);
+    try {
+      const session = await apiLogin(email, password, captchaToken);
+      enter(session.user, false, session);
+    } catch (e) {
+      const err = e as ApiError;
+      if (err.message === "EMAIL_NOT_VERIFIED") fail(t("api.errNotVerified"));
+      else if (err.status === 401) fail(t("api.errCredentials"));
+      else if (/captcha/i.test(err.message ?? "")) fail(t("api.errCaptcha"));
+      else if (err.status === 403) fail(err.message || t("api.errServer"));
+      else fail(t("api.errServer"));
+    } finally {
+      setBusy(false);
+    }
+  };
+  const enterDemo = () => enter({ name: nameFromEmail(email, t("auth.defaultUser")), email: email.trim(), role: demoRole });
 
   const chooseRole = (r: Role) => {
     haptic.select();
@@ -351,7 +375,8 @@ export default function AuthScreen({ onSubmit }: Props) {
         />
         <Text style={styles.forgot}>{t("auth.forgotPassword")}</Text>
         {errorText}
-        <Button title={t("auth.loginButton")} onPress={login} style={styles.mt} />
+        <Button title={busy ? t("api.signingIn") : t("auth.loginButton")} onPress={login} disabled={busy} style={styles.mt} />
+        <Recaptcha visible={captcha} onToken={loginWithCaptcha} onCancel={() => setCaptcha(false)} />
 
         <Text style={styles.demoLabel}>{t("auth.demoAs")}</Text>
         <View style={styles.segment}>
@@ -373,6 +398,9 @@ export default function AuthScreen({ onSubmit }: Props) {
             );
           })}
         </View>
+        <Pressable onPress={enterDemo} hitSlop={8} style={styles.demoEnter}>
+          <Text style={styles.demoEnterText}>{t("api.enterDemo")}</Text>
+        </Pressable>
         <Text style={styles.joinLine}>
           {t("auth.noAccount")}{" "}
           <Text style={styles.joinLink} onPress={() => go("register")}>
@@ -532,6 +560,8 @@ export default function AuthScreen({ onSubmit }: Props) {
 }
 
 const styles = StyleSheet.create({
+  demoEnter: { alignSelf: "center", marginTop: 12, paddingVertical: 6 },
+  demoEnterText: { fontSize: 14, fontWeight: "600", color: COLORS.primaryDark },
   screen: { flex: 1, backgroundColor: COLORS.background },
   flex: { flex: 1 },
   // portada

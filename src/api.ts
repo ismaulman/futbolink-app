@@ -1,0 +1,212 @@
+// Conexión con el servidor de FutboLink (la misma API que usa futbolink.net).
+// La app no toca la base de datos: le pide las cosas al servidor como la web.
+import { Offer, Profile, Role, User } from "./data";
+import { flagOf } from "./playerProfile";
+
+export const API_URL = "https://futbolink-production.up.railway.app";
+// Clave pública del "No soy un robot" de la web (la misma que usa el registro).
+export const RECAPTCHA_SITE_KEY = "6LcWj6wtAAAAAA7mNIkGT1Ei9CAWg0GnMcAh2_Cf";
+// El captcha se valida contra este dominio, que es el registrado en Google.
+export const RECAPTCHA_BASE_URL = "https://futbolink.net";
+
+let token: string | null = null;
+export const setToken = (t: string | null) => {
+  token = t;
+};
+export const hasSession = () => !!token;
+
+export class ApiError extends Error {
+  status: number;
+  constructor(status: number, message: string) {
+    super(message);
+    this.status = status;
+  }
+}
+
+async function request<T>(method: "GET" | "POST" | "PUT", path: string, body?: unknown): Promise<T> {
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), 20000);
+  try {
+    const res = await fetch(`${API_URL}${path}`, {
+      method,
+      headers: {
+        Accept: "application/json",
+        ...(body ? { "Content-Type": "application/json" } : {}),
+        ...(token ? { Authorization: `Bearer ${token}` } : {}),
+      },
+      body: body ? JSON.stringify(body) : undefined,
+      signal: controller.signal,
+    });
+    const text = await res.text();
+    let data: any = null;
+    try {
+      data = text ? JSON.parse(text) : null;
+    } catch {
+      data = text;
+    }
+    if (!res.ok) {
+      const msg = Array.isArray(data?.message) ? data.message.join(", ") : (data?.message ?? `HTTP ${res.status}`);
+      throw new ApiError(res.status, String(msg));
+    }
+    return data as T;
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
+// ---------------------------------------------------------------- sesión
+type JwtPayload = { id: string; role: "PLAYER" | "RECRUITER" | "ADMIN"; puesto: string | null };
+
+function decodeJwt(jwt: string): JwtPayload {
+  const part = jwt.split(".")[1] ?? "";
+  const b64 = part.replace(/-/g, "+").replace(/_/g, "/").padEnd(Math.ceil(part.length / 4) * 4, "=");
+  const json = decodeURIComponent(
+    Array.from(globalThis.atob(b64))
+      .map((c) => "%" + c.charCodeAt(0).toString(16).padStart(2, "0"))
+      .join(""),
+  );
+  return JSON.parse(json);
+}
+
+export type Session = { token: string; userId: string; user: User; profile: Partial<Profile>; raw: any };
+
+export async function login(email: string, password: string, captchaToken: string): Promise<Session> {
+  const { token: jwt } = await request<{ token: string }>("POST", "/login", { email: email.trim(), password, captchaToken });
+  setToken(jwt);
+  const payload = decodeJwt(jwt);
+  const raw = await request<any>("GET", `/user/${payload.id}`);
+  return { token: jwt, userId: payload.id, user: userFromApi(raw, payload), profile: profileFromApi(raw), raw };
+}
+
+export function logout() {
+  setToken(null);
+}
+
+// Rol de la app según la web: PLAYER sin puesto = jugador; PLAYER con puesto = staff;
+// RECRUITER = agencia / club.
+function roleFrom(role: string, puesto: string | null): Role {
+  if (role === "RECRUITER") return "agency";
+  const p = (puesto ?? "").toLowerCase();
+  return p === "" || p === "jugador" ? "player" : "staff";
+}
+
+function userFromApi(u: any, payload: JwtPayload): User {
+  const role = roleFrom(payload.role, payload.puesto);
+  const name = role === "agency" && u.nameAgency ? u.nameAgency : [u.name, u.lastname].filter(Boolean).join(" ");
+  const intent = u.searchIntent === "JOB" || u.searchIntent === "RECRUIT" || u.searchIntent === "BOTH" ? u.searchIntent : undefined;
+  return { name: name || u.email, email: u.email ?? "", role, puesto: payload.puesto ?? undefined, phone: u.phone ?? undefined, nationality: u.nationality ?? undefined, intent };
+}
+
+// "1998-03-21" → "21/03/1998"
+const isoToDmy = (v?: string | null) => {
+  const m = String(v ?? "").match(/^(\d{4})-(\d{2})-(\d{2})/);
+  return m ? `${m[3]}/${m[2]}/${m[1]}` : "";
+};
+// "2023-07-01" → "07/2023"
+const isoToMy = (v?: string | null) => {
+  const m = String(v ?? "").match(/^(\d{4})-(\d{2})/);
+  return m ? `${m[2]}/${m[1]}` : "";
+};
+
+function profileFromApi(u: any): Partial<Profile> {
+  const career = Array.isArray(u.trayectorias)
+    ? u.trayectorias.map((tr: any, i: number) => ({
+        id: `api${i}`,
+        club: tr.club ?? "",
+        country: tr.nacionalidadTrayectoria ?? "",
+        league: tr.liga ?? "",
+        start: isoToMy(tr.fechaInicio),
+        end: isoToMy(tr.fechaFinalizacion),
+        category: tr.categoriaEquipo ?? "Primera",
+        level: tr.nivelCompetencia ?? "",
+        achievements: tr.logros ?? "",
+      }))
+    : [];
+  const videos = [...(Array.isArray(u.videoUrls) ? u.videoUrls : []), ...(u.videoUrl ? [u.videoUrl] : [])];
+  return {
+    career,
+    nationality: u.nationality ?? "",
+    location: u.location ?? u.ubicacionActual ?? "",
+    position: u.primaryPosition ?? "",
+    secondaryPosition: u.secondaryPosition ?? "",
+    foot: u.skillfulFoot ?? "",
+    heightCm: u.height ? String(u.height) : "",
+    weightKg: u.weight ? String(u.weight) : "",
+    videoUrls: [...new Set(videos)] as string[],
+    phone: u.phone ?? "",
+    agencyName: u.nameAgency ?? "",
+    hasPhoto: !!u.imgUrl,
+    photoUri: u.imgUrl ?? "",
+    username: u.username ?? "",
+    birthday: isoToDmy(u.birthday),
+    gender: u.genre ?? "",
+    secondNationality: u.secondNationality ?? "",
+    euPassport: u.pasaporteUe === "Si" ? true : u.pasaporteUe === "No" ? false : null,
+    languages: Array.isArray(u.languages) ? u.languages.map((l: any) => ({ language: l.language ?? l.idioma ?? String(l), level: l.level ?? l.nivel ?? "" })) : [],
+    extraPhotos: Array.isArray(u.photoUrls) ? u.photoUrls : [],
+    bodyStructure: u.bodyStructure ?? "",
+    cvName: u.cv ? "CV.pdf" : "",
+    region: u.regionActual ?? "",
+  };
+}
+
+// ---------------------------------------------------------------- ofertas
+const hoursSince = (iso?: string) => {
+  const ms = Date.now() - new Date(iso ?? Date.now()).getTime();
+  return Math.max(0, Math.round(ms / 3600000));
+};
+
+export function offerFromApi(j: any, labels: { salaryOpen: string }): Offer {
+  // "__ALL_POSITIONS__" es la marca de la web para "todas las posiciones".
+  const listed: string[] = Array.isArray(j.positions) ? j.positions.filter((p: string) => p && !p.startsWith("__")) : [];
+  const positions = listed.length ? listed : j.position ? [j.position] : [];
+  const r = j.recruiter ?? {};
+  const club = r.nameAgency || [r.name, r.lastname].filter(Boolean).join(" ") || "FutboLink";
+  const currency = j.currencyType || j.moneda || "";
+  return {
+    id: j.id,
+    type: "player",
+    flag: flagOf(j.nationality ?? ""),
+    country: j.nationality ?? "",
+    region: j.location ?? "",
+    club,
+    league: j.leagueName ?? j.league?.name ?? "",
+    title: j.title ?? "",
+    salary: j.salary ? `${j.salary}${currency ? ` ${currency}` : ""}` : labels.salaryOpen,
+    postedHoursAgo: hoursSince(j.createdAt),
+    description: j.description ?? "",
+    positions,
+    category: j.category ?? "",
+    sportGenres: j.sportGenres ?? "",
+    contractDuration: j.contractDurations ?? "",
+    minExperience: j.minExperience ?? "",
+    minAge: j.minAge ?? null,
+    maxAge: j.maxAge ?? null,
+    euPassport: j.euPassport === "Si" ? "Si" : "No",
+    availabilityToTravel: j.availabilityToTravel === "Si" ? "Si" : "No",
+    extras: [],
+    requirements: Array.isArray(j.extra) ? j.extra : [],
+  };
+}
+
+// Ofertas abiertas, las más nuevas primero (como el Mercado de la web).
+export async function fetchOffers(labels: { salaryOpen: string }): Promise<Offer[]> {
+  const res = await request<any>("GET", "/jobs?page=1&limit=50");
+  const list: any[] = Array.isArray(res) ? res : (res?.data ?? []);
+  return list.filter((j) => !j.status || j.status === "OPEN").map((j) => offerFromApi(j, labels));
+}
+
+// Completa una oferta con todos sus datos (el listado trae solo lo básico).
+export async function fetchOffer(id: string, labels: { salaryOpen: string }): Promise<Offer> {
+  return offerFromApi(await request<any>("GET", `/jobs/${id}`), labels);
+}
+
+// ---------------------------------------------------------------- postulaciones
+export async function applyToOffer(userId: string, jobId: string, message: string) {
+  return request("POST", "/applications", { userId, jobId, message });
+}
+
+export async function fetchMyApplications(userId: string): Promise<string[]> {
+  const list = await request<any[]>("GET", `/applications/player/${userId}`);
+  return (Array.isArray(list) ? list : []).map((a) => a.job?.id ?? a.jobId).filter(Boolean);
+}

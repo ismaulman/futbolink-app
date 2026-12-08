@@ -1450,5 +1450,17 @@
   "gs.repBody": "Agenzie e agenti su FutboLink. Invia la richiesta e ti avvisiamo quando rispondono.",
   "gs.request": "Richiedi",
   "gs.sent": "Richiesta inviata",
-  "gs.yourAgent": "Ti rappresenta"
+  "gs.yourAgent": "Ti rappresenta",
+  "api.captchaTitle": "Verifica",
+  "api.captchaSub": "Conferma di non essere un robot per accedere.",
+  "api.signingIn": "Accesso in corso…",
+  "api.errNotVerified": "Verifica la tua email prima di accedere.",
+  "api.errCredentials": "Email o password errati.",
+  "api.errCaptcha": "Captcha non verificato. Riprova.",
+  "api.errServer": "Impossibile collegarsi a FutboLink. Riprova.",
+  "api.enterDemo": "Entra in modalità demo",
+  "api.salaryOpen": "Da concordare",
+  "api.applyMessage": "Ciao, sono interessato a questa offerta. Potete vedere il mio profilo completo su FutboLink.",
+  "api.applyError": "Candidatura non inviata",
+  "api.live": "Connesso a FutboLink"
 }

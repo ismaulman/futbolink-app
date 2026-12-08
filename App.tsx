@@ -9,7 +9,8 @@ import { StatusBar } from "expo-status-bar";
 import { useTranslation } from "react-i18next";
 import { useCallback, useEffect, useRef, useState } from "react";
 import Celebration, { CelebrationData } from "./src/components/Celebration";
-import { BackHandler, PanResponder, StyleSheet, View } from "react-native";
+import { Alert, BackHandler, PanResponder, StyleSheet, View } from "react-native";
+import * as api from "./src/api";
 import Animated, { FadeIn, SlideInLeft, SlideInRight } from "react-native-reanimated";
 import { feedback, haptic } from "./src/ui/feedback";
 import { SafeAreaProvider, SafeAreaView } from "react-native-safe-area-context";
@@ -113,6 +114,10 @@ export default function App() {
   const [user, setUser] = useState<User | null>(null);
   const [tab, setTab] = useState<TabKey>("inicio");
   const [selectedOffer, setSelectedOffer] = useState<Offer | null>(null);
+  // Sesión real con el servidor de FutboLink (null = modo demo con datos de ejemplo).
+  const [session, setSession] = useState<{ userId: string } | null>(null);
+  const [liveOffers, setLiveOffers] = useState<Offer[] | null>(null);
+  const detailLoaded = useRef<Set<string>>(new Set());
   const [editingOfferId, setEditingOfferId] = useState<string | null>(null);
   const [repRequests, setRepRequests] = useState<RepRequest[]>(INITIAL_REP_REQUESTS);
   const [repAgentId, setRepAgentId] = useState<string | null>(null);
@@ -158,6 +163,22 @@ export default function App() {
   const endCelebrate = useCallback(() => setCelebrate(null), []);
 
   const apply = (offerId: string) => {
+    if (session && !appliedIds.includes(offerId) && liveOffers?.some((o) => o.id === offerId)) {
+      // Postulación real: la recibe quien publicó la oferta, igual que en la web.
+      api
+        .applyToOffer(session.userId, offerId, t("api.applyMessage"))
+        .then(() => {
+          feedback.success();
+          const o = allOffersRef.current.find((x) => x.id === offerId);
+          setCelebrate({ title: t("celebrate.appliedTitle"), subtitle: o ? `${o.title} · ${o.club}` : t("celebrate.appliedSub") });
+          setAppliedIds((c) => (c.includes(offerId) ? c : [...c, offerId]));
+        })
+        .catch((e: Error) => {
+          haptic.error();
+          Alert.alert(t("api.applyError"), e.message);
+        });
+      return;
+    }
     if (!appliedIds.includes(offerId)) {
       feedback.success();
       const o = allOffersRef.current.find((x) => x.id === offerId);
@@ -298,6 +319,10 @@ export default function App() {
   };
 
   const logout = () => {
+    api.logout();
+    setSession(null);
+    setLiveOffers(null);
+    detailLoaded.current.clear();
     setUser(null);
     setTab("mercado");
     setSelectedOffer(null);
@@ -369,6 +394,42 @@ export default function App() {
     const sub = BackHandler.addEventListener("hardwareBackPress", () => goBackRef.current());
     return () => sub.remove();
   }, []);
+  // Con sesión real: ofertas y postulaciones del servidor.
+  useEffect(() => {
+    if (!session) return;
+    let alive = true;
+    api
+      .fetchOffers({ salaryOpen: t("api.salaryOpen") })
+      .then((list) => alive && setLiveOffers(list))
+      .catch((e: Error) => {
+        if (!alive) return;
+        setLiveOffers([]);
+        Alert.alert(t("api.errServer"), e.message);
+      });
+    if (user?.role === "player")
+      api
+        .fetchMyApplications(session.userId)
+        .then((ids) => alive && setAppliedIds(ids))
+        .catch(() => {});
+    return () => {
+      alive = false;
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [session]);
+  // El listado trae lo básico: al abrir una oferta real se completan todos sus datos.
+  useEffect(() => {
+    const id = selectedOffer?.id;
+    if (!session || !id || detailLoaded.current.has(id) || !liveOffers?.some((o) => o.id === id)) return;
+    detailLoaded.current.add(id);
+    api
+      .fetchOffer(id, { salaryOpen: t("api.salaryOpen") })
+      .then((full) => {
+        setLiveOffers((c) => c?.map((o) => (o.id === id ? full : o)) ?? c);
+        setSelectedOffer((cur) => (cur?.id === id ? full : cur));
+      })
+      .catch(() => detailLoaded.current.delete(id));
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [selectedOffer?.id, session]);
   const edgeSwipe = useRef(
     PanResponder.create({
       onMoveShouldSetPanResponder: (_, g) => g.dx > 12 && Math.abs(g.dy) < 20,
@@ -390,8 +451,25 @@ export default function App() {
         <StatusBar style="dark" />
         <View style={styles.root}>
           <AuthScreen
-            onSubmit={(next, isNew) => {
+            onSubmit={(next, isNew, live) => {
               setUser(next);
+              if (live) {
+                setSession({ userId: live.userId });
+                // Perfil real: se arranca vacío y se completa con lo que tiene en la web.
+                setProfile({
+                  ...INITIAL_PROFILE,
+                  career: [],
+                  social: "",
+                  agent: "",
+                  socials: {},
+                  markets: [],
+                  availability: "",
+                  availabilityDate: "",
+                  salary: "",
+                  ...live.profile,
+                });
+                return;
+              }
               if (isNew && onboardingSteps(next, next.intent, next.nationality ?? "").length > 0) setOnboarding(true);
               // Los datos del registro pasan al perfil.
               setProfile((p) => ({
@@ -431,7 +509,7 @@ export default function App() {
 
   // Puede reclutar (Panel, buscar jugadores): agencias y cuerpo técnico que recluta o hace las dos cosas.
   const canRecruit = user.role === "agency" || (user.role === "staff" && user.intent !== "JOB");
-  const allOffers = [...publishedOffers, ...MOCK_OFFERS];
+  const allOffers = session && liveOffers ? [...publishedOffers, ...liveOffers] : [...publishedOffers, ...MOCK_OFFERS];
   allOffersRef.current = allOffers;
   const myAudience = user.role === "agency" ? "offerer" : "seeker";
   const initials = user.name
