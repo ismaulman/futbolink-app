@@ -1527,5 +1527,10 @@
   "bs.apply": "Ver resultados",
   "gs.noOwner": "Esta agencia todavía no tiene administrador en FutboLink.",
   "rep.sendError": "No se pudo enviar la solicitud",
-  "tabs.publish": "Publicar"
+  "tabs.publish": "Publicar",
+  "top.searchRecruit": "Buscar jugadores…",
+  "top.searchSeeker": "Buscar personas, clubes…",
+  "home.searchPlayers": "Buscar jugadores",
+  "home.searchPlayersHint": "Posición, edad, liga, sin agente y más filtros",
+  "api.saveError": "No se pudieron guardar los cambios en FutboLink"
 }

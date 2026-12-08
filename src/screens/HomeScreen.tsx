@@ -37,6 +37,7 @@ type Props = {
   onPublish: () => void;
   onOpenTryouts?: () => void;
   onOpenReview?: () => void;
+  onSearchPlayers?: () => void; // quien recluta: buscador avanzado
 };
 
 function Stat({ value, label }: { value: number; label: string }) {
@@ -90,6 +91,23 @@ export default function HomeScreen(props: Props) {
         )}
       </LinearGradient>
       </Animated.View>
+
+      {props.onSearchPlayers && (
+        <Animated.View entering={FadeInDown.delay(120).duration(450)}>
+          <PressableScale onPress={props.onSearchPlayers} style={styles.searchCard}>
+            <View style={styles.searchIcon}>
+              <Ionicons name="search" size={20} color={COLORS.white} />
+            </View>
+            <View style={styles.teaserBody}>
+              <Text style={styles.cardTitle}>{t("home.searchPlayers")}</Text>
+              <Text style={styles.cardHint} numberOfLines={1}>
+                {t("home.searchPlayersHint")}
+              </Text>
+            </View>
+            <Ionicons name="options-outline" size={20} color={COLORS.primaryDark} />
+          </PressableScale>
+        </Animated.View>
+      )}
 
       {percent < 100 && (
         <Animated.View entering={FadeInDown.delay(160).duration(450)}>
@@ -202,6 +220,8 @@ export default function HomeScreen(props: Props) {
 }
 
 const styles = StyleSheet.create({
+  searchCard: { flexDirection: "row", alignItems: "center", gap: 12, marginTop: 14, padding: 14, borderRadius: RADIUS.md, backgroundColor: COLORS.white, borderWidth: 1.5, borderColor: COLORS.primaryBorder },
+  searchIcon: { width: 42, height: 42, borderRadius: 21, backgroundColor: COLORS.primary, alignItems: "center", justifyContent: "center" },
   teaserBody: { flex: 1, paddingRight: 10 },
   teaserCta: { fontSize: 14, fontWeight: "600", color: COLORS.primaryDark, marginTop: 8 },
   content: { padding: 20, paddingBottom: 40 },

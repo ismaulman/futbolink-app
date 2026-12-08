@@ -1,3 +1,4 @@
+import { MONTH_REVIEW, MY_REFERRALS, PLATFORM_YEAR, YEAR_REVIEW } from "./growth";
 // Datos reales de la web (ligas, clubes y fichajes) que reemplazan a los de ejemplo
 // mientras hay sesión. Se cargan en las mismas listas que usan las pantallas.
 import { API_URL } from "./api";
@@ -176,4 +177,60 @@ export async function findClubByName(name: string): Promise<Club | null> {
 export async function loadLeagueStats(id: string): Promise<{ players: number; averageAge: number | null; openOffers: number } | null> {
   const r = await get(`/organization-pages/${id}/league-stats`);
   return r && typeof r.players === "number" ? r : null;
+}
+
+// "Tu mes", "Tu año" e invitaciones reales: se vuelcan en los mismos objetos que usan las pantallas.
+
+const MOCK_GROWTH = JSON.parse(JSON.stringify({ MONTH_REVIEW, YEAR_REVIEW, PLATFORM_YEAR, MY_REFERRALS }));
+
+async function authGet(path: string, token: string) {
+  const res = await fetch(`${API_URL}${path}`, { headers: { Accept: "application/json", Authorization: `Bearer ${token}` } });
+  if (!res.ok) throw new Error(`HTTP ${res.status}`);
+  return res.json();
+}
+
+function applyReview(target: { player: any; recruiter: any }, r: any) {
+  if (r?.player) {
+    Object.assign(target.player, {
+      visits: r.player.visits ?? 0,
+      impressions: r.player.impressions ?? 0,
+      recruiterViewers: r.player.recruiterViewers ?? 0,
+      topCountries: (r.player.topCountries ?? []).map((c: any) => c.country),
+      interest: r.player.interest ?? 0,
+      proposals: r.player.proposals ?? 0,
+      applications: r.player.applications ?? 0,
+      topPercent: r.player.topPercent ?? null,
+      bestMonth: r.player.bestMonth ?? undefined,
+    });
+  }
+  if (r?.recruiter) Object.assign(target.recruiter, r.recruiter);
+}
+
+export async function loadLiveGrowth(token: string): Promise<boolean> {
+  const [month, year, refs] = await Promise.allSettled([authGet("/year-in-review/month/me", token), authGet("/year-in-review/me", token), authGet("/referrals/me", token)]);
+  if (month.status === "fulfilled") applyReview(MONTH_REVIEW, month.value);
+  if (year.status === "fulfilled") {
+    applyReview(YEAR_REVIEW, year.value);
+    if (year.value?.platform) Object.assign(PLATFORM_YEAR, year.value.platform);
+  }
+  if (refs.status === "fulfilled" && refs.value?.code) {
+    const r = refs.value;
+    MY_REFERRALS.code = r.code;
+    MY_REFERRALS.totals = { invited: r.totals?.invited ?? 0, subscribed: r.totals?.subscribed ?? 0, freeMonths: r.totals?.freeMonths ?? 0 };
+    MY_REFERRALS.items = (r.items ?? []).map((i: any) => ({
+      name: i.name,
+      status: (["REGISTERED", "CONVERTED", "REWARD_PENDING", "REWARDED"].includes(i.status) ? i.status : "REGISTERED") as any,
+      daysAgo: Math.max(0, Math.round((Date.now() - new Date(i.createdAt).getTime()) / 86400000)),
+    }));
+  }
+  return [month, year, refs].some((x) => x.status === "fulfilled");
+}
+
+export function restoreMockGrowth() {
+  Object.assign(MONTH_REVIEW.player, MOCK_GROWTH.MONTH_REVIEW.player);
+  Object.assign(MONTH_REVIEW.recruiter, MOCK_GROWTH.MONTH_REVIEW.recruiter);
+  Object.assign(YEAR_REVIEW.player, MOCK_GROWTH.YEAR_REVIEW.player);
+  Object.assign(YEAR_REVIEW.recruiter, MOCK_GROWTH.YEAR_REVIEW.recruiter);
+  Object.assign(PLATFORM_YEAR, MOCK_GROWTH.PLATFORM_YEAR);
+  Object.assign(MY_REFERRALS, JSON.parse(JSON.stringify(MOCK_GROWTH.MY_REFERRALS)));
 }

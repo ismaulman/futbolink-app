@@ -33,6 +33,7 @@ type Props = {
   live?: boolean;
   userId?: string;
   onOpenUser?: (u: SearchUser) => void;
+  initialTab?: "people" | "pages" | "rep";
   repAgentId: string | null;
   repRequests: RepRequest[];
   onBack: () => void;
@@ -60,11 +61,11 @@ const leagueOfPlayer = (p: Player) => {
 
 type Sheet = { key: "position" | "puesto" | "country" | "league"; title: string; options: { value: string; label: string }[] } | null;
 
-export default function SearchScreen({ mode, live, userId, onOpenUser, repAgentId, repRequests, onBack, onOpenPlayer, onOpenClub, onOpenLeague, onOpenRepresentation, onAdvanced }: Props) {
+export default function SearchScreen({ mode, live, userId, onOpenUser, initialTab, repAgentId, repRequests, onBack, onOpenPlayer, onOpenClub, onOpenLeague, onOpenRepresentation, onAdvanced }: Props) {
   const { t } = useTranslation();
   const insets = useSafeAreaInsets();
   const [query, setQuery] = useState("");
-  const [tab, setTab] = useState<Tab>("people");
+  const [tab, setTab] = useState<Tab>(initialTab ?? "people");
   const [pageKind, setPageKind] = useState<PageKind>("all");
   const [f, setF] = useState({ position: ANY, puesto: ANY, country: ANY, league: ANY });
   const [sheet, setSheet] = useState<Sheet>(null);

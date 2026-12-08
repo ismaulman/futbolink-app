@@ -12,7 +12,7 @@ import Celebration, { CelebrationData } from "./src/components/Celebration";
 import { Alert, BackHandler, PanResponder, StyleSheet, View } from "react-native";
 import * as api from "./src/api";
 import * as ScreenOrientation from "expo-screen-orientation";
-import { findClubByName, loadLiveOrgs, restoreMockOrgs } from "./src/liveData";
+import { findClubByName, loadLiveGrowth, loadLiveOrgs, restoreMockGrowth, restoreMockOrgs } from "./src/liveData";
 import Animated, { FadeIn, SlideInLeft, SlideInRight } from "react-native-reanimated";
 import { feedback, haptic } from "./src/ui/feedback";
 import { SafeAreaProvider, SafeAreaView } from "react-native-safe-area-context";
@@ -123,6 +123,7 @@ export default function App() {
   const detailLoaded = useRef<Set<string>>(new Set());
   const [, setOrgsTick] = useState(0);
   const [countryStart, setCountryStart] = useState<string | null>(null);
+  const [searchTab, setSearchTab] = useState<"people" | "pages" | "rep">("people");
   const [ownSeasons, setOwnSeasons] = useState<Season[]>([]);
   const [ownAgent, setOwnAgent] = useState<{ name: string; imgUrl: string | null; url: string } | null>(null);
   const [editingOfferId, setEditingOfferId] = useState<string | null>(null);
@@ -256,6 +257,14 @@ export default function App() {
       .catch(() => {});
 
   // Abrir a alguien del buscador real: su perfil con los datos de la web.
+  // Representación: con sesión real se usan las agencias reales (pestaña del buscador).
+  const openRepresentation = () => {
+    if (session) {
+      setSearchTab("rep");
+      setOverlay("search");
+    } else setOverlay("representation");
+  };
+
   const openSearchUser = (su: api.SearchUser) => {
     const v = api.viewFromSearch(su, t("career.present"));
     setSelectedPlayerView(v);
@@ -362,6 +371,7 @@ export default function App() {
   const logout = () => {
     api.logout();
     restoreMockOrgs();
+    restoreMockGrowth();
     setOwnSeasons([]);
     setOwnAgent(null);
     setAppStatuses({});
@@ -476,6 +486,12 @@ export default function App() {
       .fetchThreads()
       .then((list) => alive && setThreads(list))
       .catch(() => {});
+    // Tu mes, Tu año e Invitar: números reales de la web.
+    const tk = api.getToken();
+    if (tk)
+      loadLiveGrowth(tk)
+        .then((ok) => alive && ok && setOrgsTick((n) => n + 1))
+        .catch(() => {});
     // Lo secundario se carga un poco después, para que la app responda enseguida.
     const later = setTimeout(() => {
       loadLiveOrgs()
@@ -564,6 +580,13 @@ export default function App() {
               setUser(next);
               if (live) {
                 setSession({ userId: live.userId });
+                // Plan y verificación reales (en la web "Amateur" es el plan gratis).
+                const sub = String(live.raw?.subscriptionType ?? "Amateur").toLowerCase();
+                setPlans((p) => ({
+                  ...p,
+                  visibility: sub.startsWith("semi") ? "semiprofesional" : sub.startsWith("pro") || sub.startsWith("elite") ? "profesional" : "free",
+                }));
+                if (live.raw?.trajectoryVerifiedAt) setVerification("verified");
                 // Perfil real: se arranca vacío y se completa con lo que tiene en la web.
                 setProfile({
                   ...INITIAL_PROFILE,
@@ -917,6 +940,12 @@ export default function App() {
         onSave={(name, next) => {
           setUser({ ...user, name });
           setProfile(next);
+          // Con sesión real, se guarda en la web.
+          if (session)
+            api
+              .saveProfile(session.userId, user.role, name, next)
+              .then((saved) => setProfile((cur) => ({ ...cur, photoUri: saved.photoUri, extraPhotos: saved.extraPhotos, hasPhoto: saved.hasPhoto })))
+              .catch((e: Error) => Alert.alert(t("api.saveError"), e.message));
         }}
       />
     );
@@ -1017,6 +1046,7 @@ export default function App() {
   } else if (overlay === "search") {
     content = (
       <SearchScreen
+        initialTab={searchTab}
         live={!!session}
         userId={session?.userId}
         onOpenUser={openSearchUser}
@@ -1027,7 +1057,7 @@ export default function App() {
         onOpenPlayer={setSelectedPlayer}
         onOpenClub={setSelectedClub}
         onOpenLeague={setSelectedLeague}
-        onOpenRepresentation={() => setOverlay("representation")}
+        onOpenRepresentation={openRepresentation}
         onAdvanced={(q) => {
           setBuscarQuery(q);
           setOverlay(null);
@@ -1171,6 +1201,14 @@ export default function App() {
         onOpenMyOffer={openOfferCandidates}
         onPublish={() => setOverlay("publish")}
         onOpenTryouts={user.role !== "agency" ? () => setOverlay("tryouts") : undefined}
+        onSearchPlayers={
+          canRecruit
+            ? () => {
+                setBuscarQuery("");
+                changeTab("buscar");
+              }
+            : undefined
+        }
         onOpenReview={() => setOverlay("review")}
       />
     );
@@ -1280,7 +1318,7 @@ export default function App() {
         onVerify={() => setOverlay("verification")}
         onOpenPages={user.role !== "player" ? () => setOverlay("pages") : undefined}
         onOpenCV={user.role !== "agency" ? () => setOverlay("cv") : undefined}
-        onOpenRepresentation={user.role === "player" ? () => setOverlay("representation") : undefined}
+        onOpenRepresentation={user.role === "player" ? openRepresentation : undefined}
         extraTools={[
           { key: "review", icon: "stats-chart-outline", title: t("review.open"), meta: t("review.openDesc"), onPress: () => setOverlay("review") },
           { key: "invite", icon: "gift-outline", title: t("invite.open"), meta: t("invite.openDesc"), onPress: () => setOverlay("invite") },
@@ -1300,7 +1338,11 @@ export default function App() {
               photoUri={profile.photoUri}
               name={user.name}
               onAvatar={() => changeTab("perfil")}
-              onSearch={() => setOverlay("search")}
+              onSearch={() => {
+                setSearchTab("people");
+                setOverlay("search");
+              }}
+              searchLabel={canRecruit ? t("top.searchRecruit") : t("top.searchSeeker")}
               onMessages={() => {
                 setSelectedOffer(null);
                 setSelectedPlayer(null);

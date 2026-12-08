@@ -1527,5 +1527,10 @@
   "bs.apply": "Show results",
   "gs.noOwner": "This agency has no admin on FutboLink yet.",
   "rep.sendError": "Request couldn't be sent",
-  "tabs.publish": "Post"
+  "tabs.publish": "Post",
+  "top.searchRecruit": "Search players…",
+  "top.searchSeeker": "Search people, clubs…",
+  "home.searchPlayers": "Search players",
+  "home.searchPlayersHint": "Position, age, league, no agent and more",
+  "api.saveError": "Changes couldn't be saved to FutboLink"
 }

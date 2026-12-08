@@ -16,10 +16,11 @@ type Props = {
   unreadCount: number;
   onNotifications: () => void;
   notificationCount: number;
+  searchLabel?: string;
 };
 
 // Barra superior estilo LinkedIn: avatar, buscador y mensajes.
-export default function TopBar({ initials, name, photoUri, onAvatar, onSearch, onMessages, unreadCount, onNotifications, notificationCount }: Props) {
+export default function TopBar({ initials, name, photoUri, onAvatar, onSearch, onMessages, unreadCount, onNotifications, notificationCount, searchLabel }: Props) {
   const { t } = useTranslation();
   return (
     <View style={styles.bar}>
@@ -29,7 +30,7 @@ export default function TopBar({ initials, name, photoUri, onAvatar, onSearch, o
 
       <PressableScale onPress={onSearch} style={styles.search}>
         <Ionicons name="search-outline" size={16} color={COLORS.muted} />
-        <Text style={styles.searchText}>{t("top.search")}</Text>
+        <Text style={styles.searchText} numberOfLines={1}>{searchLabel ?? t("top.search")}</Text>
       </PressableScale>
 
       <PressableScale onPress={onNotifications} hitSlop={10} accessibilityLabel={t("notif.title")}>

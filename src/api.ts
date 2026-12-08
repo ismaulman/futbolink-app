@@ -16,6 +16,7 @@ export const setToken = (t: string | null) => {
   token = t;
 };
 export const hasSession = () => !!token;
+export const getToken = () => token;
 
 export class ApiError extends Error {
   status: number;
@@ -150,6 +151,11 @@ export function profileFromApi(u: any): Partial<Profile> {
     bodyStructure: u.bodyStructure ?? "",
     cvName: u.cv ? "CV.pdf" : "",
     region: u.regionActual ?? "",
+    socials: (u.socialMedia && typeof u.socialMedia === "object" ? u.socialMedia : {}) as Profile["socials"],
+    availability: (["IMMEDIATE", "OPEN_TO_OFFERS", "FROM_DATE", "UNDER_CONTRACT_UNTIL"].includes(u.availability?.type) ? u.availability.type : "") as Profile["availability"],
+    availabilityDate: isoToDmy(u.availability?.date),
+    salary: u.expectedSalary ?? "",
+    markets: Array.isArray(u.interestedMarkets) ? u.interestedMarkets.map((m: any) => m.country).filter(Boolean) : [],
   };
 }
 
@@ -455,4 +461,79 @@ export function viewFromSearch(su: SearchUser, presentLabel: string): PlayerView
 // Pedir representación a una agencia desde el buscador (como la web).
 export async function requestRepresentation(userId: string, recruiterId: string, message?: string) {
   return request("POST", `/user/${userId}/representation-request-from-player`, { recruiterId, message: message || undefined });
+}
+
+// ---------------------------------------------------------------- guardar perfil (PUT /user/:id, como la web)
+const dmyToIso = (v: string) => {
+  const m = v.match(/^(\d{2})\/(\d{2})\/(\d{4})$/);
+  return m ? `${m[3]}-${m[2]}-${m[1]}` : undefined;
+};
+const myToIso = (v: string) => {
+  const m = v.match(/^(\d{1,2})\/(\d{4})$/);
+  return m ? `${m[2]}-${m[1].padStart(2, "0")}-01` : null;
+};
+const isRemote = (u: string) => /^https?:\/\//.test(u);
+
+// Sube una imagen elegida en el teléfono y devuelve su dirección en la web.
+export async function uploadImage(localUri: string): Promise<string> {
+  const name = localUri.split("/").pop() || "foto.jpg";
+  const ext = name.split(".").pop()?.toLowerCase() ?? "jpg";
+  const form = new FormData();
+  form.append("file", { uri: localUri, name, type: ext === "png" ? "image/png" : "image/jpeg" } as any);
+  const res = await fetch(`${API_URL}/upload/image?folder=images`, {
+    method: "POST",
+    headers: token ? { Authorization: `Bearer ${token}` } : undefined,
+    body: form,
+  });
+  if (!res.ok) throw new ApiError(res.status, `upload ${res.status}`);
+  const data = await res.json();
+  return data.url;
+}
+
+export async function saveProfile(userId: string, role: Role, fullName: string, p: Profile): Promise<Profile> {
+  // Fotos nuevas: se suben primero.
+  let photoUri = p.photoUri;
+  if (photoUri && !isRemote(photoUri)) photoUri = await uploadImage(photoUri);
+  const extraPhotos: string[] = [];
+  for (const u of p.extraPhotos) extraPhotos.push(isRemote(u) ? u : await uploadImage(u));
+
+  const [first, ...rest] = fullName.trim().split(/\s+/);
+  const body: Record<string, unknown> = {
+    ...(role === "agency" ? { nameAgency: fullName.trim() } : { name: first, lastname: rest.join(" ") }),
+    imgUrl: photoUri || undefined,
+    nationality: p.nationality || undefined,
+    secondNationality: p.secondNationality || null,
+    location: p.location || undefined,
+    regionActual: p.region || null,
+    primaryPosition: p.position || undefined,
+    secondaryPosition: p.secondaryPosition || null,
+    skillfulFoot: p.foot || undefined,
+    height: p.heightCm ? Number(p.heightCm) : undefined,
+    weight: p.weightKg ? Number(p.weightKg) : undefined,
+    birthday: dmyToIso(p.birthday),
+    genre: p.gender || undefined,
+    pasaporteUe: p.euPassport === null ? undefined : p.euPassport ? "Si" : "No",
+    languages: p.languages,
+    videoUrls: p.videoUrls,
+    photoUrls: extraPhotos,
+    bodyStructure: p.bodyStructure || undefined,
+    socialMedia: p.socials,
+    phone: p.phone || undefined,
+    expectedSalary: p.salary || null,
+    interestedMarkets: p.markets.map((country) => ({ country })),
+    availability: p.availability ? { type: p.availability, date: dmyToIso(p.availabilityDate) } : null,
+    trayectorias: p.career.map((c) => ({
+      club: c.club,
+      nacionalidadTrayectoria: c.country || undefined,
+      liga: c.league || undefined,
+      fechaInicio: myToIso(c.start),
+      fechaFinalizacion: c.end ? myToIso(c.end) : null,
+      categoriaEquipo: c.category || undefined,
+      nivelCompetencia: c.level || undefined,
+      logros: c.achievements || undefined,
+    })),
+  };
+  for (const k of Object.keys(body)) if (body[k] === undefined) delete body[k];
+  await request("PUT", `/user/${userId}`, body);
+  return { ...p, photoUri, extraPhotos, hasPhoto: !!photoUri };
 }

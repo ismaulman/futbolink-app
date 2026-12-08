@@ -1527,5 +1527,10 @@
   "bs.apply": "Ver resultados",
   "gs.noOwner": "Esta agência ainda não tem administrador.",
   "rep.sendError": "Não foi possível enviar",
-  "tabs.publish": "Publicar"
+  "tabs.publish": "Publicar",
+  "top.searchRecruit": "Buscar jogadores…",
+  "top.searchSeeker": "Buscar pessoas, clubes…",
+  "home.searchPlayers": "Buscar jogadores",
+  "home.searchPlayersHint": "Posição, idade, liga, sem empresário e mais",
+  "api.saveError": "Não foi possível salvar as alterações"
 }

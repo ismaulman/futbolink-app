@@ -53,7 +53,8 @@ export default function TabBar({ active, onChange, showPanel }: Props) {
   const tabs = TABS.filter((tab) => (showPanel ? tab.key !== "explorar" : tab.key !== "panel" && tab.key !== "publicar"));
   const [width, setWidth] = useState(0);
   const tabW = width / tabs.length;
-  const index = Math.max(0, tabs.findIndex((tab) => tab.key === active));
+  const found = tabs.findIndex((tab) => tab.key === active);
+  const index = Math.max(0, found);
   const x = useSharedValue(0);
 
   useEffect(() => {
@@ -64,7 +65,7 @@ export default function TabBar({ active, onChange, showPanel }: Props) {
 
   const inner = (
     <View style={styles.row} onLayout={(e) => setWidth(e.nativeEvent.layout.width)}>
-      {tabW > 0 && (
+      {tabW > 0 && found >= 0 && (
         <Animated.View style={[styles.pillWrap, { width: tabW }, pill]} pointerEvents="none">
           <View style={styles.pill} />
         </Animated.View>
