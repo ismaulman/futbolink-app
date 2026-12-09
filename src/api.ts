@@ -1229,3 +1229,58 @@ export async function fetchMyProposals(tr: (k: string, o?: Record<string, unknow
       } as import("./proposals").SentProposal;
     });
 }
+
+// ---------------------------------------------------------------- Recruit Match (/recruit-match, como la web)
+export const SALARY_RANGES: { value: string; label: string }[] = [
+  { value: "LT_250", label: "< €250" },
+  { value: "R_250_500", label: "€250 - €500" },
+  { value: "R_500_750", label: "€500 - €750" },
+  { value: "R_750_1000", label: "€750 - €1.000" },
+  { value: "R_1000_1500", label: "€1.000 - €1.500" },
+  { value: "R_1500_2000", label: "€1.500 - €2.000" },
+  { value: "R_2000_3000", label: "€2.000 - €3.000" },
+  { value: "R_3000_5000", label: "€3.000 - €5.000" },
+  { value: "GT_5000", label: "€5.000 - €10.000" },
+  { value: "R_10000_25000", label: "€10.000 - €25.000" },
+  { value: "GT_25000", label: "> €25.000" },
+];
+export type MatchQuery = {
+  position: string;
+  profileKind: "FOOTBALLER" | "STAFF";
+  minAge?: number;
+  maxAge?: number;
+  citizenshipMode?: string;
+  leagueLevel?: number;
+  availabilityType?: string;
+  budgetMax?: string;
+  offset?: number;
+};
+export type MatchRow = {
+  user: SearchUser;
+  score: number | null;
+  breakdown: { key: string; status: "match" | "partial" | "miss" | "unknown"; points: number; weight: number }[];
+  league: string;
+};
+export type MatchResponse = { rows: MatchRow[]; total: number; locked: boolean };
+const matchRows = (r: any): MatchResponse => ({
+  total: Number(r?.total ?? 0),
+  locked: !!r?.compatibilityLocked,
+  rows: (Array.isArray(r?.results) ? r.results : [])
+    .filter((x: any) => x?.player?.id)
+    .map((x: any) => ({
+      user: searchUserFrom(x.player),
+      score: typeof x.score === "number" ? x.score : null,
+      breakdown: Array.isArray(x.breakdown) ? x.breakdown : [],
+      league: [x.player.currentLeagueName, x.player.currentLeagueCountry].filter(Boolean).join(" · "),
+    })),
+});
+export async function matchSearch(q: MatchQuery): Promise<MatchResponse> {
+  const qs = Object.entries({ ...q, limit: 20, source: "MANUAL" })
+    .filter(([, v]) => v !== undefined && v !== "" && v !== null)
+    .map(([k, v]) => `${k}=${encodeURIComponent(String(v))}`)
+    .join("&");
+  return matchRows(await request<any>("GET", `/recruit-match/search?${qs}`));
+}
+export async function matchFeatured(kind: "FOOTBALLER" | "STAFF"): Promise<MatchResponse> {
+  return matchRows(await request<any>("GET", `/recruit-match/featured?profileKind=${kind}`));
+}

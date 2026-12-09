@@ -74,6 +74,7 @@ import OrgPageScreen from "./src/screens/OrgPageScreen";
 import OrgPagesScreen from "./src/screens/OrgPagesScreen";
 import PlanScreen from "./src/screens/PlanScreen";
 import VerificationScreen from "./src/screens/VerificationScreen";
+import LiveMatchScreen from "./src/screens/LiveMatchScreen";
 import SendProposalSheet from "./src/components/SendProposalSheet";
 import PlayerRepresentationScreen from "./src/screens/PlayerRepresentationScreen";
 import CandidatesBoardScreen from "./src/screens/CandidatesBoardScreen";
@@ -1151,7 +1152,11 @@ export default function App() {
       />
     );
   } else if (overlay === "match") {
-    content = <MatchScreen onOpenPlayer={setSelectedPlayer} onBack={() => setOverlay(null)} />;
+    content = session ? (
+      <LiveMatchScreen onOpenUser={openSearchUser} onBack={() => setOverlay(null)} />
+    ) : (
+      <MatchScreen onOpenPlayer={setSelectedPlayer} onBack={() => setOverlay(null)} />
+    );
   } else if (overlay === "folders") {
     content = (
       <FoldersScreen
