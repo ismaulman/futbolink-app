@@ -1674,3 +1674,149 @@ export async function fetchCompareData(id: string, scout: boolean): Promise<Comp
     reportScores: scores,
   };
 }
+
+// ---------------------------------------------------------------- agencia: crear / editar un jugador de la cartera
+// (POST/PUT /user/:agencyId/portfolio/player, el mismo formulario que la web)
+export type PortfolioPlayerForm = {
+  kind: "player" | "staff";
+  name: string;
+  lastname: string;
+  email: string;
+  sendInvitation: boolean;
+  genre: string;
+  birthday: string; // "DD/MM/AAAA"
+  phone: string;
+  nationality: string;
+  secondNationality: string;
+  secondNationalityEuPassport: boolean;
+  pasaporteUe: string; // "Si" | "No" | ""
+  residence: string; // ubicacionActual
+  puesto: string; // rol de staff
+  primaryPosition: string;
+  secondaryPosition: string;
+  skillfulFoot: string;
+  height: string;
+  weight: string;
+  imgUrl: string;
+  videos: string[];
+  photos: string[];
+  social: Record<string, string>;
+  career: import("./career").CareerEntry[];
+};
+export const EMPTY_PORTFOLIO_FORM: PortfolioPlayerForm = {
+  kind: "player",
+  name: "",
+  lastname: "",
+  email: "",
+  sendInvitation: true,
+  genre: "",
+  birthday: "",
+  phone: "",
+  nationality: "",
+  secondNationality: "",
+  secondNationalityEuPassport: false,
+  pasaporteUe: "",
+  residence: "",
+  puesto: "",
+  primaryPosition: "",
+  secondaryPosition: "",
+  skillfulFoot: "",
+  height: "",
+  weight: "",
+  imgUrl: "",
+  videos: [],
+  photos: [],
+  social: {},
+  career: [],
+};
+export function portfolioFormFrom(u: any): PortfolioPlayerForm {
+  const puesto = String(u.puesto ?? "");
+  const staff = !!puesto && puesto.toLowerCase() !== "jugador";
+  return {
+    ...EMPTY_PORTFOLIO_FORM,
+    kind: staff ? "staff" : "player",
+    name: u.name ?? "",
+    lastname: u.lastname ?? "",
+    email: u.email ?? "",
+    genre: u.genre ?? "",
+    birthday: isoToDmy(u.birthday),
+    phone: u.phone ?? "",
+    nationality: u.nationality ?? "",
+    secondNationality: u.secondNationality ?? "",
+    secondNationalityEuPassport: !!u.secondNationalityEuPassport,
+    pasaporteUe: u.pasaporteUe ?? "",
+    residence: u.ubicacionActual ?? "",
+    puesto: staff ? puesto : "",
+    primaryPosition: u.primaryPosition ?? "",
+    secondaryPosition: u.secondaryPosition ?? "",
+    skillfulFoot: u.skillfulFoot ?? "",
+    height: u.height ? String(u.height) : "",
+    weight: u.weight ? String(u.weight) : "",
+    imgUrl: u.imgUrl ?? "",
+    videos: Array.isArray(u.videoUrls) ? u.videoUrls.filter(Boolean) : [],
+    photos: Array.isArray(u.photoUrls) ? u.photoUrls.filter(Boolean) : [],
+    social: u.socialMedia && typeof u.socialMedia === "object" ? u.socialMedia : {},
+    career: profileFromApi(u).career ?? [],
+  };
+}
+export const ageFromDmy = (v: string): number | undefined => {
+  const iso = dmyToIso(v);
+  if (!iso) return undefined;
+  const b = new Date(`${iso}T12:00:00`);
+  if (Number.isNaN(+b)) return undefined;
+  const now = new Date();
+  let a = now.getFullYear() - b.getFullYear();
+  if (now.getMonth() < b.getMonth() || (now.getMonth() === b.getMonth() && now.getDate() < b.getDate())) a--;
+  return a;
+};
+export async function savePortfolioPlayer(agencyId: string, f: PortfolioPlayerForm, playerId?: string): Promise<any> {
+  const body: Record<string, any> = { name: f.name.trim(), lastname: f.lastname.trim() };
+  if (!playerId) {
+    body.sendInvitation = f.sendInvitation;
+    if (f.email.trim()) body.email = f.email.trim().toLowerCase();
+  }
+  const text: Record<string, string> = {
+    genre: f.genre,
+    phone: f.phone,
+    nationality: f.nationality,
+    secondNationality: f.secondNationality,
+    pasaporteUe: f.pasaporteUe,
+    ubicacionActual: f.residence,
+    puesto: f.kind === "player" ? "Jugador" : f.puesto,
+    primaryPosition: f.kind === "player" ? f.primaryPosition : "",
+    secondaryPosition: f.kind === "player" ? f.secondaryPosition : "",
+    skillfulFoot: f.kind === "player" ? f.skillfulFoot : "",
+  };
+  for (const [k, v] of Object.entries(text)) if (v.trim()) body[k] = v.trim();
+  // La foto: si es del teléfono, se sube primero.
+  if (f.imgUrl) body.imgUrl = /^https?:\/\//.test(f.imgUrl) ? f.imgUrl : await uploadImage(f.imgUrl);
+  if (f.height) body.height = Number(f.height);
+  if (f.weight) body.weight = Number(f.weight);
+  if (f.secondNationalityEuPassport) body.secondNationalityEuPassport = true;
+  const iso = dmyToIso(f.birthday);
+  if (iso) {
+    body.birthday = iso;
+    const age = ageFromDmy(f.birthday);
+    if (age !== undefined) body.age = age;
+  }
+  const videos = f.videos.map((v) => v.trim()).filter(Boolean);
+  if (videos.length) body.videoUrls = videos;
+  const photos: string[] = [];
+  for (const ph of f.photos.filter(Boolean)) photos.push(/^https?:\/\//.test(ph) ? ph : await uploadImage(ph));
+  if (photos.length) body.photoUrls = photos;
+  const social = Object.fromEntries(Object.entries(f.social).filter(([, v]) => typeof v === "string" && v.trim()).map(([k, v]) => [k, v.trim()]));
+  if (Object.keys(social).length) body.socialMedia = social;
+  if (f.career.length)
+    body.trayectorias = f.career.map((c) => ({
+      club: c.club,
+      nacionalidadTrayectoria: c.country || undefined,
+      liga: c.league || undefined,
+      fechaInicio: myToIso(c.start) ?? undefined,
+      fechaFinalizacion: c.end ? (myToIso(c.end) ?? undefined) : undefined,
+      categoriaEquipo: c.category || undefined,
+      nivelCompetencia: c.level || undefined,
+      logros: c.achievements || undefined,
+    }));
+  const base = `/user/${encodeURIComponent(agencyId)}/portfolio/player`;
+  return playerId ? request<any>("PUT", `${base}/${encodeURIComponent(playerId)}`, body) : request<any>("POST", base, body);
+}

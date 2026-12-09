@@ -10,6 +10,8 @@ import Crest from "../components/Crest";
 import Flag from "../components/Flag";
 import { abbrOf } from "../components/PositionField";
 import ScreenHeader from "../components/ScreenHeader";
+import PortfolioPlayerWizard from "./PortfolioPlayerWizard";
+import Button from "../ui/Button";
 import { Offer } from "../data";
 import { tc } from "../i18n";
 import { timeAgo } from "../i18n/format";
@@ -24,6 +26,8 @@ type Props = {
   onOpenUser: (user: api.SearchUser) => void;
   onOpenUserId: (id: string) => void;
   onBack: () => void;
+  agencyEmail?: string;
+  onWizardChange?: (open: boolean) => void; // para esconder la barra de abajo mientras se carga un jugador
 };
 
 type Situation = "all" | "club" | "free";
@@ -32,7 +36,7 @@ const REASONS = ["DOES_NOT_FIT", "NOT_NOW", "NOT_INTERESTED", "OTHER"];
 
 // Cartera de la agencia con datos reales: sus jugadores (como "Gestión de portafolio" de la web)
 // y la bandeja de representación (pedidos recibidos y enviados).
-export default function AgencyPortfolioScreen({ myId, offers, initialTab = "players", onOpenUser, onOpenUserId, onBack }: Props) {
+export default function AgencyPortfolioScreen({ myId, offers, initialTab = "players", onOpenUser, onOpenUserId, onBack, agencyEmail, onWizardChange }: Props) {
   const { t, i18n } = useTranslation();
   const [tab, setTab] = useState<"players" | "rep">(initialTab);
   const [players, setPlayers] = useState<api.PortfolioPlayerLive[] | null>(null);
@@ -45,6 +49,13 @@ export default function AgencyPortfolioScreen({ myId, offers, initialTab = "play
   const [busy, setBusy] = useState<string | null>(null);
   const [rejecting, setRejecting] = useState<api.RepRequestLive | null>(null);
   const [applyFor, setApplyFor] = useState<api.PortfolioPlayerLive | null>(null);
+  // Alta o edición de un jugador de la cartera (null = cerrado; "new" = alta).
+  const [wizard, setWizard] = useState<api.PortfolioPlayerLive | "new" | null>(null);
+  const wizardOpen = !!wizard;
+  useEffect(() => {
+    onWizardChange?.(wizardOpen);
+  }, [wizardOpen]);
+  useEffect(() => () => onWizardChange?.(false), []);
 
   const load = useCallback(async () => {
     const [p, r] = await Promise.all([
@@ -123,6 +134,21 @@ export default function AgencyPortfolioScreen({ myId, offers, initialTab = "play
       : t("pf.contractUntil", { date: d.toLocaleDateString(i18n.language, { month: "short", year: "numeric" }) });
   };
 
+  if (wizard) {
+    return (
+      <PortfolioPlayerWizard
+        agencyId={myId}
+        agencyEmail={agencyEmail}
+        player={wizard === "new" ? null : wizard}
+        onClose={() => setWizard(null)}
+        onSaved={() => {
+          setWizard(null);
+          load();
+        }}
+      />
+    );
+  }
+
   return (
     <View style={styles.screen}>
       <ScreenHeader title={t("pf.title")} onBack={onBack} />
@@ -154,6 +180,7 @@ export default function AgencyPortfolioScreen({ myId, offers, initialTab = "play
           <ActivityIndicator color={COLORS.primary} style={{ marginTop: 40 }} />
         ) : tab === "players" ? (
           <Animated.View entering={FadeIn}>
+            <Button title={t("ap.addPlayer")} icon="person-add-outline" size="md" onPress={() => (haptic.tap(), setWizard("new"))} style={{ marginBottom: 14 }} />
             <View style={styles.kpis}>
               <Kpi value={players.length} label={t("pf.metricPlayers")} />
               <Kpi value={withClub} label={t("pf.withClub")} />
@@ -245,6 +272,7 @@ export default function AgencyPortfolioScreen({ myId, offers, initialTab = "play
 
                   <View style={styles.actions}>
                     <Action icon="person-outline" label={t("pf.viewProfile")} onPress={() => onOpenUser(p.user)} />
+                    {!p.claimed && <Action icon="create-outline" label={t("ap.edit")} onPress={() => setWizard(p)} />}
                     <Action icon="paper-plane-outline" label={t("pf.apply")} onPress={() => setApplyFor(p)} />
                     <Action icon="trash-outline" label={t("pf.remove")} danger onPress={() => remove(p)} />
                   </View>
