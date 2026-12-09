@@ -32,6 +32,8 @@ export type User = {
   nationality?: string;
   // Cuerpo técnico: qué quiere hacer en FutboLink (como searchIntent de la web).
   intent?: "JOB" | "RECRUIT" | "BOTH";
+  // Administrador de FutboLink (role ADMIN en la web): ve el panel de admin.
+  admin?: boolean;
 };
 
 export type OfferType = "player" | "staff";

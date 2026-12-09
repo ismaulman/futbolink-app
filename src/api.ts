@@ -83,7 +83,7 @@ export async function login(email: string, password: string, captchaToken: strin
   const raw = await request<any>("GET", `/user/${payload.id}`);
   const user = userFromApi(raw, payload);
   // Lo que busca el staff (trabajo / reclutar / ambas) viene de onboarding-status, como en el Mercado de la web.
-  if (user.role === "staff") {
+  if (user.role === "staff" && !user.admin) {
     const st = await request<any>("GET", "/user/onboarding-status").catch(() => null);
     const i = st?.intent;
     user.intent = i === "JOB" || i === "RECRUIT" || i === "BOTH" ? i : user.intent;
@@ -99,6 +99,8 @@ export function logout() {
 // RECRUITER = agencia / club.
 function roleFrom(role: string, puesto: string | null): Role {
   if (role === "RECRUITER") return "agency";
+  // El admin entra como staff que recluta (busca, publica, panel) y además tiene su panel de admin.
+  if (role === "ADMIN") return "staff";
   const p = (puesto ?? "").toLowerCase();
   return p === "" || p === "jugador" ? "player" : "staff";
 }
@@ -107,7 +109,17 @@ function userFromApi(u: any, payload: JwtPayload): User {
   const role = roleFrom(payload.role, payload.puesto);
   const name = role === "agency" && u.nameAgency ? u.nameAgency : [u.name, u.lastname].filter(Boolean).join(" ");
   const intent = u.searchIntent === "JOB" || u.searchIntent === "RECRUIT" || u.searchIntent === "BOTH" ? u.searchIntent : undefined;
-  return { name: name || u.email, email: u.email ?? "", role, puesto: payload.puesto ?? undefined, phone: u.phone ?? undefined, nationality: u.nationality ?? undefined, intent };
+  const admin = payload.role === "ADMIN" || u.role === "ADMIN";
+  return {
+    name: name || u.email,
+    email: u.email ?? "",
+    role,
+    puesto: payload.puesto ?? undefined,
+    phone: u.phone ?? undefined,
+    nationality: u.nationality ?? undefined,
+    intent: admin ? "RECRUIT" : intent,
+    admin: admin || undefined,
+  };
 }
 
 // "1998-03-21" → "21/03/1998"
@@ -1819,4 +1831,67 @@ export async function savePortfolioPlayer(agencyId: string, f: PortfolioPlayerFo
     }));
   const base = `/user/${encodeURIComponent(agencyId)}/portfolio/player`;
   return playerId ? request<any>("PUT", `${base}/${encodeURIComponent(playerId)}`, body) : request<any>("POST", base, body);
+}
+
+// ---------------------------------------------------------------- admin (panel de admin y CRM de la web)
+export type AttentionItem = { key: string; section: string; panel: "admin" | "crm"; label: string; count: number; tone: "urgent" | "normal" };
+export async function fetchAttention(): Promise<{ total: number; items: AttentionItem[] }> {
+  const r = await request<any>("GET", "/admin-team/attention");
+  return { total: Number(r?.total) || 0, items: Array.isArray(r?.items) ? r.items : [] };
+}
+
+export type CrmTask = {
+  id: string;
+  title: string;
+  notes: string | null;
+  dueDate: string | null;
+  dueTime: string | null;
+  done: boolean;
+  priority: "LOW" | "NORMAL" | "HIGH";
+  pageName: string | null;
+  recruiterName: string | null;
+};
+export async function fetchCrmToday(): Promise<{ today: string; tasks: CrmTask[] }> {
+  const r = await request<any>("GET", "/org-crm/tasks/today");
+  const seen = new Set<string>();
+  return {
+    today: String(r?.today ?? ""),
+    tasks: ((r?.tasks ?? []) as any[]).filter((x) => x?.id && !seen.has(x.id) && (seen.add(x.id), true)),
+  };
+}
+export async function updateCrmTask(id: string, patch: Partial<Pick<CrmTask, "done" | "dueDate">>) {
+  return request<any>("PATCH", `/org-crm/tasks/${id}`, patch);
+}
+
+export type PendingJob = {
+  offer: Offer;
+  tier: "BASIC" | "PREMIUM";
+  createdAt: string;
+  recruiter: { id: string; name: string; email: string; phone: string; img: string | null } | null;
+};
+export async function fetchPendingJobs(salaryOpen: string): Promise<PendingJob[]> {
+  const r = await request<any>("GET", "/jobs/pending");
+  const seen = new Set<string>();
+  return (Array.isArray(r) ? r : [])
+    .filter((j: any) => j?.id && !seen.has(j.id) && (seen.add(j.id), true))
+    .map((j: any) => ({
+      offer: offerFromApi(j, { salaryOpen }),
+      tier: String(j.tier ?? "").toUpperCase() === "PREMIUM" ? "PREMIUM" : "BASIC",
+      createdAt: j.createdAt ?? "",
+      recruiter: j.recruiter
+        ? {
+            id: String(j.recruiter.id ?? ""),
+            name: [j.recruiter.name, j.recruiter.lastname].filter(Boolean).join(" ").trim() || j.recruiter.nameAgency || "",
+            email: j.recruiter.email ?? "",
+            phone: j.recruiter.phone ?? "",
+            img: j.recruiter.imgUrl ?? null,
+          }
+        : null,
+    }));
+}
+export async function approveJob(id: string, tier: "BASIC" | "PREMIUM") {
+  return request("POST", `/jobs/${id}/approve`, { tier });
+}
+export async function rejectJob(id: string) {
+  return request("POST", `/jobs/${id}/reject`);
 }

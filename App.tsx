@@ -97,6 +97,7 @@ import LiveOrgPagesScreen from "./src/screens/LiveOrgPagesScreen";
 import LiveReportsScreen, { ReportTarget } from "./src/screens/LiveReportsScreen";
 import LiveMyClubScreen from "./src/screens/LiveMyClubScreen";
 import LiveCompareScreen from "./src/screens/LiveCompareScreen";
+import AdminScreen from "./src/screens/AdminScreen";
 import FichajesScreen from "./src/screens/FichajesScreen";
 import NoticiasScreen from "./src/screens/NoticiasScreen";
 import PaisesScreen from "./src/screens/PaisesScreen";
@@ -154,7 +155,7 @@ export default function App() {
   const [proposalIds, setProposalIds] = useState<string[]>([]);
   const [proposalFor, setProposalFor] = useState<{ id: string; name: string; imgUrl: string | null } | null>(null);
   const [overlay, setOverlay] = useState<
-    "edit" | "settings" | "messages" | "publish" | "candidates" | "folders" | "portfolio" | "match" | "plan" | "verification" | "pages" | "pageForm" | "pageDetail" | "notifications" | "applications" | "help" | "success" | "cv" | "representation" | "proposals" | "invite" | "review" | "reports" | "compare" | "myClub" | "tryouts" | "guides" | "leagues" | "clubs" | "signings" | "countries" | "news" | "search" | "board" | null
+    "edit" | "settings" | "messages" | "publish" | "candidates" | "folders" | "portfolio" | "match" | "plan" | "verification" | "pages" | "pageForm" | "pageDetail" | "notifications" | "applications" | "help" | "success" | "cv" | "representation" | "proposals" | "invite" | "review" | "reports" | "compare" | "myClub" | "tryouts" | "guides" | "leagues" | "clubs" | "signings" | "countries" | "news" | "search" | "board" | "admin" | null
   >(null);
   const [myOffers, setMyOffers] = useState<MyOffer[]>(INITIAL_MY_OFFERS);
   const [activeOfferId, setActiveOfferId] = useState<string | null>(null);
@@ -184,6 +185,7 @@ export default function App() {
   const [reportPlayerId, setReportPlayerId] = useState<string | null>(null);
   const [reportTarget, setReportTarget] = useState<ReportTarget | null>(null);
   const [matchInitial, setMatchInitial] = useState<api.MatchQuery | null>(null);
+  const [adminCount, setAdminCount] = useState(0);
   const [compareIds, setCompareIds] = useState<string[]>([]);
   const [clubNeeds, setClubNeeds] = useState<ClubNeeds | null>(null);
   const [editStart, setEditStart] = useState<"photo" | null>(null);
@@ -408,6 +410,16 @@ export default function App() {
     if (!session || user?.role !== "agency") return;
     api.fetchPortfolio(session.userId).then((l) => setLivePortfolioCount(l.length)).catch(() => undefined);
   };
+
+  // Admin: total de pendientes (la campanita de la web) para el acceso en Mi panel.
+  const refreshAdminCount = () => {
+    if (!session || !user?.admin) return;
+    api
+      .fetchAttention()
+      .then((r) => setAdminCount(r.total))
+      .catch(() => undefined);
+  };
+  useEffect(refreshAdminCount, [session?.userId, user?.admin]);
 
   const openThread = (thread: Thread) => {
     setThreads((current) =>
@@ -1303,6 +1315,17 @@ export default function App() {
         }}
       />
     );
+  } else if (overlay === "admin" && session && user.admin) {
+    content = (
+      <AdminScreen
+        onOpenOffer={setSelectedOffer}
+        onOpenUser={openUserById}
+        onBack={() => {
+          setOverlay(null);
+          refreshAdminCount();
+        }}
+      />
+    );
   } else if (overlay === "compare" && session) {
     content = (
       <LiveCompareScreen
@@ -1638,6 +1661,7 @@ export default function App() {
         onOpenFolders={() => setOverlay(session ? "board" : "folders")}
         liveBoard={!!session}
         onOpenMatch={() => setOverlay("match")}
+        admin={user.admin && session ? { count: adminCount, onPress: () => setOverlay("admin") } : undefined}
         portfolioCount={user.role === "agency" ? (session ? (livePortfolioCount ?? 0) : portfolio.filter((e) => e.status === "active").length) : undefined}
         onOpenPortfolio={user.role === "agency" ? () => setOverlay("portfolio") : undefined}
         extraTools={[

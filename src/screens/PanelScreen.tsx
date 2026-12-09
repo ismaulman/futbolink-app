@@ -30,6 +30,8 @@ type Props = {
   onOpenMatch: () => void;
   // Herramientas que se suman al final (propuestas, scouting…).
   extraTools?: Tool[];
+  // Solo admin: acceso al panel de admin con lo pendiente.
+  admin?: { count: number; onPress: () => void };
 };
 
 function SheetItem({ icon, label, danger, onPress }: { icon: ComponentProps<typeof Ionicons>["name"]; label: string; danger?: boolean; onPress: () => void }) {
@@ -63,6 +65,7 @@ export default function PanelScreen({
   onOpenPortfolio,
   onOpenMatch,
   extraTools = [],
+  admin,
 }: Props) {
   const { t } = useTranslation();
   const allCandidates = offers.flatMap((o) => o.candidates);
@@ -99,6 +102,26 @@ export default function PanelScreen({
       <View style={styles.titleRow}>
         <Text style={styles.heading}>{t("panel.title")}</Text>
       </View>
+
+      {admin && (
+        <Pressable onPress={admin.onPress} style={({ pressed }) => [styles.adminCard, pressed && { opacity: 0.9 }]}>
+          <View style={styles.adminIcon}>
+            <Ionicons name="shield-checkmark" size={22} color={COLORS.white} />
+          </View>
+          <View style={{ flex: 1 }}>
+            <Text style={styles.adminTitle}>{t("adm.cardTitle")}</Text>
+            <Text style={styles.adminSub} numberOfLines={2}>
+              {t("adm.cardSub")}
+            </Text>
+          </View>
+          {admin.count > 0 && (
+            <View style={styles.adminBadge}>
+              <Text style={styles.adminBadgeText}>{admin.count}</Text>
+            </View>
+          )}
+          <Ionicons name="chevron-forward" size={20} color={COLORS.muted} />
+        </Pressable>
+      )}
 
       <LinearGradient colors={[COLORS.primary, COLORS.brand]} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={styles.stats}>
         <Stat value={unopened} label={t("panel.unopened")} />
@@ -209,6 +232,22 @@ export default function PanelScreen({
 }
 
 const styles = StyleSheet.create({
+  adminCard: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 12,
+    padding: 14,
+    marginBottom: 16,
+    borderRadius: 16,
+    backgroundColor: COLORS.white,
+    borderWidth: 1,
+    borderColor: COLORS.primaryBorder,
+  },
+  adminIcon: { width: 42, height: 42, borderRadius: 12, backgroundColor: COLORS.ink, alignItems: "center", justifyContent: "center" },
+  adminTitle: { fontSize: 16, fontWeight: "700", color: COLORS.ink },
+  adminSub: { fontSize: 13, color: COLORS.muted, marginTop: 2 },
+  adminBadge: { minWidth: 26, height: 26, borderRadius: 13, paddingHorizontal: 7, backgroundColor: COLORS.danger, alignItems: "center", justifyContent: "center" },
+  adminBadgeText: { fontSize: 13, fontWeight: "800", color: COLORS.white },
   content: { padding: 20, paddingBottom: 40 },
   titleRow: { marginBottom: 4 },
   heading: { fontSize: 30, fontWeight: "700", color: COLORS.ink, letterSpacing: -0.8 },
