@@ -36,10 +36,11 @@ import { feedback, haptic } from "../ui/feedback";
 import AdminRecruiterWizard from "./AdminRecruiterWizard";
 import { AdminMetrics, AdminSupport, AdminVerifications } from "./AdminExtraScreens";
 import { PendingOffers, TodayTasks } from "./AdminScreen";
+import NoticiasScreen from "./NoticiasScreen";
 
 type Icon = ComponentProps<typeof Ionicons>["name"];
 type Tab = "hoy" | "ofertas" | "soporte" | "mas";
-type Sub = "feed" | "sales" | "verifs" | "metrics" | "tasks" | "newRec" | "career" | null;
+type Sub = "feed" | "sales" | "verifs" | "metrics" | "tasks" | "newRec" | "career" | "news" | null;
 
 const WEB = "https://www.futbolink.net";
 const ITEMS: TabItem[] = [
@@ -182,6 +183,13 @@ export default function AdminApp({ userName, onOpenOffer, onOpenUser, onPublish,
   else if (sub === "metrics") body = <AdminMetrics onBack={() => setSub(null)} />;
   else if (sub === "tasks") body = <TodayTasks onBack={() => (setSub(null), feed.refresh())} />;
   else if (sub === "newRec") body = <AdminRecruiterWizard onClose={() => setSub(null)} />;
+  else if (sub === "news")
+    body = (
+      <View style={styles.screen}>
+        <ScreenHeader title={a("newsPage")} onBack={() => setSub(null)} />
+        <NoticiasScreen isAdmin />
+      </View>
+    );
   else if (sub === "career") body = <CareerAdmin onOpenUser={onOpenUser} onBack={() => setSub(null)} />;
   else if (tab === "hoy")
     body = (
@@ -689,6 +697,7 @@ function MoreTab({ onGo, onLogout }: { onGo: (s: Sub) => void; onLogout: () => v
         { icon: "cash-outline", title: a("sales"), sub: a("salesSub"), go: () => onGo("sales") },
         { icon: "shield-checkmark-outline", title: a("verifs"), sub: a("verifsSub"), go: () => onGo("verifs") },
         { icon: "stats-chart-outline", title: a("metrics"), sub: a("metricsSub"), go: () => onGo("metrics") },
+        { icon: "newspaper-outline", title: a("newsPage"), sub: a("newsPageSub"), go: () => onGo("news") },
       ],
     },
     {

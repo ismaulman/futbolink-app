@@ -1411,7 +1411,7 @@ export default function App() {
       <View style={styles.content}>
         <ScreenHeader title={t("hub." + overlay)} onBack={() => setOverlay(null)} />
         {overlay === "signings" && <FichajesScreen />}
-        {overlay === "news" && <NoticiasScreen />}
+        {overlay === "news" && <NoticiasScreen isAdmin={!!user.admin} onOpenMarket={() => (setOverlay(null), setTab("mercado"))} />}
         {overlay === "countries" && (
           <PaisesScreen
             offers={allOffers}
