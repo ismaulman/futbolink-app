@@ -1933,3 +1933,104 @@ export async function createCrmRecruiter(f: CrmRecruiterInput): Promise<string> 
 export async function addCrmActivity(recruiterId: string, type: string, content: string) {
   return request("POST", `/org-crm/recruiters/${recruiterId}/activities`, { type, content: content || undefined });
 }
+
+// ---------------------------------------------------------------- admin: soporte (PanelAdmin → Soporte)
+export type SupportStatus = "AI" | "ESCALATED" | "ANSWERED" | "RESOLVED";
+export type SupportCaseRow = {
+  id: string;
+  status: SupportStatus;
+  reason: string;
+  summary: string;
+  adminUnread: boolean;
+  updatedAt: string;
+  escalatedAt: string | null;
+  userId: string;
+  userName: string;
+  email: string;
+  img: string | null;
+  lastUserMessage: string;
+};
+export type SupportMessage = { id: string; role: "USER" | "AI" | "ADMIN"; body: string; imageUrl: string | null; createdAt: string };
+const caseRow = (c: any): SupportCaseRow => ({
+  id: String(c.id),
+  status: c.status,
+  reason: c.reason ?? "",
+  summary: c.summary ?? "",
+  adminUnread: !!c.adminUnread,
+  updatedAt: c.updatedAt ?? c.createdAt ?? "",
+  escalatedAt: c.escalatedAt ?? null,
+  userId: String(c.userId ?? ""),
+  userName: c.userName ?? c.email ?? "",
+  email: c.email ?? "",
+  img: c.imgUrl ?? null,
+  lastUserMessage: c.lastUserMessage ?? "",
+});
+export async function fetchSupportCases(status: SupportStatus | null): Promise<SupportCaseRow[]> {
+  const r = await request<any>("GET", `/support/admin/cases${status ? `?status=${status}` : ""}`);
+  const seen = new Set<string>();
+  return (Array.isArray(r) ? r : []).filter((c: any) => c?.id && !seen.has(c.id) && (seen.add(c.id), true)).map(caseRow);
+}
+export async function fetchSupportCase(id: string): Promise<{ row: SupportCaseRow; messages: SupportMessage[] }> {
+  const r = await request<any>("GET", `/support/admin/cases/${id}`);
+  return {
+    row: caseRow({ ...r, id }),
+    messages: ((r?.messages ?? []) as any[]).map((m) => ({ id: String(m.id), role: m.role, body: m.body ?? "", imageUrl: m.imageUrl ?? null, createdAt: m.createdAt ?? m.created_at ?? "" })),
+  };
+}
+export async function replySupportCase(id: string, body: string) {
+  return request("POST", `/support/admin/cases/${id}/reply`, { body });
+}
+export async function draftSupportReply(id: string, idea: string): Promise<string> {
+  const r = await request<any>("POST", `/support/admin/cases/${id}/draft`, { idea });
+  return String(r?.text ?? "");
+}
+export async function resolveSupportCase(id: string) {
+  return request("POST", `/support/admin/cases/${id}/resolve`);
+}
+
+// ---------------------------------------------------------------- admin: verificaciones de perfil
+export type VerificationRow = {
+  id: string;
+  playerId: string;
+  playerName: string;
+  email: string;
+  puesto: string;
+  message: string;
+  attachmentUrl: string;
+  isPriority: boolean;
+  createdAt: string;
+};
+export async function fetchPendingVerifications(): Promise<VerificationRow[]> {
+  const r = await request<any>("GET", "/user/verification-requests/pending");
+  const seen = new Set<string>();
+  return (Array.isArray(r) ? r : [])
+    .filter((v: any) => v?.id && !seen.has(v.id) && (seen.add(v.id), true))
+    .map((v: any) => ({
+      id: String(v.id),
+      playerId: String(v.playerId ?? v.player?.id ?? ""),
+      playerName: [v.player?.name, v.player?.lastname].filter(Boolean).join(" ").trim() || v.player?.email || "",
+      email: v.player?.email ?? "",
+      puesto: v.player?.puesto ?? "",
+      message: v.message ?? "",
+      attachmentUrl: v.attachmentUrl ?? "",
+      isPriority: !!v.isPriority,
+      createdAt: v.createdAt ?? "",
+    }))
+    .sort((a, b) => Number(b.isPriority) - Number(a.isPriority));
+}
+export async function processVerification(id: string, status: "APPROVED" | "REJECTED", adminComments?: string) {
+  return request("PUT", `/user/verification-request/${id}/process`, { status, adminComments: adminComments || undefined });
+}
+
+// ---------------------------------------------------------------- admin: métricas rápidas (PanelAdmin → Crecimiento)
+type Pair = { cur: number; prev: number };
+type Series = { cur: { day: string; n: number }[]; prev: number[] };
+export type Growth = {
+  series?: { registrations: Series; applications: Series; offers: Series; newPayers: Series; revenue: Series };
+  people: { registrations: Pair; active7: number; active30: number; paid: number; total: number };
+  marketplace: { offers: Pair; applications: Pair; proposals: Pair; signings: Pair; open: number; openNoCandidates: number };
+  money: { newPayers: Pair; paidNow: number };
+};
+export async function fetchGrowth(days: 7 | 30 | 90): Promise<Growth> {
+  return request<Growth>("GET", `/growth/admin?days=${days}`);
+}

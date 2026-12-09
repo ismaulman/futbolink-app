@@ -9,6 +9,7 @@ import Avatar from "../components/Avatar";
 import Flag from "../components/Flag";
 import ScreenHeader from "../components/ScreenHeader";
 import AdminRecruiterWizard from "./AdminRecruiterWizard";
+import { AdminMetrics, AdminSupport, AdminVerifications } from "./AdminExtraScreens";
 import { Offer } from "../data";
 import { tc } from "../i18n";
 import { COLORS, RADIUS, SHADOW } from "../theme";
@@ -32,7 +33,7 @@ const ICON: Record<string, Icon> = {
   today: "today-outline",
 };
 
-type View_ = "home" | "offers" | "tasks" | "newRec";
+type View_ = "home" | "offers" | "tasks" | "newRec" | "support" | "verifs" | "metrics";
 
 type Props = {
   onOpenOffer: (o: Offer) => void;
@@ -62,13 +63,16 @@ export default function AdminScreen({ onOpenOffer, onOpenUser, onBack, onWizardC
   useEffect(() => {
     load();
   }, [load]);
-  const wizardOpen = view === "newRec";
+  const wizardOpen = view !== "home";
   useEffect(() => {
     onWizardChange?.(wizardOpen);
   }, [wizardOpen]);
   useEffect(() => () => onWizardChange?.(false), []);
 
   if (view === "newRec") return <AdminRecruiterWizard onClose={() => setView("home")} />;
+  if (view === "support") return <AdminSupport onOpenUser={onOpenUser} onBack={() => (setView("home"), load())} />;
+  if (view === "verifs") return <AdminVerifications onOpenUser={onOpenUser} onBack={() => (setView("home"), load())} />;
+  if (view === "metrics") return <AdminMetrics onBack={() => setView("home")} />;
   if (view === "offers") return <PendingOffers onOpenOffer={onOpenOffer} onOpenUser={onOpenUser} onBack={() => (setView("home"), load())} />;
   if (view === "tasks") return <TodayTasks onBack={() => (setView("home"), load())} />;
 
@@ -76,6 +80,8 @@ export default function AdminScreen({ onOpenOffer, onOpenUser, onBack, onWizardC
     haptic.tap();
     if (i.key === "offers") return setView("offers");
     if (i.key === "today" || i.key === "overdue") return setView("tasks");
+    if (i.key === "support") return setView("support");
+    if (i.key === "verif") return setView("verifs");
     const url = i.panel === "crm" ? `${WEB}${(i as any).href ?? "/admin/crm"}` : `${WEB}/PanelAdmin#${i.section}`;
     Linking.openURL(url).catch(() => undefined);
   };
@@ -119,6 +125,30 @@ export default function AdminScreen({ onOpenOffer, onOpenUser, onBack, onWizardC
           <Ionicons name="chevron-forward" size={18} color={COLORS.subtle} />
         </PressableScale>
 
+        <View style={[styles.groupCard, { marginBottom: 18 }]}>
+          {[
+            { v: "support" as View_, icon: "chatbubbles-outline" as Icon, title: a("support"), sub: a("supportSub"), n: countOf(attention, "support") },
+            { v: "verifs" as View_, icon: "shield-checkmark-outline" as Icon, title: a("verifs"), sub: a("verifsSub"), n: countOf(attention, "verif") },
+            { v: "metrics" as View_, icon: "stats-chart-outline" as Icon, title: a("metrics"), sub: a("metricsSub"), n: 0 },
+          ].map((x, i) => (
+            <PressableScale key={x.v} scaleTo={0.99} onPress={() => (haptic.tap(), setView(x.v))} style={[styles.item, i < 2 && styles.divider]}>
+              <View style={styles.itemIcon}>
+                <Ionicons name={x.icon} size={18} color={COLORS.primaryDark} />
+              </View>
+              <View style={styles.flex}>
+                <Text style={styles.recTitle}>{x.title}</Text>
+                <Text style={styles.small}>{x.sub}</Text>
+              </View>
+              {x.n > 0 && (
+                <View style={styles.badge}>
+                  <Text style={styles.badgeText}>{x.n}</Text>
+                </View>
+              )}
+              <Ionicons name="chevron-forward" size={18} color={COLORS.subtle} />
+            </PressableScale>
+          ))}
+        </View>
+
         <Text style={styles.section}>{a("pending")}</Text>
         {attention === null && !error && <ActivityIndicator color={COLORS.primary} style={{ marginTop: 20 }} />}
         {error && (
@@ -136,7 +166,7 @@ export default function AdminScreen({ onOpenOffer, onOpenUser, onBack, onWizardC
         {attention && attention.items.length > 0 && (
           <View style={styles.groupCard}>
             {attention.items.map((i, n) => {
-              const inApp = i.key === "offers" || i.key === "today" || i.key === "overdue";
+              const inApp = ["offers", "today", "overdue", "support", "verif"].includes(i.key);
               return (
                 <Animated.View key={i.key} entering={FadeInDown.delay(n * 40)}>
                   <PressableScale scaleTo={0.99} onPress={() => open(i)} style={[styles.item, n < attention.items.length - 1 && styles.divider]}>
