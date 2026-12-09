@@ -3482,5 +3482,11 @@
   "sct.clubNeedsCta": "Encaixa? Crie o seu perfil e escreva-lhes",
   "sct.manageNeeds": "Editar necessidades",
   "sct.myClub": "O meu clube",
-  "rep.loadError": "Não foi possível carregar os relatórios"
+  "rep.loadError": "Não foi possível carregar os relatórios",
+  "club.linked": "Pronto: você já está associado ao seu clube.",
+  "club.pendingTitle": "Recebemos o nome do seu clube",
+  "club.pendingText": "Nós o cadastramos na plataforma. Quando estiver pronto, «Meu clube» leva você direto à página dele.",
+  "club.createPage": "Ou crie você a página do clube",
+  "club.createHint": "Fica em revisão até validarmos.",
+  "club.error": "Não conseguimos salvar seu clube. Tente de novo."
 }

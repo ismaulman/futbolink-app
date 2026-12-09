@@ -3482,5 +3482,11 @@
   "sct.clubNeedsCta": "Sei adatto? Crea il profilo e scrivi loro",
   "sct.manageNeeds": "Modifica cosa cerca",
   "sct.myClub": "Il mio club",
-  "rep.loadError": "Impossibile caricare i report"
+  "rep.loadError": "Impossibile caricare i report",
+  "club.linked": "Fatto: ora sei associato al tuo club.",
+  "club.pendingTitle": "Abbiamo ricevuto il nome del tuo club",
+  "club.pendingText": "Lo carichiamo noi sulla piattaforma. Quando sarà pronto, «Il mio club» ti porta direttamente alla sua pagina.",
+  "club.createPage": "Oppure crea tu la pagina del club",
+  "club.createHint": "Resta in revisione finché non la convalidiamo.",
+  "club.error": "Non siamo riusciti a salvare il tuo club. Riprova."
 }

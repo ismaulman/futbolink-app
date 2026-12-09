@@ -95,6 +95,7 @@ import LeaguesScreen from "./src/screens/LeaguesScreen";
 import OrgDetailScreen from "./src/screens/OrgDetailScreen";
 import LiveOrgPagesScreen from "./src/screens/LiveOrgPagesScreen";
 import LiveReportsScreen, { ReportTarget } from "./src/screens/LiveReportsScreen";
+import LiveMyClubScreen from "./src/screens/LiveMyClubScreen";
 import FichajesScreen from "./src/screens/FichajesScreen";
 import NoticiasScreen from "./src/screens/NoticiasScreen";
 import PaisesScreen from "./src/screens/PaisesScreen";
@@ -181,6 +182,7 @@ export default function App() {
   const [reports, setReports] = useState<ScoutReport[]>(INITIAL_REPORTS);
   const [reportPlayerId, setReportPlayerId] = useState<string | null>(null);
   const [reportTarget, setReportTarget] = useState<ReportTarget | null>(null);
+  const [matchInitial, setMatchInitial] = useState<api.MatchQuery | null>(null);
   const [compareIds, setCompareIds] = useState<string[]>([]);
   const [clubNeeds, setClubNeeds] = useState<ClubNeeds | null>(null);
   const [editStart, setEditStart] = useState<"photo" | null>(null);
@@ -1158,7 +1160,15 @@ export default function App() {
     );
   } else if (overlay === "match") {
     content = session ? (
-      <LiveMatchScreen onOpenUser={openSearchUser} onBack={() => setOverlay(null)} />
+      <LiveMatchScreen
+        key={matchInitial ? "club-" + matchInitial.position : "free"}
+        initial={matchInitial}
+        onOpenUser={openSearchUser}
+        onBack={() => {
+          setOverlay(matchInitial ? "myClub" : null);
+          setMatchInitial(null);
+        }}
+      />
     ) : (
       <MatchScreen onOpenPlayer={setSelectedPlayer} onBack={() => setOverlay(null)} />
     );
@@ -1302,6 +1312,30 @@ export default function App() {
           setOverlay(null);
           changeTab("buscar");
         }}
+        onBack={() => setOverlay(null)}
+      />
+    );
+  } else if (overlay === "myClub" && session) {
+    content = (
+      <LiveMyClubScreen
+        onOpenUser={openSearchUser}
+        onOpenMatch={(q) => {
+          setMatchInitial(q);
+          setOverlay("match");
+        }}
+        onOpenPage={(id) =>
+          loadOrgPage(id)
+            .then((r) => {
+              if (r.club) {
+                setSelectedLeague(r.league ?? null);
+                setSelectedClub(r.club);
+              } else if (r.league) setSelectedLeague(r.league);
+            })
+            .catch(() => undefined)
+        }
+        onOpenPlans={() => setOverlay("plan")}
+        onCreatePage={() => setOverlay("pages")}
+        onEditingChange={setPagesWizard}
         onBack={() => setOverlay(null)}
       />
     );
@@ -1715,7 +1749,7 @@ export default function App() {
           </Animated.View>
           {depth > 0 && <View style={styles.edge} {...edgeSwipe.panHandlers} />}
         </SafeAreaView>
-        {overlay !== "edit" && overlay !== "publish" && !((overlay === "pages" || overlay === "reports") && pagesWizard && !selectedClub && !selectedLeague && !selectedPlayer) && <TabBar active={tab} onChange={changeTab} showPanel={canRecruit} />}
+        {overlay !== "edit" && overlay !== "publish" && !((overlay === "pages" || overlay === "reports" || overlay === "myClub") && pagesWizard && !selectedClub && !selectedLeague && !selectedPlayer) && <TabBar active={tab} onChange={changeTab} showPanel={canRecruit} />}
         <Celebration data={celebrate} onDone={endCelebrate} />
       </View>
     </SafeAreaProvider>

@@ -1256,6 +1256,9 @@ export type MatchQuery = {
   availabilityType?: string;
   budgetMax?: string;
   offset?: number;
+  limit?: number;
+  genre?: string;
+  sport?: string;
 };
 export type MatchRow = {
   user: SearchUser;
@@ -1277,7 +1280,7 @@ const matchRows = (r: any): MatchResponse => ({
     })),
 });
 export async function matchSearch(q: MatchQuery): Promise<MatchResponse> {
-  const qs = Object.entries({ ...q, limit: 20, source: "MANUAL" })
+  const qs = Object.entries({ limit: 20, ...q, source: "MANUAL" })
     .filter(([, v]) => v !== undefined && v !== "" && v !== null)
     .map(([k, v]) => `${k}=${encodeURIComponent(String(v))}`)
     .join("&");
@@ -1539,4 +1542,86 @@ export async function deleteReport(id: string) {
 export async function setReportPublic(id: string, isPublic: boolean): Promise<boolean> {
   const r = await request<any>("PATCH", `/scouting/reports/${id}/public`, { isPublic });
   return !!r?.isPublic;
+}
+
+// ---------------------------------------------------------------- Mi club: lo que busca el club (/mi-club de la web)
+export type ClubNeeds = {
+  season: string;
+  positions: string[];
+  minAge: number | null;
+  maxAge: number | null;
+  citizenshipMode: "EU_ONLY" | "EU_AND_NON_EU";
+  budgetMax: string | null;
+  availabilityType: "IMMEDIATE" | "WITHIN_3_MONTHS" | null;
+  notes: string | null;
+  updatedAt?: string;
+};
+export type MyClubRow = { id: string; name: string; slug: string; logoUrl: string | null; country: string; owner: boolean; needs: ClubNeeds | null; needsUpdatedAt: string | null };
+export const EMPTY_CLUB_NEEDS: ClubNeeds = {
+  season: "",
+  positions: [],
+  minAge: null,
+  maxAge: null,
+  citizenshipMode: "EU_AND_NON_EU",
+  budgetMax: null,
+  availabilityType: null,
+  notes: null,
+};
+export function currentSeason() {
+  const d = new Date();
+  const y = d.getMonth() >= 6 ? d.getFullYear() : d.getFullYear() - 1;
+  return `${y}/${String(y + 1).slice(2)}`;
+}
+
+export async function fetchMyClubs(): Promise<MyClubRow[]> {
+  const r = await request<any>("GET", "/scouting/me/clubs");
+  const seen = new Set<string>();
+  return (Array.isArray(r) ? r : [])
+    .filter((c: any) => c?.id && !seen.has(c.id) && (seen.add(c.id), true))
+    .map((c: any) => ({
+      id: String(c.id),
+      name: c.name ?? "",
+      slug: c.slug ?? "",
+      logoUrl: c.logoUrl ?? null,
+      country: c.country ?? "",
+      owner: !!c.owner,
+      needs: c.needs ? { ...EMPTY_CLUB_NEEDS, ...c.needs } : null,
+      needsUpdatedAt: c.needsUpdatedAt ?? null,
+    }));
+}
+export async function saveClubNeeds(pageId: string, needs: ClubNeeds): Promise<ClubNeeds> {
+  const r = await request<any>("PUT", `/scouting/clubs/${pageId}/needs`, { ...needs, season: needs.season || currentSeason() });
+  return { ...EMPTY_CLUB_NEEDS, ...r };
+}
+export async function clearClubNeeds(pageId: string) {
+  await request("DELETE", `/scouting/clubs/${pageId}/needs`);
+}
+// Lo que busca el club → búsqueda del Recruit Match para un puesto (igual que la web).
+export function needsToMatch(n: ClubNeeds, position: string, limit = 3): MatchQuery {
+  return {
+    position,
+    profileKind: "FOOTBALLER",
+    genre: "Masculino",
+    sport: "Fútbol 11",
+    minAge: n.minAge ?? undefined,
+    maxAge: n.maxAge ?? undefined,
+    citizenshipMode: n.citizenshipMode,
+    budgetMax: n.budgetMax || undefined,
+    availabilityType: n.availabilityType ?? undefined,
+    limit,
+    offset: 0,
+  };
+}
+// Asociarse a su club (como el paso del club al registrarse).
+export async function fetchClubOptions(country: string, q: string): Promise<OrgOption[]> {
+  const qs = `country=${encodeURIComponent(country)}${q.trim() ? `&q=${encodeURIComponent(q.trim())}` : ""}`;
+  const r = await request<any>("GET", `/user/club-options?${qs}`);
+  const seen = new Set<string>();
+  return (Array.isArray(r) ? r : [])
+    .filter((c: any) => c?.id && !seen.has(c.id) && (seen.add(c.id), true))
+    .map((c: any) => ({ id: String(c.id), name: c.name ?? "", type: "CLUB", logo: c.logoUrl ?? null }));
+}
+export async function setCurrentClub(body: { clubPageId: string } | { clubName: string; country: string }): Promise<boolean> {
+  const r = await request<any>("PUT", "/user/current-club", body);
+  return !!r?.linked;
 }

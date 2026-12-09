@@ -3482,5 +3482,11 @@
   "sct.clubNeedsCta": "Do you fit? Create your profile and message them",
   "sct.manageNeeds": "Edit needs",
   "sct.myClub": "My club",
-  "rep.loadError": "Couldn't load the reports"
+  "rep.loadError": "Couldn't load the reports",
+  "club.linked": "Done: you're now linked to your club.",
+  "club.pendingTitle": "We got your club's name",
+  "club.pendingText": "We'll add it to the platform ourselves. Once it's there, “My club” takes you straight to its page.",
+  "club.createPage": "Or create the club page yourself",
+  "club.createHint": "It stays under review until we approve it.",
+  "club.error": "We couldn't save your club. Please try again."
 }

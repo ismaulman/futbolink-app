@@ -19,6 +19,7 @@ import { haptic } from "../ui/feedback";
 type Props = {
   onOpenUser: (u: api.SearchUser) => void;
   onBack: () => void;
+  initial?: api.MatchQuery | null; // abierto desde "Mi club": arranca con lo que busca el club
 };
 
 const STATUS_COLOR = { match: COLORS.primary, partial: "#F59E0B", miss: "#EF4444", unknown: "#9CA3AF" } as const;
@@ -28,18 +29,18 @@ const PLAYER_POS = POSITIONS.filter((p) => p !== "Todas");
 
 // Recruit Match de la web: elegís posición o puesto (lo único obligatorio) y el resto ordena,
 // no descarta. Cada perfil trae su Compatibilidad y por qué.
-export default function LiveMatchScreen({ onOpenUser, onBack }: Props) {
+export default function LiveMatchScreen({ onOpenUser, onBack, initial }: Props) {
   const { t } = useTranslation();
   const rm = (k: string, o?: Record<string, unknown>) => t(`rm.${k}`, o);
-  const [kind, setKind] = useState<"FOOTBALLER" | "STAFF">("FOOTBALLER");
-  const [position, setPosition] = useState("");
+  const [kind, setKind] = useState<"FOOTBALLER" | "STAFF">(initial?.profileKind ?? "FOOTBALLER");
+  const [position, setPosition] = useState(initial?.position ?? "");
   const [more, setMore] = useState(false);
-  const [minAge, setMinAge] = useState("");
-  const [maxAge, setMaxAge] = useState("");
-  const [cit, setCit] = useState("");
+  const [minAge, setMinAge] = useState(initial?.minAge ? String(initial.minAge) : "");
+  const [maxAge, setMaxAge] = useState(initial?.maxAge ? String(initial.maxAge) : "");
+  const [cit, setCit] = useState(initial?.citizenshipMode ?? "");
   const [level, setLevel] = useState<number | null>(null);
-  const [avail, setAvail] = useState("");
-  const [budget, setBudget] = useState("");
+  const [avail, setAvail] = useState(initial?.availabilityType ?? "");
+  const [budget, setBudget] = useState(initial?.budgetMax ?? "");
   const [featured, setFeatured] = useState<api.MatchResponse | null>(null);
   const [res, setRes] = useState<api.MatchResponse | null>(null);
   const [loading, setLoading] = useState(false);
@@ -55,6 +56,8 @@ export default function LiveMatchScreen({ onOpenUser, onBack }: Props) {
   }, [kind]);
 
   const query = (offset = 0): api.MatchQuery => ({
+    genre: initial?.genre,
+    sport: initial?.sport,
     position,
     profileKind: kind,
     minAge: Number(minAge) || undefined,
@@ -81,6 +84,9 @@ export default function LiveMatchScreen({ onOpenUser, onBack }: Props) {
       setLoading(false);
     }
   };
+  useEffect(() => {
+    if (initial?.position) search(0);
+  }, []);
 
   if (locked)
     return (

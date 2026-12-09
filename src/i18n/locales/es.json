@@ -3467,5 +3467,11 @@
   "sct.clubNeedsCta": "¿Encajás? Creá tu perfil y escribiles",
   "sct.manageNeeds": "Editar lo que busca",
   "sct.myClub": "Mi club",
-  "rep.loadError": "No se pudieron cargar los informes"
+  "rep.loadError": "No se pudieron cargar los informes",
+  "club.linked": "Listo: ya estás asociado a tu club.",
+  "club.pendingTitle": "Recibimos el nombre de tu club",
+  "club.pendingText": "Lo cargamos nosotros en la plataforma. Cuando esté, «Mi club» te lleva directo a su página.",
+  "club.createPage": "O creá vos la página del club",
+  "club.createHint": "Queda en revisión hasta que la validemos.",
+  "club.error": "No pudimos guardar tu club. Probá de nuevo."
 }
