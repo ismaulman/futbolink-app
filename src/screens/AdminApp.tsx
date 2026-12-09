@@ -37,10 +37,11 @@ import AdminRecruiterWizard from "./AdminRecruiterWizard";
 import { AdminMetrics, AdminSupport, AdminVerifications } from "./AdminExtraScreens";
 import { PendingOffers, TodayTasks } from "./AdminScreen";
 import NoticiasScreen from "./NoticiasScreen";
+import ClubLoadScreen from "./ClubLoadScreen";
 
 type Icon = ComponentProps<typeof Ionicons>["name"];
 type Tab = "hoy" | "ofertas" | "soporte" | "mas";
-type Sub = "feed" | "sales" | "verifs" | "metrics" | "tasks" | "newRec" | "career" | "news" | null;
+type Sub = "feed" | "sales" | "verifs" | "metrics" | "tasks" | "newRec" | "career" | "news" | "clubs" | null;
 
 const WEB = "https://www.futbolink.net";
 const ITEMS: TabItem[] = [
@@ -59,11 +60,12 @@ const fmtWhen = (iso: string, lang: string) =>
   iso ? new Date(iso).toLocaleString(lang, { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" }) : "";
 
 // ============================================================ novedades (se revisan solas cada minuto)
-export type FeedItem = { id: string; kind: "offer" | "published" | "verif" | "cart" | "subscribed" | "paidInactive"; title: string; sub: string; at: string; ref?: any };
+export type FeedItem = { id: string; kind: "offer" | "published" | "verif" | "cart" | "subscribed" | "paidInactive" | "career"; title: string; sub: string; at: string; ref?: any };
 const FEED_ICON: Record<FeedItem["kind"], { icon: Icon; color: string; bg: string }> = {
   offer: { icon: "briefcase", color: "#B45309", bg: "#FEF3C7" },
   published: { icon: "megaphone", color: COLORS.primaryDark, bg: COLORS.primarySoft },
   verif: { icon: "shield-checkmark", color: "#1D4ED8", bg: "#DBEAFE" },
+  career: { icon: "git-branch", color: "#6D28D9", bg: "#EDE9FE" },
   cart: { icon: "cart", color: "#B45309", bg: "#FEF3C7" },
   subscribed: { icon: "card", color: "#166534", bg: "#DCFCE7" },
   paidInactive: { icon: "alert-circle", color: "#991B1B", bg: "#FEE2E2" },
@@ -77,20 +79,28 @@ function useAdminFeed(a: (k: string, o?: Record<string, unknown>) => string, sal
   const known = useRef<Set<string> | null>(null);
 
   const poll = useCallback(async () => {
-    const [att, pend, open, verifs, leads] = await Promise.all([
+    const [att, pend, open, verifs, leads, queue] = await Promise.all([
       api.fetchAttention().catch(() => null),
       api.fetchPendingJobs(salaryOpen).catch(() => [] as api.PendingJob[]),
       api.fetchAdminOffers("OPEN").catch(() => ({ rows: [] as api.AdminOfferRow[], total: 0 })),
       api.fetchPendingVerifications().catch(() => [] as api.VerificationRow[]),
       api.fetchCheckoutLeads(3, "").catch(() => ({ rows: [] as api.CheckoutLead[], total: 0 })),
+      api.fetchCareerQueue().catch(() => [] as api.QueuePlayer[]),
     ]);
-    if (att) setAttention(att);
+    // Trayectorias por revisar: la web las muestra en "Carga de clubes"; acá también cuentan como pendientes.
+    if (att)
+      setAttention(
+        queue.length
+          ? { total: att.total + queue.length, items: [...att.items, { key: "careerQueue", section: "autoPending", panel: "admin", label: a("careerQueueLabel"), count: queue.length, tone: "urgent" }] }
+          : att,
+      );
     const list: FeedItem[] = [
       ...pend.map((j) => ({ id: `o:${j.offer.id}`, kind: "offer" as const, title: a("f_offer"), sub: j.offer.title, at: j.createdAt, ref: j })),
       ...open.rows
         .filter((r) => Date.now() - new Date(r.createdAt).getTime() < 3 * 864e5)
         .map((r) => ({ id: `p:${r.id}`, kind: "published" as const, title: a("f_published"), sub: [r.title, r.recruiterName].filter(Boolean).join(" · "), at: r.createdAt, ref: r })),
       ...verifs.map((v) => ({ id: `v:${v.id}`, kind: "verif" as const, title: a("f_verif"), sub: v.playerName, at: v.createdAt, ref: v })),
+      ...queue.filter((q) => q.requested).map((q) => ({ id: `t:${q.id}:${q.requestedAt}`, kind: "career" as const, title: a("f_career"), sub: q.name, at: q.requestedAt, ref: q })),
       ...leads.rows.map((l) => ({
         id: `c:${l.email}:${l.state}:${l.lastAt}`,
         kind: (l.state === "SUBSCRIBED" ? "subscribed" : l.state === "PAID_INACTIVE" ? "paidInactive" : "cart") as FeedItem["kind"],
@@ -157,6 +167,7 @@ export default function AdminApp({ userName, onOpenOffer, onOpenUser, onPublish,
     if (i.kind === "offer") return setSub(null), setTab("ofertas");
     if (i.kind === "published") return api.fetchJobById(i.ref.id, t("api.salaryOpen")).then(onOpenOffer).catch(() => undefined);
     if (i.kind === "verif") return setSub("verifs");
+    if (i.kind === "career") return setSub("clubs");
     return setSub("sales");
   };
 
@@ -183,6 +194,7 @@ export default function AdminApp({ userName, onOpenOffer, onOpenUser, onPublish,
   else if (sub === "metrics") body = <AdminMetrics onBack={() => setSub(null)} />;
   else if (sub === "tasks") body = <TodayTasks onBack={() => (setSub(null), feed.refresh())} />;
   else if (sub === "newRec") body = <AdminRecruiterWizard onClose={() => setSub(null)} />;
+  else if (sub === "clubs") body = <ClubLoadScreen onOpenUser={onOpenUser} onBack={() => (setSub(null), feed.refresh())} />;
   else if (sub === "news")
     body = (
       <NoticiasScreen isAdmin onBack={() => setSub(null)} />
@@ -199,7 +211,7 @@ export default function AdminApp({ userName, onOpenOffer, onOpenUser, onPublish,
           haptic.tap();
           if (where === "offers") return setTab("ofertas");
           if (where === "support") return setTab("soporte");
-          if (where === "tasks" || where === "verifs" || where === "metrics" || where === "sales") return setSub(where);
+          if (where === "tasks" || where === "verifs" || where === "metrics" || where === "sales" || where === "clubs") return setSub(where);
         }}
       />
     );
@@ -394,7 +406,7 @@ function HoyTab({
         <View style={styles.groupCard}>
           {urgent.map((i, n) => {
             const where =
-              i.key === "offers" ? "offers" : i.key === "support" || i.key === "unknown" ? "support" : i.key === "verif" ? "verifs" : i.key === "overdue" ? "tasks" : "";
+              i.key === "offers" ? "offers" : i.key === "support" || i.key === "unknown" ? "support" : i.key === "verif" ? "verifs" : i.key === "overdue" ? "tasks" : i.key === "careerQueue" ? "clubs" : "";
             return (
               <PressableScale
                 key={i.key}
@@ -703,6 +715,7 @@ function MoreTab({ onGo, onLogout }: { onGo: (s: Sub) => void; onLogout: () => v
         { icon: "checkbox-outline", title: a("tasksTitle"), go: () => onGo("tasks") },
         { icon: "person-add-outline", title: a("newRec"), sub: a("newRecSub"), go: () => onGo("newRec") },
         { icon: "git-branch-outline", title: a("plusCareer"), sub: a("plusCareerSub"), go: () => onGo("career") },
+        { icon: "business-outline", title: a("clubLoad"), sub: a("clubLoadSub"), go: () => onGo("clubs") },
       ],
     },
     {
@@ -710,7 +723,6 @@ function MoreTab({ onGo, onLogout }: { onGo: (s: Sub) => void; onLogout: () => v
       rows: [
         { icon: "desktop-outline", title: a("webPanel"), go: () => Linking.openURL(`${WEB}/PanelAdmin`), ext: true },
         { icon: "people-outline", title: a("webCrm"), go: () => Linking.openURL(`${WEB}/admin/crm`), ext: true },
-        { icon: "business-outline", title: a("webClubs"), sub: a("webClubsSub"), go: () => Linking.openURL(`${WEB}/PanelAdmin#autoPending`), ext: true },
       ],
     },
   ];
@@ -972,7 +984,7 @@ function SalesScreen({ onOpenUser, onBack }: { onOpenUser: (id: string) => void;
 }
 
 // ============================================================ Trayectorias (editar la de un jugador)
-function CareerAdmin({ onOpenUser, onBack }: { onOpenUser: (id: string) => void; onBack: () => void }) {
+export function CareerAdmin({ onOpenUser, onBack, initial }: { onOpenUser: (id: string) => void; onBack: () => void; initial?: { id: string; name: string; imgUrl?: string | null } }) {
   const { a } = useA();
   const insets = useSafeAreaInsets();
   const [q, setQ] = useState("");
@@ -983,6 +995,11 @@ function CareerAdmin({ onOpenUser, onBack }: { onOpenUser: (id: string) => void;
   const [saving, setSaving] = useState(false);
   const [err, setErr] = useState("");
   const [saved, setSaved] = useState(false);
+
+  // Abierto desde el perfil de un jugador: va directo a su trayectoria.
+  useEffect(() => {
+    if (initial) pick({ id: initial.id, name: initial.name, imgUrl: initial.imgUrl ?? null, isPlayer: true, position: "", puesto: "", nationality: "" } as api.SearchUser);
+  }, [initial?.id]);
 
   useEffect(() => {
     if (q.trim().length < 2) return setHits(null);
@@ -1031,7 +1048,7 @@ function CareerAdmin({ onOpenUser, onBack }: { onOpenUser: (id: string) => void;
   if (picked) {
     return (
       <View style={styles.screen}>
-        <ScreenHeader title={a("plusCareer")} onBack={() => (setPicked(null), setCareer(null))} />
+        <ScreenHeader title={a("plusCareer")} onBack={() => (initial ? onBack() : (setPicked(null), setCareer(null)))} />
         <ScrollView contentContainerStyle={styles.content} keyboardShouldPersistTaps="handled">
           <Pressable onPress={() => onOpenUser(picked.id)} style={[styles.card, styles.row]}>
             <Avatar name={picked.name} uri={picked.imgUrl ?? undefined} size={44} />

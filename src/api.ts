@@ -2227,3 +2227,91 @@ export async function saveUserCareer(userId: string, raw: any, career: import(".
   });
   await request("PUT", `/user/${encodeURIComponent(userId)}`, { trayectorias });
 }
+
+// ---------------------------------------------------------------- admin: carga de clubes (PanelAdmin → Carga de clubes)
+// Clubes y ligas que los jugadores escribieron en su trayectoria y todavía no existen.
+export type PendingSuggestion = { id: string; name: string; slug: string; logoUrl: string | null; pending: boolean; score: number };
+export type PendingPage = {
+  id: string;
+  type: string;
+  name: string;
+  country: string | null;
+  logoUrl: string | null;
+  leagueId: string | null;
+  leagueName: string | null;
+  leagueAuto: boolean | null;
+  players: number;
+  variants: string[];
+  autoNote?: string | null;
+  division?: string | null;
+  category?: string | null;
+  genre?: string | null;
+  leagueTier?: string | null;
+  parentName?: string | null;
+  suggestions: PendingSuggestion[];
+};
+export type PageResearch = {
+  category: "Primera" | "Juvenil" | "Reserva" | null;
+  division: string | null;
+  genre: "Femenino" | null;
+  summary: string;
+  sourceUrl: string | null;
+  confidence: "alta" | "media" | "baja";
+};
+export type FoundPage = { id: string; name: string; type: string; country: string | null; logoUrl: string | null; division: string | null; pending: boolean };
+export type QueuePart = { name: string; state: "linked" | "pending" | "unlinked" } | null;
+export type QueuePlayer = {
+  id: string;
+  name: string;
+  email: string;
+  photo: string | null;
+  requestedAt: string;
+  requested?: boolean;
+  source: "PRO" | "CAREER_VERIFIED";
+  entries: { club: QueuePart; liga: QueuePart; country: string | null; from: string | null; to: string | null }[];
+  pendingPages: number;
+  unlinked: number;
+};
+
+export async function fetchPendingPages(o: { page?: number; limit?: number; type?: string; country?: string; q?: string; userId?: string }) {
+  const p = new URLSearchParams({ page: String(o.page ?? 1), limit: String(o.limit ?? 30) });
+  if (o.type) p.set("type", o.type);
+  if (o.country) p.set("country", o.country);
+  if (o.q) p.set("q", o.q);
+  if (o.userId) p.set("userId", o.userId);
+  const r = await request<any>("GET", `/organization-pages/admin/auto-pending?${p}`);
+  return { items: (r?.items ?? []) as PendingPage[], total: Number(r?.total) || 0, countries: (r?.countries ?? []) as string[] };
+}
+export async function searchPagesForLoad(q: string, type: string, country?: string | null): Promise<FoundPage[]> {
+  const p = new URLSearchParams({ q, type });
+  if (country) p.set("country", country);
+  const r = await request<any>("GET", `/organization-pages/admin/auto-pending/search?${p}`);
+  return Array.isArray(r) ? r : [];
+}
+export function approvePendingPage(id: string, body: Record<string, unknown>) {
+  return request<any>("POST", `/organization-pages/admin/auto-pending/${encodeURIComponent(id)}/approve`, body);
+}
+export function mergePendingPage(id: string, targetId: string) {
+  return request<any>("POST", `/organization-pages/admin/auto-pending/${encodeURIComponent(id)}/merge`, { targetId });
+}
+export function discardPendingPage(id: string) {
+  return request<any>("POST", `/organization-pages/admin/auto-pending/${encodeURIComponent(id)}/discard`, {});
+}
+export function researchPendingPage(id: string) {
+  return request<PageResearch>("POST", `/organization-pages/admin/auto-pending/${encodeURIComponent(id)}/research`);
+}
+export async function fetchCareerQueue(): Promise<QueuePlayer[]> {
+  const r = await request<any>("GET", "/organization-pages/admin/auto-pending/queue");
+  return Array.isArray(r?.items) ? r.items : [];
+}
+export function addToCareerQueue(to: string) {
+  return request<any>("POST", "/organization-pages/admin/auto-pending/queue/add", { to });
+}
+export function processPlayerCareer(userId: string) {
+  return request<{ linked?: number; pending?: number }>("POST", `/organization-pages/admin/auto-pending/player/${encodeURIComponent(userId)}/process`);
+}
+// Verifica la trayectoria y le avisa al jugador por mensaje (como "Verificar y avisar al jugador" de la web).
+export async function verifyPlayerCareer(userId: string) {
+  await request<any>("POST", `/user/${encodeURIComponent(userId)}/trajectory-verify`);
+  await request<any>("POST", "/messages/career-verified", { to: userId }).catch(() => undefined);
+}

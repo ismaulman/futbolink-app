@@ -45,6 +45,8 @@ type Props = {
   ownBlock?: React.ReactNode;
   onChangePhoto?: () => void; // tu perfil: tocar la foto para cambiarla
   onOpenCurrentClub?: (name: string) => void;
+  // Admin: en lugar de proponer, editar la trayectoria del jugador.
+  onAdminEditCareer?: () => void;
 };
 
 type Tab = "info" | "stats" | "career";
@@ -94,6 +96,7 @@ export default function PlayerProfileScreen({
   inCompare,
   onToggleCompare,
   onWriteReport,
+  onAdminEditCareer,
   embedded,
   onSettings,
   ownBlock,
@@ -537,7 +540,15 @@ export default function PlayerProfileScreen({
       </ScrollView>
 
       <PhotoViewer photos={v.photos} index={viewer} onClose={() => setViewer(null)} />
-      {canPropose && (
+      {!!onAdminEditCareer && !isOwn && (
+        <View style={styles.footer}>
+          <Pressable onPress={onAdminEditCareer} style={({ pressed }) => [styles.button, styles.adminBtn, pressed && styles.pressed]}>
+            <Ionicons name="git-branch-outline" size={18} color={COLORS.white} />
+            <Text style={styles.buttonText}>{t("adm.editCareer")}</Text>
+          </Pressable>
+        </View>
+      )}
+      {canPropose && !onAdminEditCareer && (
         <View style={styles.footer}>
           {(onToggleCompare || onWriteReport) && (
             <View style={styles.scoutRow}>
@@ -683,6 +694,7 @@ const styles = StyleSheet.create({
   scoutText: { fontSize: 13, fontWeight: "500", color: COLORS.ink },
   scoutTextOn: { color: COLORS.primaryDark },
   footer: { padding: 16, borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: COLORS.border, backgroundColor: COLORS.white },
+  adminBtn: { flexDirection: "row", gap: 8 },
   button: { height: 48, borderRadius: RADIUS.sm, backgroundColor: COLORS.primary, alignItems: "center", justifyContent: "center" },
   buttonDone: { backgroundColor: COLORS.primarySoft, borderWidth: 1, borderColor: COLORS.primary },
   buttonText: { fontSize: 15, fontWeight: "600", color: COLORS.white },

@@ -98,7 +98,7 @@ import LiveReportsScreen, { ReportTarget } from "./src/screens/LiveReportsScreen
 import LiveMyClubScreen from "./src/screens/LiveMyClubScreen";
 import LiveCompareScreen from "./src/screens/LiveCompareScreen";
 import AdminScreen from "./src/screens/AdminScreen";
-import AdminApp from "./src/screens/AdminApp";
+import AdminApp, { CareerAdmin } from "./src/screens/AdminApp";
 import FichajesScreen from "./src/screens/FichajesScreen";
 import NoticiasScreen from "./src/screens/NoticiasScreen";
 import PaisesScreen from "./src/screens/PaisesScreen";
@@ -195,6 +195,8 @@ export default function App() {
   const allOffersRef = useRef<Offer[]>([]);
   const [selectedLeague, setSelectedLeague] = useState<League | null>(null);
   const [pagesWizard, setPagesWizard] = useState(false);
+  // Admin: editar la trayectoria del jugador que está mirando.
+  const [adminCareerFor, setAdminCareerFor] = useState<{ id: string; name: string; imgUrl?: string | null } | null>(null);
   const [selectedClub, setSelectedClub] = useState<Club | null>(null);
   const endCelebrate = useCallback(() => setCelebrate(null), []);
 
@@ -826,7 +828,19 @@ export default function App() {
   const openThreadData = threads.find((th) => th.id === openThreadId) ?? null;
 
   let content;
-  if (selectedPlayer) {
+  if (adminCareerFor) {
+    content = (
+      <CareerAdmin
+        initial={adminCareerFor}
+        onOpenUser={() => setAdminCareerFor(null)}
+        onBack={() => {
+          const id = adminCareerFor.id;
+          setAdminCareerFor(null);
+          openUserById(id); // vuelve al perfil con la trayectoria actualizada
+        }}
+      />
+    );
+  } else if (selectedPlayer) {
     content = (
       <PlayerProfileScreen
         player={selectedPlayer}
@@ -843,6 +857,11 @@ export default function App() {
           setOverlay("edit");
         }}
         viewerRole={user.role}
+        onAdminEditCareer={
+          adminMode && selectedPlayer.id !== "me"
+            ? () => setAdminCareerFor({ id: selectedPlayer.id, name: selectedPlayer.name, imgUrl: selectedPlayerView?.photoUri && /^https?:/.test(selectedPlayerView.photoUri) ? selectedPlayerView.photoUri : null })
+            : undefined
+        }
         saved={savedPlayerIds.includes(selectedPlayer.id)}
         proposalSent={proposalIds.includes(selectedPlayer.id)}
         onToggleSave={() => toggleSavePlayer(selectedPlayer.id)}
