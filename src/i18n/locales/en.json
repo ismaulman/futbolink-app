@@ -3968,5 +3968,6 @@
   "nws.keepReading": "Keep reading",
   "nws.moreNews": "More news",
   "adm.newsPage": "News",
-  "adm.newsPageSub": "With each one's views"
+  "adm.newsPageSub": "With each one's views",
+  "nws.minShort": "{{n}} min"
 }

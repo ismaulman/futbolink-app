@@ -185,10 +185,7 @@ export default function AdminApp({ userName, onOpenOffer, onOpenUser, onPublish,
   else if (sub === "newRec") body = <AdminRecruiterWizard onClose={() => setSub(null)} />;
   else if (sub === "news")
     body = (
-      <View style={styles.screen}>
-        <ScreenHeader title={a("newsPage")} onBack={() => setSub(null)} />
-        <NoticiasScreen isAdmin />
-      </View>
+      <NoticiasScreen isAdmin onBack={() => setSub(null)} />
     );
   else if (sub === "career") body = <CareerAdmin onOpenUser={onOpenUser} onBack={() => setSub(null)} />;
   else if (tab === "hoy")

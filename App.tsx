@@ -1406,12 +1406,20 @@ export default function App() {
     content = (
       <LeaguesScreen mode={overlay} onOpenLeague={setSelectedLeague} onOpenClub={setSelectedClub} onBack={() => setOverlay(null)} />
     );
-  } else if (overlay === "signings" || overlay === "news" || overlay === "countries") {
+  } else if (overlay === "news") {
+    content = (
+      <NoticiasScreen
+        isAdmin={!!user.admin}
+        onBack={() => setOverlay(null)}
+        onReadingChange={setPagesWizard}
+        onOpenMarket={() => (setOverlay(null), setTab("mercado"))}
+      />
+    );
+  } else if (overlay === "signings" || overlay === "countries") {
     content = (
       <View style={styles.content}>
         <ScreenHeader title={t("hub." + overlay)} onBack={() => setOverlay(null)} />
         {overlay === "signings" && <FichajesScreen />}
-        {overlay === "news" && <NoticiasScreen isAdmin={!!user.admin} onOpenMarket={() => (setOverlay(null), setTab("mercado"))} />}
         {overlay === "countries" && (
           <PaisesScreen
             offers={allOffers}
@@ -1809,7 +1817,7 @@ export default function App() {
           </Animated.View>
           {depth > 0 && <View style={styles.edge} {...edgeSwipe.panHandlers} />}
         </SafeAreaView>
-        {!adminMode && overlay !== "edit" && overlay !== "publish" && !((overlay === "pages" || overlay === "reports" || overlay === "myClub" || overlay === "portfolio" || overlay === "admin") && pagesWizard && !selectedClub && !selectedLeague && !selectedPlayer) && <TabBar active={tab} onChange={changeTab} showPanel={canRecruit} />}
+        {!adminMode && overlay !== "edit" && overlay !== "publish" && !((overlay === "pages" || overlay === "reports" || overlay === "myClub" || overlay === "portfolio" || overlay === "admin" || overlay === "news") && pagesWizard && !selectedClub && !selectedLeague && !selectedPlayer) && <TabBar active={tab} onChange={changeTab} showPanel={canRecruit} />}
         <Celebration data={celebrate} onDone={endCelebrate} />
       </View>
     </SafeAreaProvider>

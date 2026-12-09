@@ -1,19 +1,35 @@
 import { Ionicons } from "@expo/vector-icons";
-import { useEffect, useMemo, useRef, useState } from "react";
-import { ActivityIndicator, Image, Linking, Pressable, ScrollView, ScrollViewInstance, Share, StyleSheet, TextInput, View } from "react-native";
-import Animated, { FadeIn, FadeInDown, useAnimatedStyle, useSharedValue, withSequence, withSpring, withTiming } from "react-native-reanimated";
 import { LinearGradient } from "expo-linear-gradient";
+import { useEffect, useMemo, useRef, useState } from "react";
+import {
+  ActivityIndicator,
+  Image,
+  Linking,
+  Pressable,
+  RefreshControl,
+  ScrollView,
+  ScrollViewInstance,
+  Share,
+  StyleSheet,
+  TextInput,
+  useWindowDimensions,
+  View,
+} from "react-native";
+import Animated, { FadeIn, FadeInDown, FadeInUp, FadeOut, useAnimatedStyle, useSharedValue, withSequence, withSpring, withTiming } from "react-native-reanimated";
+import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { useTranslation } from "react-i18next";
 import Text from "../components/AppText";
 import PhotoViewer from "../components/PhotoViewer";
 import VideoList from "../components/VideoList";
 import { API_URL } from "../api";
+import { timeAgo } from "../i18n/format";
 import { COLORS, FONT, RADIUS, SHADOW } from "../theme";
 import { haptic } from "../ui/feedback";
 
-// Noticias de la web (/News), igual que futbolink.net/News y /news-viewer/:id:
-// pestañas por categoría con contador, buscador, "Lo más destacado", tiempo de lectura,
-// compartir, "Me interesa", más noticias y las visitas (solo para el admin).
+// Noticias de la web (/News) con diseño de app: categorías arriba, destacadas en carrusel,
+// feed de publicaciones y la noticia con foto a pantalla completa. Mismos datos y reglas
+// que la web: categorías, destacadas, buscador, compartir, "Me interesa", más noticias,
+// la visita que suma al abrir y las visitas que solo ve el admin.
 type News = {
   id: string;
   title: string;
@@ -32,6 +48,7 @@ type News = {
 };
 
 const WEB = "https://www.futbolink.net";
+const LOGO = require("../../assets/futbolink-logo.png");
 const SUCCESS = "Casos de éxito";
 const ALL = "Todas";
 const CATEGORIES = [ALL, SUCCESS, "Mercado", "Transferencias", "Oportunidades", "Fútbol", "FutboLink", "Internacional"];
@@ -61,7 +78,6 @@ const liked = new Set<string>();
 const viewed = new Set<string>();
 
 const URL_RE = /(https?:\/\/[^\s)]+)/g;
-// Texto de la noticia sin etiquetas HTML, con los links tocables.
 const plain = (html?: string | null) =>
   (html ?? "")
     .replace(/<br\s*\/?>/gi, "\n")
@@ -79,12 +95,14 @@ const plain = (html?: string | null) =>
     .trim();
 const oneLine = (s?: string | null) => plain(s).replace(/\s+/g, " ");
 const readMin = (n: News) => Math.max(1, Math.ceil(plain(n.description).split(/\s+/).filter(Boolean).length / 200));
+const newsUrl = (id: string) => `${WEB}/news-viewer/${id}`;
+const shareNews = (n: News) => Share.share({ message: `${n.title}\n\n${newsUrl(n.id)}`, url: newsUrl(n.id) }).catch(() => undefined);
+const whatsapp = (n: News) => Linking.openURL(`https://wa.me/?text=${encodeURIComponent(`${n.title}\n\n${newsUrl(n.id)}`)}`).catch(() => undefined);
 
 function RichText({ text }: { text: string }) {
-  const parts = text.split(URL_RE);
   return (
     <Text style={styles.body}>
-      {parts.map((p, i) =>
+      {text.split(URL_RE).map((p, i) =>
         /^https?:\/\//.test(p) ? (
           <Text key={i} style={styles.link} onPress={() => Linking.openURL(p)}>
             {p}
@@ -101,155 +119,192 @@ const useN = () => {
   const { t, i18n } = useTranslation();
   const n = (k: string, o?: Record<string, unknown>) => t(`nws.${k}`, o);
   const label = (c: string) => (LABEL_KEY[c] ? n(LABEL_KEY[c]) : c);
-  const date = (d?: string, long = false) =>
-    d ? new Date(d).toLocaleDateString(i18n.language, { day: "numeric", month: long ? "long" : "short", year: "numeric" }) : "";
-  return { n, label, date, lang: i18n.language };
+  const ago = (d?: string) => (d ? timeAgo(t, Math.max(1, Math.round((Date.now() - new Date(d).getTime()) / 36e5))) : "");
+  const date = (d?: string) => (d ? new Date(d).toLocaleDateString(i18n.language, { day: "numeric", month: "long", year: "numeric" }) : "");
+  return { n, label, ago, date, lang: i18n.language };
 };
 
-function Chip({ c }: { c: string }) {
-  const { label } = useN();
-  return (
-    <View style={[styles.chipColor, { backgroundColor: colorOf(c) }]}>
-      <Text style={styles.chipColorText}>{label(c)}</Text>
-    </View>
-  );
-}
-
-function Views({ v, dark }: { v?: number; dark?: boolean }) {
-  const { lang } = useN();
-  if (typeof v !== "number") return null;
-  return (
-    <View style={[styles.views, dark && styles.viewsDark]}>
-      <Ionicons name="eye-outline" size={12} color={dark ? COLORS.white : COLORS.muted} />
-      <Text style={[styles.viewsText, dark && { color: COLORS.white }]}>{v.toLocaleString(lang)}</Text>
-    </View>
-  );
-}
-
-// ------------------------------------------------------------ tarjetas
-function HeroCard({ item, big, isAdmin, onPress }: { item: News; big?: boolean; isAdmin?: boolean; onPress: () => void }) {
-  const { date } = useN();
-  return (
-    <Pressable onPress={onPress} style={({ pressed }) => [styles.hero, big ? styles.heroBig : styles.heroSmall, pressed && styles.pressed]}>
-      {item.imageUrl ? <Image source={{ uri: item.imageUrl }} style={StyleSheet.absoluteFill} resizeMode="cover" /> : <View style={[StyleSheet.absoluteFill, { backgroundColor: "#1c4a2a" }]} />}
-      <LinearGradient colors={["transparent", "rgba(0,0,0,0.82)"]} style={StyleSheet.absoluteFill} start={{ x: 0, y: 0.25 }} end={{ x: 0, y: 1 }} />
-      <View style={styles.heroTop}>
-        {!!item.category && <Chip c={item.category} />}
-        {isAdmin && <Views v={item.viewsCount} dark />}
-      </View>
-      <View style={styles.heroBottom}>
-        <Text style={[styles.heroTitle, !big && { fontSize: 17, lineHeight: 22 }]} numberOfLines={big ? 3 : 2}>
-          {item.title}
-        </Text>
-        {big && !!oneLine(item.subtitle) && (
-          <Text style={styles.heroSub} numberOfLines={2}>
-            {oneLine(item.subtitle)}
-          </Text>
-        )}
-        <Text style={styles.heroMeta}>{[date(item.date), `${readMin(item)} min`].filter(Boolean).join(" · ")}</Text>
-      </View>
-    </Pressable>
-  );
-}
-
-function NewsCard({ item, isAdmin, onPress }: { item: News; isAdmin?: boolean; onPress: () => void }) {
-  const { date, n } = useN();
-  const preview = oneLine(item.subtitle) || oneLine(item.description);
-  return (
-    <Pressable onPress={onPress} style={({ pressed }) => [styles.card, pressed && styles.pressed]}>
-      <View>
-        {item.imageUrl ? <Image source={{ uri: item.imageUrl }} style={styles.cardImg} resizeMode="cover" /> : <View style={[styles.cardImg, styles.cardImgEmpty]}><Ionicons name="newspaper-outline" size={30} color={COLORS.subtle} /></View>}
-        {!!item.category && (
-          <View style={styles.cardChip}>
-            <Chip c={item.category} />
-          </View>
-        )}
-      </View>
-      <View style={styles.cardBody}>
-        <Text style={styles.cardTitle} numberOfLines={3}>
-          {item.title}
-        </Text>
-        {!!preview && (
-          <Text style={styles.cardSub} numberOfLines={2}>
-            {preview}
-          </Text>
-        )}
-        <View style={styles.cardFoot}>
-          <Text style={styles.readMore}>{n("readArticle")} →</Text>
-          <View style={styles.row}>
-            <Text style={styles.meta}>{[date(item.date), `${readMin(item)} min`].filter(Boolean).join(" · ")}</Text>
-            {isAdmin && <Views v={item.viewsCount} />}
-          </View>
-        </View>
-      </View>
-    </Pressable>
-  );
-}
-
-// ------------------------------------------------------------ botón "Me interesa"
-function InterestButton({ id, on, setOn }: { id: string; on: boolean; setOn: (v: boolean) => void }) {
+// Botón "Me interesa" con rebote.
+function LikeButton({ on, onToggle, compact }: { on: boolean; onToggle: () => void; compact?: boolean }) {
   const { n } = useN();
   const scale = useSharedValue(1);
   const anim = useAnimatedStyle(() => ({ transform: [{ scale: scale.value }] }));
   return (
     <Pressable
+      hitSlop={6}
       onPress={() => {
-        const next = !on;
-        next ? liked.add(id) : liked.delete(id);
-        setOn(next);
-        if (next) {
+        if (!on) {
           haptic.success();
-          scale.value = withSequence(withTiming(1.25, { duration: 110 }), withSpring(1, { damping: 7, stiffness: 260 }));
+          scale.value = withSequence(withTiming(1.35, { duration: 110 }), withSpring(1, { damping: 6, stiffness: 260 }));
         } else haptic.tap();
+        onToggle();
       }}
-      style={[styles.interest, on && styles.interestOn]}
+      style={compact ? styles.action : [styles.likePill, on && styles.likePillOn]}
     >
       <Animated.View style={anim}>
-        <Ionicons name={on ? "thumbs-up" : "thumbs-up-outline"} size={18} color={on ? COLORS.white : "#2f641d"} />
+        <Ionicons name={on ? "thumbs-up" : "thumbs-up-outline"} size={compact ? 21 : 19} color={compact ? (on ? COLORS.primaryDark : COLORS.ink) : on ? COLORS.white : COLORS.primaryDark} />
       </Animated.View>
-      <Text style={[styles.interestText, on && { color: COLORS.white }]}>{on ? n("interested") : n("interest")}</Text>
+      <Text style={compact ? [styles.actionText, on && { color: COLORS.primaryDark }] : [styles.likePillText, on && { color: COLORS.white }]}>{on ? n("interested") : n("interest")}</Text>
     </Pressable>
   );
 }
 
-function ShareRow({ item, on, setOn }: { item: News; on: boolean; setOn: (v: boolean) => void }) {
-  const { n } = useN();
-  const url = `${WEB}/news-viewer/${item.id}`;
-  const msg = encodeURIComponent(`${item.title}\n\n${url}`);
-  const opts: { key: string; icon: any; color: string; go: () => void }[] = [
-    { key: "WhatsApp", icon: "logo-whatsapp", color: "#25a244", go: () => Linking.openURL(`https://wa.me/?text=${msg}`) },
-    { key: "LinkedIn", icon: "logo-linkedin", color: "#0a66c2", go: () => Linking.openURL(`https://www.linkedin.com/sharing/share-offsite/?url=${encodeURIComponent(url)}`) },
-    { key: "Facebook", icon: "logo-facebook", color: "#1877f2", go: () => Linking.openURL(`https://www.facebook.com/sharer/sharer.php?u=${encodeURIComponent(url)}`) },
-    { key: "X", icon: "logo-x", color: "#111827", go: () => Linking.openURL(`https://twitter.com/intent/tweet?text=${encodeURIComponent(item.title)}&url=${encodeURIComponent(url)}`) },
-    { key: "more", icon: "share-outline", color: COLORS.muted, go: () => Share.share({ message: `${item.title}\n\n${url}`, url }).catch(() => undefined) },
-  ];
+function Views({ v, light }: { v?: number; light?: boolean }) {
+  const { lang } = useN();
+  if (typeof v !== "number") return null;
   return (
-    <View style={styles.shareBox}>
-      <InterestButton id={item.id} on={on} setOn={setOn} />
-      <View style={styles.shareRow}>
-        <Text style={styles.shareLabel}>{n("share")}</Text>
-        {opts.map((o) => (
-          <Pressable key={o.key} accessibilityLabel={o.key} onPress={() => (haptic.tap(), o.go())} style={({ pressed }) => [styles.shareBtn, pressed && styles.pressed]}>
-            <Ionicons name={o.icon} size={18} color={o.color} />
-          </Pressable>
-        ))}
+    <View style={[styles.views, light && styles.viewsLight]}>
+      <Ionicons name="eye-outline" size={13} color={light ? COLORS.white : COLORS.muted} />
+      <Text style={[styles.viewsText, light && { color: COLORS.white }]}>{v.toLocaleString(lang)}</Text>
+    </View>
+  );
+}
+
+// ------------------------------------------------------------ publicación del feed
+function Post({ item, isAdmin, onOpen }: { item: News; isAdmin?: boolean; onOpen: () => void }) {
+  const { n, label, ago } = useN();
+  const [on, setOn] = useState(liked.has(item.id));
+  const preview = oneLine(item.subtitle) || oneLine(item.description);
+  return (
+    <View style={styles.post}>
+      <View style={styles.postHead}>
+        <View style={styles.avatar}>
+          <Image source={LOGO} style={styles.avatarLogo} resizeMode="contain" />
+        </View>
+        <View style={styles.flex}>
+          <Text style={styles.postAuthor}>FutboLink News</Text>
+          <Text style={styles.postMeta} numberOfLines={1}>
+            {!!item.category && <Text style={{ color: colorOf(item.category), fontWeight: "700" }}>{label(item.category)}</Text>}
+            {item.category ? " · " : ""}
+            {ago(item.date)} · {n("minShort", { n: readMin(item) })}
+          </Text>
+        </View>
+        {isAdmin && <Views v={item.viewsCount} />}
+      </View>
+      <Pressable onPress={onOpen}>
+        <Text style={styles.postTitle}>{item.title}</Text>
+        {!!preview && (
+          <Text style={styles.postText} numberOfLines={2}>
+            {preview}
+          </Text>
+        )}
+      </Pressable>
+      {!!item.imageUrl && (
+        <Pressable onPress={onOpen} style={({ pressed }) => pressed && styles.pressed}>
+          <Image source={{ uri: item.imageUrl }} style={styles.postImg} resizeMode="cover" />
+        </Pressable>
+      )}
+      <View style={styles.actions}>
+        <LikeButton
+          compact
+          on={on}
+          onToggle={() => {
+            const next = !on;
+            next ? liked.add(item.id) : liked.delete(item.id);
+            setOn(next);
+          }}
+        />
+        <Pressable hitSlop={6} onPress={() => (haptic.tap(), shareNews(item))} style={styles.action}>
+          <Ionicons name="paper-plane-outline" size={20} color={COLORS.ink} />
+          <Text style={styles.actionText}>{n("share")}</Text>
+        </Pressable>
+        <Pressable hitSlop={6} onPress={onOpen} style={[styles.action, { marginLeft: "auto" }]}>
+          <Text style={[styles.actionText, { color: COLORS.primaryDark }]}>{n("readArticle")}</Text>
+          <Ionicons name="chevron-forward" size={16} color={COLORS.primaryDark} />
+        </Pressable>
       </View>
     </View>
   );
 }
 
+// ------------------------------------------------------------ destacadas (carrusel)
+function Featured({ items, isAdmin, onOpen }: { items: News[]; isAdmin?: boolean; onOpen: (n: News) => void }) {
+  const { label, ago } = useN();
+  const { width } = useWindowDimensions();
+  const w = width - 40;
+  const [page, setPage] = useState(0);
+  return (
+    <View>
+      <ScrollView
+        horizontal
+        decelerationRate="fast"
+        snapToInterval={w + 10}
+        snapToAlignment="start"
+        showsHorizontalScrollIndicator={false}
+        contentContainerStyle={{ paddingHorizontal: 16, gap: 10 }}
+        onScroll={(e) => setPage(Math.round(e.nativeEvent.contentOffset.x / (w + 10)))}
+        scrollEventThrottle={32}
+      >
+        {items.map((x) => (
+          <Pressable key={x.id} onPress={() => (haptic.tap(), onOpen(x))} style={({ pressed }) => [styles.feat, { width: w }, pressed && styles.pressed]}>
+            {x.imageUrl ? <Image source={{ uri: x.imageUrl }} style={StyleSheet.absoluteFill} resizeMode="cover" /> : <LinearGradient colors={["#1c4a2a", "#10241a"]} style={StyleSheet.absoluteFill} />}
+            <LinearGradient colors={["rgba(0,0,0,0.05)", "rgba(0,0,0,0.85)"]} style={StyleSheet.absoluteFill} start={{ x: 0, y: 0.3 }} end={{ x: 0, y: 1 }} />
+            <View style={styles.featTop}>
+              {!!x.category && (
+                <View style={[styles.featChip, { backgroundColor: colorOf(x.category) }]}>
+                  <Text style={styles.featChipText}>{label(x.category)}</Text>
+                </View>
+              )}
+              {isAdmin && <Views v={x.viewsCount} light />}
+            </View>
+            <View style={styles.featBottom}>
+              <Text style={styles.featTitle} numberOfLines={3}>
+                {x.title}
+              </Text>
+              <Text style={styles.featMeta}>
+                {ago(x.date)} · {readMin(x)} min
+              </Text>
+            </View>
+          </Pressable>
+        ))}
+      </ScrollView>
+      {items.length > 1 && (
+        <View style={styles.dots}>
+          {items.map((x, i) => (
+            <View key={x.id} style={[styles.dot, i === page && styles.dotOn]} />
+          ))}
+        </View>
+      )}
+    </View>
+  );
+}
+
+function MarketCard({ onPress }: { onPress?: () => void }) {
+  const { n } = useN();
+  if (!onPress) return null;
+  return (
+    <Pressable onPress={() => (haptic.tap(), onPress())} style={({ pressed }) => [styles.marketWrap, pressed && styles.pressed]}>
+      <LinearGradient colors={["#10241a", "#1c4a2a"]} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={styles.market}>
+        <View style={styles.marketIcon}>
+          <Ionicons name="briefcase" size={20} color="#9bd68a" />
+        </View>
+        <View style={styles.flex}>
+          <Text style={styles.marketKicker}>{n("marketBannerKicker")}</Text>
+          <Text style={styles.marketTitle}>{n("marketBannerTitle")}</Text>
+        </View>
+        <Ionicons name="chevron-forward" size={20} color={COLORS.white} />
+      </LinearGradient>
+    </Pressable>
+  );
+}
+
 // ------------------------------------------------------------ la noticia
 function Article({ item, all, isAdmin, onOpen, onBack, onOpenMarket }: { item: News; all: News[]; isAdmin?: boolean; onOpen: (n: News) => void; onBack: () => void; onOpenMarket?: () => void }) {
-  const { n, date, lang } = useN();
+  const { n, label, date, lang } = useN();
+  const insets = useSafeAreaInsets();
+  const { width } = useWindowDimensions();
   const [full, setFull] = useState<News>(item);
   const [viewer, setViewer] = useState<number | null>(null);
   const [progress, setProgress] = useState(0);
-  const [isLiked, setLiked] = useState(liked.has(item.id));
+  const [solid, setSolid] = useState(false);
+  const [on, setOn] = useState(liked.has(item.id));
   const scroll = useRef<ScrollViewInstance>(null);
+  const heroH = full.imageUrl ? Math.round(width * 0.78) : 0;
 
   useEffect(() => {
     setFull(item);
-    setLiked(liked.has(item.id));
+    setOn(liked.has(item.id));
+    setSolid(false);
     scroll.current?.scrollTo({ y: 0, animated: false });
     fetch(`${API_URL}/News/${item.id}`)
       .then((r) => (r.ok ? r.json() : null))
@@ -267,146 +322,187 @@ function Article({ item, all, isAdmin, onOpen, onBack, onOpenMarket }: { item: N
   const related = useMemo(() => {
     const others = all.filter((x) => x.id !== full.id);
     const same = others.filter((x) => full.category && x.category === full.category);
-    return [...same, ...others.filter((x) => !same.includes(x))].slice(0, 3);
+    return [...same, ...others.filter((x) => !same.includes(x))].slice(0, 6);
   }, [all, full.id, full.category]);
+  const toggle = () => {
+    const next = !on;
+    next ? liked.add(full.id) : liked.delete(full.id);
+    setOn(next);
+  };
+  const dark = !solid && !!full.imageUrl;
 
   return (
     <View style={styles.flex}>
-      <View style={styles.progressTrack}>
-        <View style={[styles.progressBar, { width: `${progress}%` }]} />
-      </View>
       <ScrollView
         ref={scroll}
-        contentContainerStyle={styles.content}
         showsVerticalScrollIndicator={false}
         scrollEventThrottle={32}
+        contentContainerStyle={{ paddingBottom: 110 }}
         onScroll={(e) => {
           const { contentOffset, contentSize, layoutMeasurement } = e.nativeEvent;
           const max = contentSize.height - layoutMeasurement.height;
           setProgress(max > 0 ? Math.min(100, Math.max(0, (contentOffset.y / max) * 100)) : 0);
+          setSolid(contentOffset.y > heroH - 70);
         }}
       >
-        <Animated.View entering={FadeIn.duration(200)} key={full.id}>
-          <Pressable onPress={onBack} hitSlop={8} style={styles.backRow}>
-            <Ionicons name="chevron-back" size={18} color={COLORS.primaryDark} />
-            <Text style={styles.backText}>{n("allNews")}</Text>
+        {full.imageUrl ? (
+          <Pressable onPress={() => setViewer(0)}>
+            <Image source={{ uri: full.imageUrl }} style={{ width, height: heroH, backgroundColor: "#1c4a2a" }} resizeMode="cover" />
+            <LinearGradient colors={["rgba(0,0,0,0.45)", "transparent"]} style={[StyleSheet.absoluteFill, { height: 120 }]} />
           </Pressable>
-          <Text style={[styles.kicker, { color: full.category ? colorOf(full.category) : "#3e7b26" }]}>{full.category || full.tag || n("pageTitle")}</Text>
+        ) : (
+          <View style={{ height: 56 }} />
+        )}
+        <Animated.View entering={FadeInUp.duration(260)} key={full.id} style={[styles.sheet, !full.imageUrl && { marginTop: 0 }]}>
+          {!!full.category && (
+            <View style={[styles.catPill, { backgroundColor: colorOf(full.category) + "1A" }]}>
+              <View style={[styles.catDot, { backgroundColor: colorOf(full.category) }]} />
+              <Text style={[styles.catPillText, { color: colorOf(full.category) }]}>{label(full.category)}</Text>
+            </View>
+          )}
           <Text style={styles.title}>{full.title}</Text>
           {!!oneLine(full.subtitle) && <Text style={styles.subtitle}>{oneLine(full.subtitle)}</Text>}
-          {!!full.imageUrl && (
-            <Pressable onPress={() => setViewer(0)}>
-              <Image source={{ uri: full.imageUrl }} style={styles.cover} resizeMode="cover" />
-            </Pressable>
-          )}
-          <View style={styles.metaRow}>
-            {!!date(full.date, true) && (
-              <View style={styles.row}>
-                <Ionicons name="calendar-outline" size={14} color={COLORS.muted} />
-                <Text style={styles.meta}>{date(full.date, true)}</Text>
-              </View>
-            )}
-            {!!full.author && <Text style={styles.meta}>· {n("by", { name: full.author })}</Text>}
-            <Text style={styles.meta}>· {n("minRead", { n: readMin(full) })}</Text>
+
+          <View style={styles.byline}>
+            <View style={styles.avatar}>
+              <Image source={LOGO} style={styles.avatarLogo} resizeMode="contain" />
+            </View>
+            <View style={styles.flex}>
+              <Text style={styles.postAuthor}>{full.author || "FutboLink News"}</Text>
+              <Text style={styles.postMeta}>
+                {date(full.date)} · {n("minRead", { n: readMin(full) })}
+              </Text>
+            </View>
             {isAdmin && typeof full.viewsCount === "number" && (
-              <View style={[styles.row, { marginLeft: "auto" }]}>
-                <Ionicons name="eye-outline" size={14} color={COLORS.muted} />
-                <Text style={styles.meta}>{n("views", { n: full.viewsCount.toLocaleString(lang) })}</Text>
+              <View style={styles.views}>
+                <Ionicons name="eye-outline" size={13} color={COLORS.muted} />
+                <Text style={styles.viewsText}>{n("views", { n: full.viewsCount.toLocaleString(lang) })}</Text>
               </View>
             )}
           </View>
-          <ShareRow item={full} on={isLiked} setOn={setLiked} />
 
           {!!full.tags?.length && (
-            <View style={[styles.rowWrap, { marginTop: 16 }]}>
+            <View style={styles.tagsRow}>
               {full.tags.map((tg, i) => (
-                <View key={`${tg}-${i}`} style={styles.tagPill}>
-                  <View style={styles.tagDot} />
-                  <Text style={styles.tagText}>{tg}</Text>
-                </View>
+                <Text key={`${tg}-${i}`} style={styles.hashtag}>
+                  #{tg.replace(/\s+/g, "")}
+                </Text>
               ))}
             </View>
           )}
+
           <RichText text={plain(full.description)} />
 
           {!!full.videoUrls?.length && (
-            <>
-              <Text style={styles.section}>{n("videos")}</Text>
+            <View style={{ marginTop: 22 }}>
+              <Text style={styles.blockTitle}>{n("videos")}</Text>
               <VideoList urls={full.videoUrls} />
-            </>
-          )}
-          {photos.length > 0 && (
-            <>
-              <Text style={styles.section}>{n("gallery")}</Text>
-              <View style={styles.grid}>
-                {photos.map((u, i) => (
-                  <Pressable key={u + i} onPress={() => setViewer((full.imageUrl ? 1 : 0) + i)} style={styles.thumb}>
-                    <Image source={{ uri: u }} style={styles.thumbImg} resizeMode="cover" />
-                  </Pressable>
-                ))}
-              </View>
-            </>
-          )}
-
-          <View style={{ marginTop: 22 }}>
-            <ShareRow item={full} on={isLiked} setOn={setLiked} />
-          </View>
-
-          {/* Mercado */}
-          <Pressable onPress={onOpenMarket} disabled={!onOpenMarket} style={({ pressed }) => [styles.marketBox, pressed && styles.pressed]}>
-            <Text style={styles.kicker}>{n("marketLabel")}</Text>
-            <Text style={styles.marketBoxTitle}>{n("marketQ")}</Text>
-            <Text style={styles.cardSub}>{n("marketText")}</Text>
-            {!!onOpenMarket && <Text style={[styles.readMore, { marginTop: 12, fontSize: 15 }]}>{n("exploreOffers")} →</Text>}
-          </Pressable>
-
-          {related.length > 0 && (
-            <View style={{ marginTop: 26 }}>
-              <Text style={styles.kicker}>{n("keepReading")}</Text>
-              <Text style={styles.h2}>{n("moreNews")}</Text>
-              {related.map((r) => (
-                <Pressable key={r.id} onPress={() => (haptic.tap(), onOpen(r))} style={({ pressed }) => [styles.relRow, pressed && styles.pressed]}>
-                  {r.imageUrl ? <Image source={{ uri: r.imageUrl }} style={styles.relImg} resizeMode="cover" /> : <View style={[styles.relImg, styles.cardImgEmpty]} />}
-                  <View style={styles.flex}>
-                    {!!r.category && <Text style={[styles.relCat, { color: colorOf(r.category) }]}>{r.category}</Text>}
-                    <Text style={styles.relTitle} numberOfLines={3}>
-                      {r.title}
-                    </Text>
-                  </View>
-                </Pressable>
-              ))}
             </View>
           )}
-
-          <View style={styles.endRow}>
-            <Pressable onPress={onBack} hitSlop={8}>
-              <Text style={styles.readMore}>← {n("allNews")}</Text>
-            </Pressable>
-            <Text style={styles.brandFoot}>FutboLink News</Text>
-          </View>
         </Animated.View>
+
+        {photos.length > 0 && (
+          <View style={{ marginTop: 8 }}>
+            <Text style={[styles.blockTitle, { paddingHorizontal: 20 }]}>{n("gallery")}</Text>
+            <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ paddingHorizontal: 20, gap: 8 }}>
+              {photos.map((u, i) => (
+                <Pressable key={u + i} onPress={() => setViewer((full.imageUrl ? 1 : 0) + i)}>
+                  <Image source={{ uri: u }} style={styles.galleryImg} resizeMode="cover" />
+                </Pressable>
+              ))}
+            </ScrollView>
+          </View>
+        )}
+
+        <View style={{ paddingHorizontal: 4, marginTop: 18 }}>
+          <MarketCard onPress={onOpenMarket} />
+        </View>
+
+        {related.length > 0 && (
+          <View style={{ marginTop: 22 }}>
+            <Text style={[styles.blockTitle, { paddingHorizontal: 20 }]}>{n("moreNews")}</Text>
+            <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ paddingHorizontal: 20, gap: 12 }}>
+              {related.map((r) => (
+                <Pressable key={r.id} onPress={() => (haptic.tap(), onOpen(r))} style={({ pressed }) => [styles.rel, pressed && styles.pressed]}>
+                  {r.imageUrl ? (
+                    <Image source={{ uri: r.imageUrl }} style={styles.relImg} resizeMode="cover" />
+                  ) : (
+                    <View style={[styles.relImg, styles.relImgEmpty]}>
+                      <Ionicons name="newspaper-outline" size={26} color={COLORS.subtle} />
+                    </View>
+                  )}
+                  {!!r.category && <Text style={[styles.relCat, { color: colorOf(r.category) }]}>{label(r.category)}</Text>}
+                  <Text style={styles.relTitle} numberOfLines={3}>
+                    {r.title}
+                  </Text>
+                </Pressable>
+              ))}
+            </ScrollView>
+          </View>
+        )}
       </ScrollView>
+
+      {/* barra de arriba: flota sobre la foto y se vuelve blanca al bajar */}
+      <View style={[styles.topBar, !dark && styles.topBarSolid]}>
+        <Pressable onPress={onBack} hitSlop={8} style={[styles.roundBtn, !dark && styles.roundBtnSolid]}>
+          <Ionicons name="chevron-back" size={22} color={dark ? COLORS.white : COLORS.ink} />
+        </Pressable>
+        {!dark ? (
+          <Animated.View entering={FadeIn.duration(150)} exiting={FadeOut.duration(100)} style={styles.flex}>
+            <Text style={styles.topTitle} numberOfLines={1}>
+              {full.title}
+            </Text>
+          </Animated.View>
+        ) : (
+          <View style={styles.flex} />
+        )}
+        <Pressable onPress={() => (haptic.tap(), shareNews(full))} hitSlop={8} style={[styles.roundBtn, !dark && styles.roundBtnSolid]}>
+          <Ionicons name="share-outline" size={20} color={dark ? COLORS.white : COLORS.ink} />
+        </Pressable>
+        <View style={[styles.progress, { width: `${progress}%` }]} />
+      </View>
+
+      {/* barra de abajo, siempre a mano */}
+      <View style={[styles.bottomBar, { paddingBottom: Math.max(insets.bottom, 10) }]}>
+        <LikeButton on={on} onToggle={toggle} />
+        <Pressable onPress={() => (haptic.tap(), whatsapp(full))} style={styles.circle} accessibilityLabel="WhatsApp">
+          <Ionicons name="logo-whatsapp" size={20} color="#25a244" />
+        </Pressable>
+        <Pressable
+          onPress={() => (haptic.tap(), Linking.openURL(`https://www.linkedin.com/sharing/share-offsite/?url=${encodeURIComponent(newsUrl(full.id))}`))}
+          style={styles.circle}
+          accessibilityLabel="LinkedIn"
+        >
+          <Ionicons name="logo-linkedin" size={20} color="#0a66c2" />
+        </Pressable>
+        <Pressable onPress={() => (haptic.tap(), shareNews(full))} style={styles.circle} accessibilityLabel={n("share")}>
+          <Ionicons name="paper-plane-outline" size={19} color={COLORS.ink} />
+        </Pressable>
+      </View>
+
       <PhotoViewer photos={gallery} index={viewer} onClose={() => setViewer(null)} />
     </View>
   );
 }
 
-// ------------------------------------------------------------ listado
-export default function NoticiasScreen({ isAdmin, onOpenMarket }: { isAdmin?: boolean; onOpenMarket?: () => void }) {
+// ------------------------------------------------------------ pantalla
+export default function NoticiasScreen({ isAdmin, onOpenMarket, onBack, onReadingChange }: { isAdmin?: boolean; onOpenMarket?: () => void; onBack?: () => void; onReadingChange?: (reading: boolean) => void }) {
   const { n, label } = useN();
   const [items, setItems] = useState<News[] | null>(null);
   const [error, setError] = useState(false);
   const [open, setOpen] = useState<News | null>(null);
   const [cat, setCat] = useState(ALL);
   const [query, setQuery] = useState("");
+  const [searchOpen, setSearchOpen] = useState(false);
+  const [refreshing, setRefreshing] = useState(false);
   const listRef = useRef<ScrollViewInstance>(null);
 
-  const load = () => {
-    setError(false);
+  const load = () =>
     fetch(`${API_URL}/News`)
       .then((r) => (r.ok ? r.json() : Promise.reject()))
       .then((list: News[]) => {
         const seen = new Set<string>();
+        setError(false);
         setItems(
           (Array.isArray(list) ? list : [])
             .filter((x) => x?.id && !seen.has(x.id) && (seen.add(x.id), true))
@@ -414,11 +510,16 @@ export default function NoticiasScreen({ isAdmin, onOpenMarket }: { isAdmin?: bo
         );
       })
       .catch(() => {
-        setItems([]);
+        setItems((cur) => cur ?? []);
         setError(true);
       });
-  };
-  useEffect(load, []);
+  useEffect(() => {
+    load();
+  }, []);
+  useEffect(() => {
+    onReadingChange?.(!!open);
+  }, [open]);
+  useEffect(() => () => onReadingChange?.(false), []);
 
   const news = items ?? [];
   const q = query.trim().toLowerCase();
@@ -438,234 +539,211 @@ export default function NoticiasScreen({ isAdmin, onOpenMarket }: { isAdmin?: bo
     return (manual.length ? manual : news).slice(0, 3);
   }, [news]);
   const featuredIds = new Set(featured.map((x) => x.id));
-  const latest = showFeatured ? filtered.filter((x) => !featuredIds.has(x.id)) : filtered;
+  const feed = showFeatured ? filtered.filter((x) => !featuredIds.has(x.id)) : filtered;
   const count = (c: string) => (c === ALL ? news.length : news.filter((x) => x.category === c).length);
   const pick = (c: string) => {
     haptic.select();
     setCat(c);
     listRef.current?.scrollTo({ y: 0, animated: true });
   };
-  const reset = () => {
-    setCat(ALL);
-    setQuery("");
-  };
 
   if (open) return <Article item={open} all={news} isAdmin={isAdmin} onOpen={setOpen} onBack={() => setOpen(null)} onOpenMarket={onOpenMarket} />;
 
   return (
-    <ScrollView ref={listRef} contentContainerStyle={styles.content} showsVerticalScrollIndicator={false} keyboardShouldPersistTaps="handled">
-      <Text style={styles.pageSub}>{n("pageSubtitle")}</Text>
-      <View style={styles.search}>
-        <Ionicons name="search" size={16} color={COLORS.subtle} />
-        <TextInput value={query} onChangeText={setQuery} placeholder={n("searchPlaceholder")} placeholderTextColor={COLORS.subtle} style={styles.searchInput} returnKeyType="search" />
-        {!!query && (
-          <Pressable onPress={() => setQuery("")} hitSlop={8}>
-            <Ionicons name="close-circle" size={18} color={COLORS.subtle} />
+    <View style={styles.screen}>
+      <View style={styles.header}>
+        {!!onBack && (
+          <Pressable onPress={onBack} hitSlop={8} style={styles.headerBtn}>
+            <Ionicons name="chevron-back" size={24} color={COLORS.ink} />
           </Pressable>
         )}
+        <Text style={styles.headerTitle}>{n("pageTitle")}</Text>
+        <Pressable
+          onPress={() => {
+            haptic.tap();
+            if (searchOpen) setQuery("");
+            setSearchOpen(!searchOpen);
+          }}
+          hitSlop={8}
+          style={[styles.headerBtn, { marginLeft: "auto" }]}
+        >
+          <Ionicons name={searchOpen ? "close" : "search"} size={22} color={COLORS.ink} />
+        </Pressable>
       </View>
-
-      <ScrollView horizontal showsHorizontalScrollIndicator={false} style={styles.tabsWrap} contentContainerStyle={styles.tabs}>
-        {CATEGORIES.map((c) => {
-          const on = cat === c;
-          const k = count(c);
-          if (c === SUCCESS && k === 0 && !on) return null;
-          return (
-            <Pressable key={c} onPress={() => pick(c)} style={[styles.tab, on && styles.tabOn]}>
-              {c === SUCCESS && <Ionicons name="star" size={12} color={on ? "#d97706" : "#9ca3af"} />}
-              <Text style={[styles.tabText, on && styles.tabTextOn]}>{label(c)}</Text>
-              {k > 0 && (
-                <View style={[styles.tabCount, on && styles.tabCountOn]}>
-                  <Text style={[styles.tabCountText, on && { color: "#166534" }]}>{k}</Text>
-                </View>
-              )}
-            </Pressable>
-          );
-        })}
-      </ScrollView>
-
-      {items === null && <ActivityIndicator style={styles.loader} color={COLORS.primary} />}
-      {items !== null && news.length === 0 && (
-        <View style={styles.emptyBox}>
-          <Text style={styles.emptyTitle}>{n(error ? "errorLoadingNews" : "noNewsAvailable")}</Text>
-          <Text style={styles.cardSub}>{n("tryAgainLater")}</Text>
-          {error && (
-            <Pressable onPress={load} hitSlop={8} style={{ marginTop: 10 }}>
-              <Text style={styles.readMore}>{n("retry")}</Text>
-            </Pressable>
-          )}
-        </View>
+      {searchOpen && (
+        <Animated.View entering={FadeInDown.duration(180)} style={styles.searchWrap}>
+          <View style={styles.search}>
+            <Ionicons name="search" size={16} color={COLORS.subtle} />
+            <TextInput autoFocus value={query} onChangeText={setQuery} placeholder={n("searchPlaceholder")} placeholderTextColor={COLORS.subtle} style={styles.searchInput} returnKeyType="search" />
+          </View>
+        </Animated.View>
       )}
 
-      {news.length > 0 && (
-        <>
-          {showFeatured && featured[0] && (
-            <View>
-              <Text style={styles.sectionKicker}>{n("mostFeaturedTitle")}</Text>
-              <Animated.View entering={FadeInDown.duration(250)}>
-                <HeroCard item={featured[0]} big isAdmin={isAdmin} onPress={() => setOpen(featured[0])} />
-              </Animated.View>
-              {featured.length > 1 && (
-                <View style={styles.heroPair}>
-                  {featured.slice(1, 3).map((x, i) => (
-                    <Animated.View key={x.id} entering={FadeInDown.delay(60 * (i + 1)).duration(250)} style={styles.flex}>
-                      <HeroCard item={x} isAdmin={isAdmin} onPress={() => setOpen(x)} />
-                    </Animated.View>
-                  ))}
-                </View>
-              )}
-            </View>
-          )}
+      <View style={styles.chipsBar}>
+        <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.chips}>
+          {CATEGORIES.map((c) => {
+            const on = cat === c;
+            const k = count(c);
+            if (c !== ALL && k === 0 && !on) return null;
+            return (
+              <Pressable key={c} onPress={() => pick(c)} style={[styles.chip, on && { backgroundColor: c === ALL ? COLORS.ink : colorOf(c), borderColor: "transparent" }]}>
+                {c === SUCCESS ? <Ionicons name="star" size={12} color={on ? COLORS.white : "#d97706"} /> : c !== ALL && <View style={[styles.catDot, { backgroundColor: on ? COLORS.white : colorOf(c) }]} />}
+                <Text style={[styles.chipText, on && { color: COLORS.white }]}>{label(c)}</Text>
+                {k > 0 && <Text style={[styles.chipCount, on && { color: "rgba(255,255,255,0.8)" }]}>{k}</Text>}
+              </Pressable>
+            );
+          })}
+        </ScrollView>
+      </View>
 
-          <View style={[styles.sectionHead, showFeatured && { marginTop: 24 }]}>
-            <Text style={[styles.sectionKicker, { marginBottom: 0, flex: 1 }]} numberOfLines={1}>
-              {searching ? `“${query.trim()}”` : cat === ALL ? n("latestTitle") : cat === SUCCESS ? SUCCESS : `${n("newsOfCategoryPrefix")} ${label(cat)}`}
-            </Text>
-            {(cat !== ALL || searching) && (
-              <Pressable onPress={reset} hitSlop={8}>
-                <Text style={styles.readMore}>{n("viewAll")} →</Text>
+      <ScrollView
+        ref={listRef}
+        contentContainerStyle={{ paddingBottom: 40 }}
+        showsVerticalScrollIndicator={false}
+        keyboardShouldPersistTaps="handled"
+        refreshControl={
+          <RefreshControl
+            refreshing={refreshing}
+            onRefresh={async () => {
+              setRefreshing(true);
+              await load();
+              setRefreshing(false);
+            }}
+          />
+        }
+      >
+        {items === null && <ActivityIndicator style={{ marginTop: 40 }} color={COLORS.primary} />}
+        {items !== null && news.length === 0 && (
+          <View style={styles.empty}>
+            <Ionicons name="newspaper-outline" size={40} color={COLORS.subtle} />
+            <Text style={styles.emptyTitle}>{n(error ? "errorLoadingNews" : "noNewsAvailable")}</Text>
+            <Text style={styles.emptyText}>{n("tryAgainLater")}</Text>
+            {error && (
+              <Pressable onPress={load} hitSlop={8} style={{ marginTop: 10 }}>
+                <Text style={styles.linkStrong}>{n("retry")}</Text>
               </Pressable>
             )}
           </View>
-          {latest.length > 0 ? (
-            latest.map((x, i) => (
-              <Animated.View key={x.id} entering={FadeInDown.delay(Math.min(i, 8) * 30).duration(220)}>
-                <NewsCard item={x} isAdmin={isAdmin} onPress={() => setOpen(x)} />
-              </Animated.View>
-            ))
-          ) : (
-            <View style={styles.emptyBox}>
-              <Text style={styles.emptyTitle}>{searching ? n("noSearch") : n("noNewsInCategory")}</Text>
-              <Pressable onPress={reset} hitSlop={8} style={{ marginTop: 8 }}>
-                <Text style={styles.readMore}>{n("viewAllNews")}</Text>
-              </Pressable>
-            </View>
-          )}
+        )}
 
-          {cat === ALL && !searching && (
-            <Pressable onPress={onOpenMarket} disabled={!onOpenMarket} style={({ pressed }) => [styles.pressedWrap, pressed && styles.pressed]}>
-              <LinearGradient colors={["#10241a", "#1c4a2a"]} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={styles.banner}>
-                <Text style={styles.bannerKicker}>{n("marketBannerKicker")}</Text>
-                <Text style={styles.bannerTitle}>{n("marketBannerTitle")}</Text>
-                <Text style={styles.bannerText}>{n("marketBannerText")}</Text>
-                {!!onOpenMarket && (
-                  <View style={styles.bannerBtn}>
-                    <Text style={styles.bannerBtnText}>{n("exploreMarket")} →</Text>
-                  </View>
-                )}
-              </LinearGradient>
-            </Pressable>
-          )}
-
-          <View style={styles.footer}>
-            <Text style={styles.brandFoot2}>FutboLink News</Text>
-            <Text style={[styles.meta, { textAlign: "center", marginTop: 2 }]}>{n("footerTagline")}</Text>
-            <View style={[styles.rowWrap, { justifyContent: "center", marginTop: 12 }]}>
-              {CATEGORIES.slice(1).map((c) => (
-                <Pressable key={c} onPress={() => pick(c)} style={styles.footPill}>
-                  <View style={[styles.tagDot, { backgroundColor: colorOf(c) }]} />
-                  <Text style={styles.footPillText}>{label(c)}</Text>
-                </Pressable>
-              ))}
-            </View>
+        {news.length > 0 && showFeatured && featured.length > 0 && (
+          <View style={{ paddingTop: 12, paddingBottom: 4 }}>
+            <Featured items={featured} isAdmin={isAdmin} onOpen={setOpen} />
           </View>
-        </>
-      )}
-    </ScrollView>
+        )}
+
+        {news.length > 0 && (searching || cat !== ALL) && (
+          <View style={styles.filterRow}>
+            <Text style={styles.filterText} numberOfLines={1}>
+              {searching ? `“${query.trim()}”` : cat === SUCCESS ? SUCCESS : `${n("newsOfCategoryPrefix")} ${label(cat)}`} · {feed.length}
+            </Text>
+            <Pressable onPress={() => (setCat(ALL), setQuery(""))} hitSlop={8}>
+              <Text style={styles.linkStrong}>{n("viewAll")}</Text>
+            </Pressable>
+          </View>
+        )}
+
+        {news.length > 0 && feed.length === 0 && (
+          <View style={styles.empty}>
+            <Text style={styles.emptyTitle}>{searching ? n("noSearch") : n("noNewsInCategory")}</Text>
+          </View>
+        )}
+
+        {feed.map((x, i) => (
+          <View key={x.id}>
+            <Animated.View entering={FadeInDown.delay(Math.min(i, 6) * 40).duration(240)}>
+              <Post item={x} isAdmin={isAdmin} onOpen={() => (haptic.tap(), setOpen(x))} />
+            </Animated.View>
+            {i === 2 && showFeatured && <MarketCard onPress={onOpenMarket} />}
+          </View>
+        ))}
+        {feed.length > 0 && feed.length < 3 && showFeatured && <MarketCard onPress={onOpenMarket} />}
+      </ScrollView>
+    </View>
   );
 }
 
 const styles = StyleSheet.create({
+  screen: { flex: 1, backgroundColor: "#F3F4F1" },
   flex: { flex: 1 },
-  row: { flexDirection: "row", alignItems: "center", gap: 5 },
-  rowWrap: { flexDirection: "row", flexWrap: "wrap", gap: 8 },
-  content: { padding: 16, paddingBottom: 48 },
-  pressed: { opacity: 0.85 },
-  pressedWrap: { marginTop: 22 },
-  loader: { marginTop: 30 },
-  pageSub: { fontSize: 15, lineHeight: 21, color: COLORS.muted, marginBottom: 12 },
-  search: { height: 44, flexDirection: "row", alignItems: "center", gap: 8, paddingHorizontal: 14, borderRadius: RADIUS.md, borderWidth: 1, borderColor: "#d5dbd0", backgroundColor: COLORS.white },
+  pressed: { opacity: 0.88 },
+  header: { flexDirection: "row", alignItems: "center", gap: 6, paddingHorizontal: 12, paddingTop: 6, paddingBottom: 4, backgroundColor: COLORS.white },
+  headerBtn: { width: 40, height: 40, borderRadius: 20, alignItems: "center", justifyContent: "center" },
+  headerTitle: { fontSize: 28, fontWeight: "800", color: COLORS.ink, letterSpacing: -0.6, marginLeft: 4 },
+  searchWrap: { paddingHorizontal: 16, paddingBottom: 8, backgroundColor: COLORS.white },
+  search: { height: 42, flexDirection: "row", alignItems: "center", gap: 8, paddingHorizontal: 14, borderRadius: RADIUS.pill, backgroundColor: COLORS.surface },
   searchInput: { flex: 1, minWidth: 0, fontFamily: FONT.regular, fontSize: 15, color: COLORS.ink, padding: 0 },
-  tabsWrap: { marginHorizontal: -16, marginTop: 10, marginBottom: 16, borderBottomWidth: 1, borderBottomColor: "#d5dbd0" },
-  tabs: { paddingHorizontal: 12 },
-  tab: { flexDirection: "row", alignItems: "center", gap: 6, paddingHorizontal: 12, paddingVertical: 11, borderBottomWidth: 3, borderBottomColor: "transparent", marginBottom: -1 },
-  tabOn: { borderBottomColor: "#3e7b26" },
-  tabText: { fontSize: 14, fontWeight: "600", color: "#4b5563" },
-  tabTextOn: { fontWeight: "800", color: "#2f641d" },
-  tabCount: { paddingHorizontal: 6, paddingVertical: 1, borderRadius: 10, backgroundColor: "#f3f4f6" },
-  tabCountOn: { backgroundColor: "#dcfce7" },
-  tabCountText: { fontSize: 10, fontWeight: "800", color: "#6b7280" },
-  sectionKicker: { fontSize: 13, fontWeight: "800", color: "#2f641d", textTransform: "uppercase", letterSpacing: 0.5, marginBottom: 10 },
-  sectionHead: { flexDirection: "row", alignItems: "center", gap: 10, marginBottom: 10 },
-  hero: { borderRadius: 22, overflow: "hidden", backgroundColor: "#1c4a2a", justifyContent: "space-between" },
-  heroBig: { height: 340 },
-  heroSmall: { height: 210 },
-  heroPair: { flexDirection: "row", gap: 10, marginTop: 10 },
-  heroTop: { flexDirection: "row", justifyContent: "space-between", alignItems: "flex-start", padding: 12 },
-  heroBottom: { padding: 14 },
-  heroTitle: { fontSize: 23, lineHeight: 28, fontWeight: "800", color: COLORS.white, letterSpacing: -0.3 },
-  heroSub: { fontSize: 14, lineHeight: 19, color: "rgba(255,255,255,0.85)", marginTop: 6 },
-  heroMeta: { fontSize: 12, color: "rgba(255,255,255,0.75)", marginTop: 8 },
-  chipColor: { alignSelf: "flex-start", paddingHorizontal: 9, paddingVertical: 4, borderRadius: RADIUS.pill },
-  chipColorText: { fontSize: 11, fontWeight: "800", color: COLORS.white },
-  views: { flexDirection: "row", alignItems: "center", gap: 3, paddingHorizontal: 7, paddingVertical: 2, borderRadius: RADIUS.pill, backgroundColor: "#f1f4ef" },
-  viewsDark: { backgroundColor: "rgba(255,255,255,0.22)" },
-  viewsText: { fontSize: 11, fontWeight: "800", color: COLORS.muted },
-  card: { borderRadius: 18, backgroundColor: COLORS.white, overflow: "hidden", marginBottom: 14, borderWidth: 1, borderColor: "#e4e8e2", ...SHADOW.card },
-  cardImg: { width: "100%", aspectRatio: 16 / 10, backgroundColor: "#eef3ea" },
-  cardImgEmpty: { alignItems: "center", justifyContent: "center", backgroundColor: "#eef3ea" },
-  cardChip: { position: "absolute", top: 12, left: 12 },
-  cardBody: { padding: 14 },
-  cardTitle: { fontSize: 17, lineHeight: 23, fontWeight: "800", color: "#10241a" },
-  cardSub: { fontSize: 14, lineHeight: 20, color: COLORS.muted, marginTop: 4 },
-  cardFoot: { flexDirection: "row", alignItems: "center", justifyContent: "space-between", marginTop: 12, gap: 8 },
-  readMore: { fontSize: 13, fontWeight: "800", color: "#347d25" },
-  meta: { fontSize: 12, color: COLORS.subtle },
-  emptyBox: { alignItems: "center", padding: 24, borderRadius: 18, borderWidth: 1, borderStyle: "dashed", borderColor: "#d7e2d9", backgroundColor: COLORS.white },
-  emptyTitle: { fontSize: 15, fontWeight: "700", color: "#173f20", textAlign: "center" },
-  banner: { borderRadius: 18, padding: 18 },
-  bannerKicker: { fontSize: 13, fontWeight: "700", color: "#9bd68a" },
-  bannerTitle: { fontSize: 19, lineHeight: 24, fontWeight: "800", color: COLORS.white, marginTop: 4 },
-  bannerText: { fontSize: 14, lineHeight: 20, color: "rgba(255,255,255,0.75)", marginTop: 6 },
-  bannerBtn: { alignSelf: "flex-start", marginTop: 14, paddingHorizontal: 16, paddingVertical: 9, borderRadius: RADIUS.pill, backgroundColor: COLORS.white },
-  bannerBtnText: { fontSize: 14, fontWeight: "800", color: "#10241a" },
-  footer: { marginTop: 30, paddingTop: 20, borderTopWidth: 1, borderTopColor: "#dce5de", alignItems: "center" },
-  brandFoot2: { fontSize: 14, fontWeight: "800", color: "#10241a" },
-  footPill: { flexDirection: "row", alignItems: "center", gap: 6, paddingHorizontal: 10, paddingVertical: 6, borderRadius: RADIUS.pill, borderWidth: 1, borderColor: "#e2e8e3", backgroundColor: COLORS.white },
-  footPillText: { fontSize: 10, fontWeight: "800", color: "#6b7280", textTransform: "uppercase", letterSpacing: 0.4 },
+  chipsBar: { backgroundColor: COLORS.white, borderBottomWidth: StyleSheet.hairlineWidth, borderBottomColor: COLORS.border },
+  chips: { gap: 8, paddingHorizontal: 16, paddingVertical: 10 },
+  chip: { flexDirection: "row", alignItems: "center", gap: 6, height: 34, paddingHorizontal: 13, borderRadius: RADIUS.pill, borderWidth: 1, borderColor: COLORS.border, backgroundColor: COLORS.white },
+  chipText: { fontSize: 13, fontWeight: "700", color: COLORS.ink },
+  chipCount: { fontSize: 12, fontWeight: "600", color: COLORS.subtle },
+  catDot: { width: 7, height: 7, borderRadius: 4 },
+  // destacadas
+  feat: { height: 300, borderRadius: 22, overflow: "hidden", justifyContent: "space-between", backgroundColor: "#1c4a2a" },
+  featTop: { flexDirection: "row", justifyContent: "space-between", padding: 14 },
+  featChip: { paddingHorizontal: 10, paddingVertical: 5, borderRadius: RADIUS.pill },
+  featChipText: { fontSize: 12, fontWeight: "800", color: COLORS.white },
+  featBottom: { padding: 18 },
+  featTitle: { fontSize: 23, lineHeight: 28, fontWeight: "800", color: COLORS.white, letterSpacing: -0.3 },
+  featMeta: { fontSize: 13, color: "rgba(255,255,255,0.8)", marginTop: 8 },
+  dots: { flexDirection: "row", justifyContent: "center", gap: 6, marginTop: 10, marginBottom: 4 },
+  dot: { width: 6, height: 6, borderRadius: 3, backgroundColor: "#cfd6cc" },
+  dotOn: { width: 18, backgroundColor: COLORS.primary },
+  // feed
+  post: { backgroundColor: COLORS.white, marginTop: 8, paddingTop: 14 },
+  postHead: { flexDirection: "row", alignItems: "center", gap: 10, paddingHorizontal: 16 },
+  avatar: { width: 40, height: 40, borderRadius: 20, backgroundColor: COLORS.white, borderWidth: 1, borderColor: COLORS.border, alignItems: "center", justifyContent: "center" },
+  avatarLogo: { width: 22, height: 24 },
+  postAuthor: { fontSize: 15, fontWeight: "700", color: COLORS.ink },
+  postMeta: { fontSize: 12, color: COLORS.muted, marginTop: 1 },
+  postTitle: { fontSize: 17, lineHeight: 23, fontWeight: "800", color: "#10241a", paddingHorizontal: 16, marginTop: 12 },
+  postText: { fontSize: 15, lineHeight: 21, color: "#3f4a42", paddingHorizontal: 16, marginTop: 4 },
+  postImg: { width: "100%", aspectRatio: 1.25, marginTop: 12, backgroundColor: "#eef3ea" },
+  actions: { flexDirection: "row", alignItems: "center", gap: 18, paddingHorizontal: 16, paddingVertical: 12 },
+  action: { flexDirection: "row", alignItems: "center", gap: 6 },
+  actionText: { fontSize: 13, fontWeight: "700", color: COLORS.ink },
+  views: { flexDirection: "row", alignItems: "center", gap: 4, paddingHorizontal: 8, paddingVertical: 3, borderRadius: RADIUS.pill, backgroundColor: COLORS.surface },
+  viewsLight: { backgroundColor: "rgba(0,0,0,0.35)" },
+  viewsText: { fontSize: 12, fontWeight: "700", color: COLORS.muted },
+  marketWrap: { marginHorizontal: 12, marginTop: 8 },
+  market: { flexDirection: "row", alignItems: "center", gap: 12, padding: 16, borderRadius: 18 },
+  marketIcon: { width: 42, height: 42, borderRadius: 14, backgroundColor: "rgba(155,214,138,0.15)", alignItems: "center", justifyContent: "center" },
+  marketKicker: { fontSize: 12, fontWeight: "700", color: "#9bd68a" },
+  marketTitle: { fontSize: 15, lineHeight: 20, fontWeight: "800", color: COLORS.white, marginTop: 2 },
+  filterRow: { flexDirection: "row", alignItems: "center", gap: 10, paddingHorizontal: 16, paddingTop: 12 },
+  filterText: { flex: 1, fontSize: 14, fontWeight: "700", color: COLORS.muted },
+  linkStrong: { fontSize: 14, fontWeight: "800", color: COLORS.primaryDark },
+  empty: { alignItems: "center", gap: 6, padding: 30 },
+  emptyTitle: { fontSize: 15, fontWeight: "700", color: COLORS.ink, textAlign: "center" },
+  emptyText: { fontSize: 14, color: COLORS.muted, textAlign: "center" },
   // noticia
-  progressTrack: { height: 3, backgroundColor: "transparent" },
-  progressBar: { height: 3, backgroundColor: "#3e7b26" },
-  backRow: { flexDirection: "row", alignItems: "center", marginBottom: 14 },
-  backText: { fontSize: 14, fontWeight: "700", color: COLORS.primaryDark },
-  kicker: { fontSize: 14, fontWeight: "700", color: "#3e7b26" },
-  title: { fontSize: 27, lineHeight: 32, fontWeight: "800", color: "#10241a", letterSpacing: -0.4, marginTop: 6 },
+  sheet: { marginTop: -24, borderTopLeftRadius: 26, borderTopRightRadius: 26, backgroundColor: COLORS.white, paddingHorizontal: 20, paddingTop: 22, paddingBottom: 10 },
+  catPill: { alignSelf: "flex-start", flexDirection: "row", alignItems: "center", gap: 6, paddingHorizontal: 10, paddingVertical: 5, borderRadius: RADIUS.pill },
+  catPillText: { fontSize: 12, fontWeight: "800" },
+  title: { fontSize: 27, lineHeight: 33, fontWeight: "800", color: "#10241a", letterSpacing: -0.5, marginTop: 12 },
   subtitle: { fontSize: 17, lineHeight: 24, color: "#5c6b60", marginTop: 10 },
-  cover: { width: "100%", aspectRatio: 16 / 10, borderRadius: 14, marginTop: 18, backgroundColor: "#eef3ea" },
-  metaRow: { flexDirection: "row", flexWrap: "wrap", alignItems: "center", gap: 6, paddingVertical: 14, borderBottomWidth: 1, borderBottomColor: "#e6ebe3" },
-  shareBox: { gap: 12, paddingVertical: 14, borderBottomWidth: 1, borderBottomColor: "#e6ebe3" },
-  shareRow: { flexDirection: "row", alignItems: "center", flexWrap: "wrap", gap: 8 },
-  shareLabel: { fontSize: 13, fontWeight: "800", color: "#4b5563", marginRight: 2 },
-  shareBtn: { width: 38, height: 38, borderRadius: 19, borderWidth: 1, borderColor: "#e4e8e2", backgroundColor: COLORS.white, alignItems: "center", justifyContent: "center" },
-  interest: { alignSelf: "flex-start", flexDirection: "row", alignItems: "center", gap: 8, height: 42, paddingHorizontal: 18, borderRadius: RADIUS.pill, borderWidth: 1, borderColor: "#cfe3c8", backgroundColor: COLORS.white },
-  interestOn: { backgroundColor: "#2f641d", borderColor: "#2f641d" },
-  interestText: { fontSize: 14, fontWeight: "800", color: "#2f641d" },
-  tagPill: { flexDirection: "row", alignItems: "center", gap: 6, paddingHorizontal: 10, paddingVertical: 5, borderRadius: RADIUS.pill, backgroundColor: "#f3faf5" },
-  tagDot: { width: 6, height: 6, borderRadius: 3, backgroundColor: "#347d25" },
-  tagText: { fontSize: 12, fontWeight: "700", color: "#2f641d" },
-  body: { fontSize: 17, lineHeight: 27, color: "#1f2a22", marginTop: 16 },
+  byline: { flexDirection: "row", alignItems: "center", gap: 10, marginTop: 18, paddingVertical: 14, borderTopWidth: StyleSheet.hairlineWidth, borderBottomWidth: StyleSheet.hairlineWidth, borderColor: COLORS.border },
+  tagsRow: { flexDirection: "row", flexWrap: "wrap", gap: 10, marginTop: 14 },
+  hashtag: { fontSize: 14, fontWeight: "700", color: COLORS.primaryDark },
+  body: { fontSize: 17, lineHeight: 28, color: "#1f2a22", marginTop: 16 },
   link: { color: COLORS.primaryDark, textDecorationLine: "underline" },
-  section: { fontSize: 18, fontWeight: "800", color: "#173f20", marginTop: 24, marginBottom: 10 },
-  grid: { flexDirection: "row", flexWrap: "wrap", gap: 8 },
-  thumb: { width: "48.5%", aspectRatio: 4 / 3, borderRadius: 12, overflow: "hidden" },
-  thumbImg: { width: "100%", height: "100%" },
-  marketBox: { marginTop: 24, padding: 18, borderRadius: 18, borderWidth: 1, borderColor: "#e4e8e2", backgroundColor: "#f6f8f5" },
-  marketBoxTitle: { fontSize: 21, lineHeight: 26, fontWeight: "800", color: "#0b1220", marginTop: 6 },
-  h2: { fontSize: 22, fontWeight: "800", color: "#10241a", marginTop: 2, marginBottom: 12 },
-  relRow: { flexDirection: "row", gap: 12, alignItems: "center", marginBottom: 14 },
-  relImg: { width: 110, aspectRatio: 16 / 10, borderRadius: 12, backgroundColor: "#eef3ea" },
-  relCat: { fontSize: 12, fontWeight: "700" },
+  blockTitle: { fontSize: 19, fontWeight: "800", color: COLORS.ink, marginBottom: 12 },
+  galleryImg: { width: 220, height: 160, borderRadius: 14, backgroundColor: "#eef3ea" },
+  rel: { width: 200 },
+  relImg: { width: 200, height: 125, borderRadius: 14, backgroundColor: "#eef3ea" },
+  relImgEmpty: { alignItems: "center", justifyContent: "center" },
+  relCat: { fontSize: 12, fontWeight: "800", marginTop: 8 },
   relTitle: { fontSize: 15, lineHeight: 20, fontWeight: "800", color: "#10241a", marginTop: 2 },
-  endRow: { flexDirection: "row", alignItems: "center", justifyContent: "space-between", marginTop: 24, paddingTop: 16, borderTopWidth: 1, borderTopColor: "#dfe8e1" },
-  brandFoot: { fontSize: 12, fontWeight: "700", color: COLORS.subtle },
+  topBar: { position: "absolute", top: 0, left: 0, right: 0, flexDirection: "row", alignItems: "center", gap: 8, paddingHorizontal: 12, paddingVertical: 8 },
+  topBarSolid: { backgroundColor: COLORS.white, borderBottomWidth: StyleSheet.hairlineWidth, borderBottomColor: COLORS.border },
+  topTitle: { fontSize: 15, fontWeight: "700", color: COLORS.ink },
+  roundBtn: { width: 38, height: 38, borderRadius: 19, backgroundColor: "rgba(0,0,0,0.35)", alignItems: "center", justifyContent: "center" },
+  roundBtnSolid: { backgroundColor: COLORS.surface },
+  progress: { position: "absolute", left: 0, bottom: 0, height: 3, backgroundColor: COLORS.primary },
+  bottomBar: { position: "absolute", left: 0, right: 0, bottom: 0, flexDirection: "row", alignItems: "center", gap: 10, paddingHorizontal: 16, paddingTop: 10, backgroundColor: COLORS.white, borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: COLORS.border, ...SHADOW.card },
+  likePill: { flex: 1, height: 44, flexDirection: "row", alignItems: "center", justifyContent: "center", gap: 8, borderRadius: RADIUS.pill, borderWidth: 1.5, borderColor: "#cfe3c8", backgroundColor: COLORS.white },
+  likePillOn: { backgroundColor: COLORS.primaryDark, borderColor: COLORS.primaryDark },
+  likePillText: { fontSize: 15, fontWeight: "800", color: COLORS.primaryDark },
+  circle: { width: 44, height: 44, borderRadius: 22, backgroundColor: COLORS.surface, alignItems: "center", justifyContent: "center" },
 });
