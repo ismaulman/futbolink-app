@@ -14,6 +14,9 @@ import { useTranslation } from "react-i18next";
 import Text from "../components/AppText";
 import ThreadAvatar from "../components/ThreadAvatar";
 import Animated, { FadeInDown, LinearTransition } from "react-native-reanimated";
+import CounterOfferSheet from "../components/CounterOfferSheet";
+import ProposalCard from "../components/ProposalCard";
+import { ProposalOffer } from "../proposal";
 import ScreenHeader from "../components/ScreenHeader";
 import { Thread } from "../data";
 import { timeAgo } from "../i18n/format";
@@ -24,20 +27,39 @@ type Props = {
   thread: Thread;
   onBack: () => void;
   onSend: (text: string) => void;
-  onRespond: (accept: boolean) => void;
+  onRespond: (accept: boolean) => void | Promise<void>;
   onCounter: (text: string) => void;
+  // Con sesión real: contraoferta con las condiciones (como la web).
+  onCounterOffer?: (offer: ProposalOffer, message: string) => Promise<void>;
 };
 
-export default function ThreadScreen({ thread, onBack, onSend, onRespond, onCounter }: Props) {
+export default function ThreadScreen({ thread, onBack, onSend, onRespond, onCounter, onCounterOffer }: Props) {
   const { t } = useTranslation();
   const [text, setText] = useState("");
   const [countering, setCountering] = useState(false);
   const scroll = useRef<ScrollViewInstance>(null);
 
-  const canRespond = thread.kind === "PROPOSAL" && thread.status === "OPEN" && thread.iAmRecipient;
+  const neg = thread.negotiation ?? null;
+  const [counterOpen, setCounterOpen] = useState(false);
+  const [busy, setBusy] = useState(false);
+  // Responde quien tiene el turno (la web manda canAct); sin negociación, quien la recibió.
+  const canRespond =
+    thread.status === "OPEN" &&
+    (thread.kind === "PROPOSAL" || thread.kind === "PLAYER_PROP" || !!thread.requestId) &&
+    (neg ? neg.canAct : thread.iAmRecipient);
+  const canCounter = !!thread.offer && !!onCounterOffer ? !!neg?.canCounter : thread.kind === "PROPOSAL";
+  const respond = async (accept: boolean) => {
+    if (busy) return;
+    setBusy(true);
+    try {
+      await onRespond(accept);
+    } finally {
+      setBusy(false);
+    }
+  };
   const closed =
     thread.kind === "SYSTEM" || thread.status === "REJECTED" || thread.status === "EXPIRED";
-  const waiting = thread.kind === "PLAYER_PROP" && thread.status === "OPEN" && !thread.iAmRecipient;
+  const waiting = thread.status === "OPEN" && (neg ? !neg.canAct : thread.kind === "PLAYER_PROP" && !thread.iAmRecipient);
 
   const submit = () => {
     const value = text.trim();
@@ -77,6 +99,23 @@ export default function ThreadScreen({ thread, onBack, onSend, onRespond, onCoun
         onContentSizeChange={() => scroll.current?.scrollToEnd({ animated: false })}
         showsVerticalScrollIndicator={false}
       >
+        {!!thread.offer && (
+          <Animated.View entering={FadeInDown.duration(260)}>
+            {(neg?.counters ?? 0) > 0 && (
+              <Text style={styles.counterBadge}>
+                <Ionicons name="swap-horizontal" size={12} /> {t("mp.counterBadge")}
+              </Text>
+            )}
+            <ProposalCard
+              offer={thread.offer}
+              senderName={thread.iAmRecipient ? thread.withName : t("mp.youLabel")}
+              senderVerified={thread.withVerified}
+              status={thread.status === "OPEN" || thread.status === "ACCEPTED" || thread.status === "REJECTED" || thread.status === "EXPIRED" ? thread.status : "OPEN"}
+              expiresAt={thread.expiresAt}
+              negotiation={neg}
+            />
+          </Animated.View>
+        )}
         {thread.messages.map((m) => (
           <Animated.View key={m.id} entering={FadeInDown.springify().damping(16)} layout={LinearTransition} style={[styles.bubbleRow, m.fromMe && styles.bubbleRowMe]}>
             {!m.fromMe && <ThreadAvatar name={m.fromName ?? thread.withName} uri={m.fromImg ?? thread.withImg} platform={m.platform || thread.withPlatform} size={28} />}
@@ -86,24 +125,28 @@ export default function ThreadScreen({ thread, onBack, onSend, onRespond, onCoun
             </View>
           </Animated.View>
         ))}
-        {waiting && <Text style={styles.note}>{t("messages.waiting")}</Text>}
+        {waiting && <Text style={styles.note}>{neg ? t("mp.waitingTurnHint") : t("messages.waiting")}</Text>}
+        {canRespond && !!thread.offer && neg && !neg.canCounter && <Text style={styles.note}>{t("mp.finalOfferHint")}</Text>}
       </ScrollView>
 
       {canRespond && !countering && (
         <View style={styles.actions}>
           <Pressable
-            onPress={() => onRespond(true)}
-            style={({ pressed }) => [styles.accept, pressed && { opacity: 0.85 }]}
+            onPress={() => respond(true)}
+            disabled={busy}
+            style={({ pressed }) => [styles.accept, (pressed || busy) && { opacity: 0.85 }]}
           >
             <Text style={styles.acceptText}>{t("messages.accept")}</Text>
           </Pressable>
           <View style={styles.secondaryRow}>
-            <Pressable onPress={() => onRespond(false)} style={styles.secondary}>
+            <Pressable onPress={() => respond(false)} disabled={busy} style={styles.secondary}>
               <Text style={styles.secondaryText}>{t("messages.reject")}</Text>
             </Pressable>
-            <Pressable onPress={() => setCountering(true)} style={styles.secondary}>
-              <Text style={styles.secondaryText}>{t("messages.counter")}</Text>
-            </Pressable>
+            {canCounter && (
+              <Pressable onPress={() => (thread.offer && onCounterOffer ? setCounterOpen(true) : setCountering(true))} style={styles.secondary}>
+                <Text style={styles.secondaryText}>{t("messages.counter")}</Text>
+              </Pressable>
+            )}
           </View>
         </View>
       )}
@@ -131,6 +174,18 @@ export default function ThreadScreen({ thread, onBack, onSend, onRespond, onCoun
           </Pressable>
         </View>
       )}
+      {!!thread.offer && onCounterOffer && (
+        <CounterOfferSheet
+          visible={counterOpen}
+          offer={thread.offer}
+          negotiation={neg}
+          onClose={() => setCounterOpen(false)}
+          onSend={async (offer, message) => {
+            await onCounterOffer(offer, message);
+            setCounterOpen(false);
+          }}
+        />
+      )}
     </KeyboardAvoidingView>
   );
 }
@@ -155,6 +210,7 @@ const styles = StyleSheet.create({
   bubbleMe: { backgroundColor: COLORS.primarySoft, borderWidth: 1, borderColor: COLORS.primaryBorder },
   bubbleText: { fontSize: 14, lineHeight: 20, color: COLORS.ink },
   bubbleTime: { fontSize: 11, color: COLORS.muted, marginTop: 4 },
+  counterBadge: { alignSelf: "flex-start", fontSize: 11, fontWeight: "700", color: "#B45309", backgroundColor: "#FEF3C7", paddingHorizontal: 8, paddingVertical: 3, borderRadius: RADIUS.pill, overflow: "hidden", marginBottom: 8 },
   note: { fontSize: 13, color: COLORS.muted, textAlign: "center", marginTop: 8 },
   closed: { padding: 16 },
   actions: {

@@ -481,6 +481,12 @@ export type Thread = {
   withPlatform?: boolean; // la otra parte es FutboLink
   withVerified?: boolean;
   preview?: string; // último mensaje (lista real)
+  // Propuesta real (como la web): condiciones, negociación y vencimiento.
+  offer?: import("./proposal").ProposalOffer | null;
+  negotiation?: import("./proposal").Negotiation | null;
+  expiresAt?: string | null;
+  requestId?: string | null; // si es una solicitud de representación
+  withId?: string | null;
 };
 
 export const MOCK_THREADS: Thread[] = [
@@ -493,6 +499,25 @@ export const MOCK_THREADS: Thread[] = [
     unread: true,
     iAmRecipient: true,
     hoursAgo: 3,
+    expiresAt: new Date(Date.now() + 2.5 * 24 * 3600 * 1000).toISOString(),
+    offer: {
+      type: "CONTRACT",
+      organization: { name: "ASD Bari Nord" },
+      league: { name: "Eccellenza Puglia" },
+      position: "Delantero Centro",
+      salaryAmount: 800,
+      salaryCurrency: "EUR",
+      salaryPeriod: "MONTH",
+      bonuses: "",
+      housing: true,
+      flights: true,
+      perDiem: null,
+      car: null,
+      gym: null,
+      duration: "1 temporada",
+      startDate: null,
+      requirements: "Pasaporte UE",
+    },
     messages: [
       {
         id: "t1m1",

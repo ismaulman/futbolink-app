@@ -322,6 +322,11 @@ function threadFromApi(t: any): Thread {
     hoursAgo: hoursSince(t.lastMessageAt),
     preview: t.preview ?? "",
     messages: [],
+    offer: t.offer ?? null,
+    negotiation: t.negotiation ?? null,
+    expiresAt: t.expiresAt ?? null,
+    requestId: t.requestId ?? null,
+    withId: cp.id ?? null,
   };
 }
 
@@ -1136,4 +1141,14 @@ export async function fetchRepRemaining(userId: string): Promise<{ limit: number
 }
 export async function releaseAgent(userId: string) {
   return request("POST", `/user/${encodeURIComponent(userId)}/release-agent`);
+}
+
+// Responder una propuesta (o una solicitud de representación que llegó por Mensajes), como la web.
+export async function respondThread(thread: { id: string; requestId?: string | null }, status: "ACCEPTED" | "REJECTED", reason?: string | null) {
+  if (thread.requestId) return answerRepRequest(thread.requestId, status, reason);
+  return request("POST", `/messages/threads/${encodeURIComponent(thread.id)}/respond`, { status });
+}
+// Contraoferta: la oferta con las condiciones cambiadas y un mensaje opcional.
+export async function counterThread(id: string, offer: import("./proposal").ProposalOffer, message: string) {
+  return request("POST", `/messages/threads/${encodeURIComponent(id)}/counter`, { offer, message: message || undefined });
 }

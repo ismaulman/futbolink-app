@@ -329,13 +329,25 @@ export default function App() {
   const syncThread = (id: string, notify: boolean) =>
     api
       .fetchThread(id)
-      .then(({ messages }) => {
+      .then(({ thread: meta, messages }) => {
         setThreads((current) =>
           current.map((th) => {
             if (th.id !== id) return th;
             const fresh = messages.filter((m) => !m.fromMe && !th.messages.some((x) => x.id === m.id));
             if (notify && th.messages.length > 0 && fresh.length > 0) feedback.success();
-            return { ...th, unread: false, messages };
+            // Estado, condiciones y negociación vienen de la web (cambian al responder o contraofertar).
+            return {
+              ...th,
+              unread: false,
+              messages,
+              status: meta.status,
+              offer: meta.offer,
+              negotiation: meta.negotiation,
+              expiresAt: meta.expiresAt,
+              requestId: meta.requestId,
+              withVerified: meta.withVerified,
+              withId: meta.withId ?? th.withId,
+            };
           }),
         );
       })
@@ -904,12 +916,35 @@ export default function App() {
         onCounter={(text) =>
           addMessage(openThreadData.id, { body: i18n.t("messages.counterPrefix") + text })
         }
-        onRespond={(accept) =>
+        onRespond={async (accept) => {
+          if (session) {
+            // Respuesta real (propuesta o solicitud de representación), como en la web.
+            const th = openThreadData;
+            try {
+              await api.respondThread(th, accept ? "ACCEPTED" : "REJECTED");
+              accept ? feedback.success() : feedback.toggled();
+              await syncThread(th.id, false);
+              if (accept && th.requestId) api.fetchCurrentAgent(session.userId).then(setOwnAgent);
+              api.fetchThreads().then((list) => setThreads((cur) => list.map((x) => ({ ...x, messages: cur.find((c) => c.id === x.id)?.messages ?? [] })))).catch(() => undefined);
+            } catch (e) {
+              Alert.alert(t("mp.respondError"), (e as Error)?.message ?? "");
+            }
+            return;
+          }
           addMessage(
             openThreadData.id,
             { bodyKey: accept ? "messages.youAccepted" : "messages.youRejected" },
             accept ? "ACCEPTED" : "REJECTED",
-          )
+          );
+        }}
+        onCounterOffer={
+          session
+            ? async (offer, message) => {
+                await api.counterThread(openThreadData.id, offer, message);
+                feedback.sent();
+                await syncThread(openThreadData.id, false);
+              }
+            : undefined
         }
       />
     );
