@@ -96,6 +96,7 @@ import OrgDetailScreen from "./src/screens/OrgDetailScreen";
 import LiveOrgPagesScreen from "./src/screens/LiveOrgPagesScreen";
 import LiveReportsScreen, { ReportTarget } from "./src/screens/LiveReportsScreen";
 import LiveMyClubScreen from "./src/screens/LiveMyClubScreen";
+import LiveCompareScreen from "./src/screens/LiveCompareScreen";
 import FichajesScreen from "./src/screens/FichajesScreen";
 import NoticiasScreen from "./src/screens/NoticiasScreen";
 import PaisesScreen from "./src/screens/PaisesScreen";
@@ -1298,6 +1299,22 @@ export default function App() {
           setReportPlayerId(null);
           setOverlay(null);
         }}
+      />
+    );
+  } else if (overlay === "compare" && session) {
+    content = (
+      <LiveCompareScreen
+        ids={compareIds}
+        onChange={setCompareIds}
+        scout={user.role !== "player"}
+        onOpenPlayer={openUserById}
+        onFindPlayers={() => {
+          setOverlay(null);
+          changeTab("buscar");
+        }}
+        onOpenMyClub={user.role === "staff" ? () => setOverlay("myClub") : undefined}
+        onOpenPlans={() => setOverlay("plan")}
+        onBack={() => setOverlay(null)}
       />
     );
   } else if (overlay === "compare") {

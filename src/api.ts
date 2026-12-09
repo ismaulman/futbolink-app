@@ -1625,3 +1625,52 @@ export async function setCurrentClub(body: { clubPageId: string } | { clubName: 
   const r = await request<any>("PUT", "/user/current-club", body);
   return !!r?.linked;
 }
+
+// ---------------------------------------------------------------- comparar jugadores (/comparar de la web)
+export type Season = {
+  season: string;
+  club: string;
+  matches: number;
+  starts?: number | null;
+  minutes?: number | null;
+  goals?: number | null;
+  assists?: number | null;
+  cleanSheets?: number | null;
+  goalsConceded?: number | null;
+};
+export type CompareData = {
+  user: any; // GET /user/:id tal cual
+  seasons: Season[];
+  matches: { id: string; videoUrl: string }[];
+  reportScores: number[]; // nota de cada informe (escala 1–5)
+};
+const listOrEmpty = async (path: string) => {
+  try {
+    const r = await request<any>("GET", path);
+    return Array.isArray(r) ? r : [];
+  } catch {
+    return [];
+  }
+};
+export async function fetchCompareData(id: string, scout: boolean): Promise<CompareData> {
+  const [user, seasons, matches, reports] = await Promise.all([
+    request<any>("GET", `/user/${id}`),
+    listOrEmpty(`/scouting/players/${id}/seasons`),
+    listOrEmpty(`/scouting/players/${id}/matches`),
+    scout ? listOrEmpty(`/scouting/players/${id}/reports`) : Promise.resolve([]),
+  ]);
+  const scores = (reports as any[])
+    .map((x) => {
+      const vals = [...Object.values(x?.ratings ?? {}), ...Object.values(x?.details?.attrs ?? {})].filter(
+        (v): v is number => typeof v === "number" && v >= 1 && v <= 5,
+      );
+      return vals.length ? vals.reduce((a, b) => a + b, 0) / vals.length : null;
+    })
+    .filter((n): n is number => n !== null);
+  return {
+    user,
+    seasons: seasons as Season[],
+    matches: (matches as any[]).filter((m) => m?.videoUrl).map((m) => ({ id: String(m.id ?? m.videoUrl), videoUrl: String(m.videoUrl) })),
+    reportScores: scores,
+  };
+}
