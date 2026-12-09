@@ -1895,3 +1895,41 @@ export async function approveJob(id: string, tier: "BASIC" | "PREMIUM") {
 export async function rejectJob(id: string) {
   return request("POST", `/jobs/${id}/reject`);
 }
+
+// ---------------------------------------------------------------- admin: reclutadores del CRM (/admin/crm → Reclutadores)
+export type CrmRecruiterHit = { id: string; name: string; organization: string; instagram: string; email: string; status: string };
+export async function searchCrmRecruiters(q: string): Promise<CrmRecruiterHit[]> {
+  const r = await request<any>("GET", `/org-crm/recruiters?q=${encodeURIComponent(q.trim())}&limit=5`);
+  return ((r?.data ?? []) as any[]).map((x) => ({
+    id: String(x.id),
+    name: x.name ?? "",
+    organization: x.organization ?? x.pageName ?? "",
+    instagram: x.instagram ?? "",
+    email: x.email ?? "",
+    status: x.status ?? "",
+  }));
+}
+export type CrmRecruiterInput = {
+  name: string;
+  kind: string;
+  source: string;
+  organization: string;
+  pageId: string | null;
+  country: string;
+  instagram: string;
+  email: string;
+  phone: string;
+  linkedin: string;
+  notes: string;
+};
+export async function createCrmRecruiter(f: CrmRecruiterInput): Promise<string> {
+  const body: Record<string, any> = { name: f.name.trim(), kind: f.kind, source: f.source || null };
+  for (const k of ["organization", "country", "instagram", "email", "phone", "linkedin", "notes"] as const) if (f[k].trim()) body[k] = f[k].trim();
+  if (f.pageId) body.pageId = f.pageId;
+  const r = await request<any>("POST", "/org-crm/recruiters", body);
+  return String(r?.recruiter?.id ?? "");
+}
+// Anotar en su historial que ya le escribiste (lo pasa a "Contactado", como en la web).
+export async function addCrmActivity(recruiterId: string, type: string, content: string) {
+  return request("POST", `/org-crm/recruiters/${recruiterId}/activities`, { type, content: content || undefined });
+}

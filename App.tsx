@@ -1318,6 +1318,7 @@ export default function App() {
   } else if (overlay === "admin" && session && user.admin) {
     content = (
       <AdminScreen
+        onWizardChange={setPagesWizard}
         onOpenOffer={setSelectedOffer}
         onOpenUser={openUserById}
         onBack={() => {
@@ -1792,7 +1793,7 @@ export default function App() {
           </Animated.View>
           {depth > 0 && <View style={styles.edge} {...edgeSwipe.panHandlers} />}
         </SafeAreaView>
-        {overlay !== "edit" && overlay !== "publish" && !((overlay === "pages" || overlay === "reports" || overlay === "myClub" || overlay === "portfolio") && pagesWizard && !selectedClub && !selectedLeague && !selectedPlayer) && <TabBar active={tab} onChange={changeTab} showPanel={canRecruit} />}
+        {overlay !== "edit" && overlay !== "publish" && !((overlay === "pages" || overlay === "reports" || overlay === "myClub" || overlay === "portfolio" || overlay === "admin") && pagesWizard && !selectedClub && !selectedLeague && !selectedPlayer) && <TabBar active={tab} onChange={changeTab} showPanel={canRecruit} />}
         <Celebration data={celebrate} onDone={endCelebrate} />
       </View>
     </SafeAreaProvider>

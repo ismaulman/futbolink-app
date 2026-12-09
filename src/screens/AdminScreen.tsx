@@ -8,6 +8,7 @@ import Text from "../components/AppText";
 import Avatar from "../components/Avatar";
 import Flag from "../components/Flag";
 import ScreenHeader from "../components/ScreenHeader";
+import AdminRecruiterWizard from "./AdminRecruiterWizard";
 import { Offer } from "../data";
 import { tc } from "../i18n";
 import { COLORS, RADIUS, SHADOW } from "../theme";
@@ -31,17 +32,18 @@ const ICON: Record<string, Icon> = {
   today: "today-outline",
 };
 
-type View_ = "home" | "offers" | "tasks";
+type View_ = "home" | "offers" | "tasks" | "newRec";
 
 type Props = {
   onOpenOffer: (o: Offer) => void;
   onOpenUser: (id: string) => void;
   onBack: () => void;
+  onWizardChange?: (open: boolean) => void;
 };
 
 // Lo del panel de admin y del CRM que sirve tener en el celular: los pendientes del día (los mismos
 // de la campanita de la web), aprobar o rechazar ofertas y las tareas de hoy del CRM. El resto, en la web.
-export default function AdminScreen({ onOpenOffer, onOpenUser, onBack }: Props) {
+export default function AdminScreen({ onOpenOffer, onOpenUser, onBack, onWizardChange }: Props) {
   const { t } = useTranslation();
   const a = (k: string, o?: Record<string, unknown>) => t(`adm.${k}`, o);
   const [view, setView] = useState<View_>("home");
@@ -60,7 +62,13 @@ export default function AdminScreen({ onOpenOffer, onOpenUser, onBack }: Props) 
   useEffect(() => {
     load();
   }, [load]);
+  const wizardOpen = view === "newRec";
+  useEffect(() => {
+    onWizardChange?.(wizardOpen);
+  }, [wizardOpen]);
+  useEffect(() => () => onWizardChange?.(false), []);
 
+  if (view === "newRec") return <AdminRecruiterWizard onClose={() => setView("home")} />;
   if (view === "offers") return <PendingOffers onOpenOffer={onOpenOffer} onOpenUser={onOpenUser} onBack={() => (setView("home"), load())} />;
   if (view === "tasks") return <TodayTasks onBack={() => (setView("home"), load())} />;
 
@@ -100,6 +108,16 @@ export default function AdminScreen({ onOpenOffer, onOpenUser, onBack }: Props) 
             onPress={() => (haptic.tap(), setView("tasks"))}
           />
         </View>
+        <PressableScale onPress={() => (haptic.tap(), setView("newRec"))} scaleTo={0.98} style={[styles.card, styles.row, { marginTop: -6, marginBottom: 18 }]}>
+          <View style={styles.recIcon}>
+            <Ionicons name="person-add" size={20} color={COLORS.primaryDark} />
+          </View>
+          <View style={styles.flex}>
+            <Text style={styles.recTitle}>{a("newRec")}</Text>
+            <Text style={styles.small}>{a("newRecSub")}</Text>
+          </View>
+          <Ionicons name="chevron-forward" size={18} color={COLORS.subtle} />
+        </PressableScale>
 
         <Text style={styles.section}>{a("pending")}</Text>
         {attention === null && !error && <ActivityIndicator color={COLORS.primary} style={{ marginTop: 20 }} />}
@@ -555,5 +573,7 @@ const styles = StyleSheet.create({
   task: { flexDirection: "row", alignItems: "flex-start", gap: 12, paddingVertical: 12, paddingHorizontal: 14, backgroundColor: COLORS.white },
   taskTitle: { flex: 1, fontSize: 15, fontWeight: "500", color: COLORS.ink, lineHeight: 20 },
   taskDone: { color: COLORS.subtle, textDecorationLine: "line-through" },
+  recIcon: { width: 42, height: 42, borderRadius: 12, backgroundColor: COLORS.primarySoft, alignItems: "center", justifyContent: "center" },
+  recTitle: { fontSize: 16, fontWeight: "700", color: COLORS.ink },
   prio: { width: 8, height: 8, borderRadius: 4, backgroundColor: COLORS.danger },
 });
