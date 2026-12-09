@@ -12,7 +12,7 @@ import Celebration, { CelebrationData } from "./src/components/Celebration";
 import { Alert, BackHandler, PanResponder, StyleSheet, View } from "react-native";
 import * as api from "./src/api";
 import * as ScreenOrientation from "expo-screen-orientation";
-import { findClubByName, loadLiveGrowth, loadLiveOrgs, restoreMockGrowth, restoreMockOrgs } from "./src/liveData";
+import { findClubByName, loadLiveGrowth, loadLiveOrgs, loadOrgPage, restoreMockGrowth, restoreMockOrgs } from "./src/liveData";
 import Animated, { FadeIn, SlideInLeft, SlideInRight } from "react-native-reanimated";
 import { feedback, haptic } from "./src/ui/feedback";
 import { SafeAreaProvider, SafeAreaView } from "react-native-safe-area-context";
@@ -93,6 +93,7 @@ import GuidesScreen from "./src/screens/GuidesScreen";
 import ExploreHubScreen, { ExploreSection } from "./src/screens/ExploreHubScreen";
 import LeaguesScreen from "./src/screens/LeaguesScreen";
 import OrgDetailScreen from "./src/screens/OrgDetailScreen";
+import LiveOrgPagesScreen from "./src/screens/LiveOrgPagesScreen";
 import FichajesScreen from "./src/screens/FichajesScreen";
 import NoticiasScreen from "./src/screens/NoticiasScreen";
 import PaisesScreen from "./src/screens/PaisesScreen";
@@ -185,6 +186,7 @@ export default function App() {
   const [onboarding, setOnboarding] = useState(false);
   const allOffersRef = useRef<Offer[]>([]);
   const [selectedLeague, setSelectedLeague] = useState<League | null>(null);
+  const [pagesWizard, setPagesWizard] = useState(false);
   const [selectedClub, setSelectedClub] = useState<Club | null>(null);
   const endCelebrate = useCallback(() => setCelebrate(null), []);
 
@@ -1363,6 +1365,24 @@ export default function App() {
         onBack={() => setOverlay(null)}
       />
     );
+  } else if (overlay === "pages" && session) {
+    content = (
+      <LiveOrgPagesScreen
+        agencyOnly={user.role === "agency"}
+        onWizardChange={setPagesWizard}
+        onView={(page) => {
+          loadOrgPage(page.id)
+            .then((r) => {
+              if (r.club) {
+                setSelectedLeague(r.league ?? null);
+                setSelectedClub(r.club);
+              } else if (r.league) setSelectedLeague(r.league);
+            })
+            .catch(() => Alert.alert(page.name, t("org.statusInReview")));
+        }}
+        onBack={() => setOverlay(null)}
+      />
+    );
   } else if (overlay === "pages") {
     content = (
       <OrgPagesScreen
@@ -1677,7 +1697,7 @@ export default function App() {
           </Animated.View>
           {depth > 0 && <View style={styles.edge} {...edgeSwipe.panHandlers} />}
         </SafeAreaView>
-        {overlay !== "edit" && overlay !== "publish" && <TabBar active={tab} onChange={changeTab} showPanel={canRecruit} />}
+        {overlay !== "edit" && overlay !== "publish" && !(overlay === "pages" && pagesWizard && !selectedClub && !selectedLeague) && <TabBar active={tab} onChange={changeTab} showPanel={canRecruit} />}
         <Celebration data={celebrate} onDone={endCelebrate} />
       </View>
     </SafeAreaProvider>

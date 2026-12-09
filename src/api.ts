@@ -1284,3 +1284,126 @@ export async function matchSearch(q: MatchQuery): Promise<MatchResponse> {
 export async function matchFeatured(kind: "FOOTBALLER" | "STAFF"): Promise<MatchResponse> {
   return matchRows(await request<any>("GET", `/recruit-match/featured?profileKind=${kind}`));
 }
+
+// ---------------------------------------------------------------- mis páginas (club, agencia…), como /pages/mine de la web
+export type MyOrgPage = {
+  id: string;
+  slug: string;
+  type: string;
+  name: string;
+  status: "DRAFT" | "PENDING_REVIEW" | "APPROVED" | "REJECTED" | "DEACTIVATED";
+  rejectionReason: string;
+  country: string;
+  region: string;
+  foundationYear: string;
+  description: string;
+  logoUrl: string;
+  bannerUrl: string;
+  website: string;
+  contactEmail: string;
+  phone: string;
+  leagueId: string;
+  stadiumName: string;
+  stadiumCapacity: string;
+  stadiumYear: string;
+  stadiumSurface: string;
+  stadiumPhotoUrl: string;
+  socialMedia: Record<string, string>;
+  photoUrls: string[];
+};
+
+const ostr = (v: any) => (v === null || v === undefined ? "" : String(v));
+export function myOrgFrom(p: any): MyOrgPage {
+  return {
+    id: ostr(p.id),
+    slug: ostr(p.slug),
+    type: ostr(p.type) || "CLUB",
+    name: ostr(p.name),
+    status: p.status ?? "APPROVED",
+    rejectionReason: ostr(p.rejectionReason),
+    country: ostr(p.country),
+    region: ostr(p.region),
+    foundationYear: ostr(p.foundationYear),
+    description: ostr(p.description),
+    logoUrl: ostr(p.logoUrl),
+    bannerUrl: ostr(p.bannerUrl),
+    website: ostr(p.website),
+    contactEmail: ostr(p.contactEmail),
+    phone: ostr(p.phone),
+    leagueId: ostr(p.leagueId),
+    stadiumName: ostr(p.stadiumName),
+    stadiumCapacity: p.stadiumCapacity ? String(p.stadiumCapacity) : "",
+    stadiumYear: ostr(p.stadiumYear),
+    stadiumSurface: ostr(p.stadiumSurface),
+    stadiumPhotoUrl: ostr(p.stadiumPhotoUrl),
+    socialMedia: p.socialMedia && typeof p.socialMedia === "object" ? p.socialMedia : {},
+    photoUrls: Array.isArray(p.photoUrls) ? p.photoUrls.filter(Boolean) : [],
+  };
+}
+
+export async function fetchMyOrgPages(): Promise<MyOrgPage[]> {
+  const r = await request<any>("GET", "/organization-pages/mine");
+  const list = Array.isArray(r) ? r : (r?.data ?? []);
+  const seen = new Set<string>();
+  return list.filter((p: any) => p?.id && !seen.has(p.id) && (seen.add(p.id), true)).map(myOrgFrom);
+}
+
+export type OrgDuplicate = { id: string; name: string; country: string; score: number };
+export async function checkOrgDuplicates(name: string, type: string, country: string) {
+  const q = `type=${encodeURIComponent(type)}&name=${encodeURIComponent(name)}&country=${encodeURIComponent(country)}`;
+  const r = await request<any>("GET", `/organization-pages/check-duplicates?${q}`);
+  return {
+    matches: ((r?.matches ?? []) as any[]).map((m) => ({ id: ostr(m.id), name: ostr(m.name), country: ostr(m.country), score: Number(m.score) || 0 })) as OrgDuplicate[],
+    willBePending: !!r?.willBePending,
+  };
+}
+
+// Alta rápida, como la web: tipo, nombre y país. El resto se completa editando.
+export async function createOrgPage(type: string, name: string, country: string): Promise<MyOrgPage> {
+  return myOrgFrom(await request<any>("POST", "/organization-pages", { type, name: name.trim(), country: country.trim() }));
+}
+
+// Guardar la edición: mismo cuerpo que arma el asistente de la web.
+export async function updateOrgPage(p: MyOrgPage, allowCover: boolean): Promise<MyOrgPage> {
+  const body: Record<string, any> = { name: p.name.trim() };
+  const put = (k: string, v: string) => {
+    if (v.trim()) body[k] = v.trim();
+  };
+  put("country", p.country);
+  put("region", p.region);
+  put("foundationYear", p.foundationYear);
+  put("description", p.description);
+  put("logoUrl", p.logoUrl);
+  if (allowCover) body.bannerUrl = p.bannerUrl.trim();
+  else put("bannerUrl", p.bannerUrl);
+  put("website", p.website);
+  put("contactEmail", p.contactEmail);
+  put("phone", p.phone);
+  if (p.type === "CLUB") {
+    body.leagueId = p.leagueId || null;
+    const cap = parseInt(p.stadiumCapacity.replace(/\D/g, ""), 10);
+    body.stadiumName = p.stadiumName.trim() || null;
+    body.stadiumCapacity = Number.isFinite(cap) && cap > 0 ? cap : null;
+    body.stadiumYear = p.stadiumYear.trim() || null;
+    body.stadiumSurface = p.stadiumSurface.trim() || null;
+    body.stadiumPhotoUrl = p.stadiumPhotoUrl.trim() || null;
+  }
+  const social = Object.entries(p.socialMedia).filter(([, v]) => typeof v === "string" && v.trim());
+  if (social.length) body.socialMedia = Object.fromEntries(social.map(([k, v]) => [k, v.trim()]));
+  body.photoUrls = p.photoUrls.map((u) => u.trim()).filter(Boolean);
+  return myOrgFrom(await request<any>("PATCH", `/organization-pages/${p.id}`, body));
+}
+
+export async function republishOrgPage(id: string): Promise<MyOrgPage> {
+  return myOrgFrom(await request<any>("POST", `/organization-pages/${id}/republish`));
+}
+
+// Ligas aprobadas del país, para elegir la liga del club (como la web).
+export async function fetchLeaguesOfCountry(country: string): Promise<OrgOption[]> {
+  const r = await request<any>("GET", `/organization-pages?type=LEAGUE&limit=100&country=${encodeURIComponent(country)}`);
+  const list = (Array.isArray(r) ? r : (r?.data ?? [])) as any[];
+  const seen = new Set<string>();
+  return list
+    .filter((l) => l?.id && (l.status ?? "APPROVED") === "APPROVED" && !seen.has(l.id) && (seen.add(l.id), true))
+    .map((l) => ({ id: l.id, name: l.name ?? "", type: "LEAGUE", logo: l.logoUrl ?? null }));
+}
