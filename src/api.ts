@@ -146,6 +146,11 @@ export function profileFromApi(u: any): Partial<Profile> {
         level: tr.nivelCompetencia ?? "",
         achievements: tr.logros ?? "",
         logo: tr.clubPageLogo ?? null,
+        clubPageId: tr.clubPageId || undefined,
+        clubPageSlug: tr.clubPageSlug || undefined,
+        ligaPageId: tr.ligaPageId || undefined,
+        ligaPageSlug: tr.ligaPageSlug || undefined,
+        ligaPageLogo: tr.ligaPageLogo ?? null,
       }))
     : [];
   const videos = [...(Array.isArray(u.videoUrls) ? u.videoUrls : []), ...(u.videoUrl ? [u.videoUrl] : [])];
@@ -503,6 +508,16 @@ const myToIso = (v: string) => {
 };
 const isRemote = (u: string) => /^https?:\/\//.test(u);
 
+// Enlaces de un club de la trayectoria a las páginas de la web (solo si los tiene).
+const pageLinks = (c: import("./career").CareerEntry) => ({
+  clubPageId: c.clubPageId || undefined,
+  clubPageSlug: c.clubPageId ? c.clubPageSlug || undefined : undefined,
+  clubPageLogo: c.clubPageId && c.logo ? c.logo : undefined,
+  ligaPageId: c.ligaPageId || undefined,
+  ligaPageSlug: c.ligaPageId ? c.ligaPageSlug || undefined : undefined,
+  ligaPageLogo: c.ligaPageId && c.ligaPageLogo ? c.ligaPageLogo : undefined,
+});
+
 // Sube una imagen elegida en el teléfono y devuelve su dirección en la web.
 export async function uploadImage(localUri: string): Promise<string> {
   const name = localUri.split("/").pop() || "foto.jpg";
@@ -560,6 +575,7 @@ export async function saveProfile(userId: string, role: Role, fullName: string, 
       categoriaEquipo: c.category || undefined,
       nivelCompetencia: c.level || undefined,
       logros: c.achievements || undefined,
+      ...pageLinks(c),
     })),
   };
   for (const k of Object.keys(body)) if (body[k] === undefined) delete body[k];
@@ -1834,6 +1850,7 @@ export async function savePortfolioPlayer(agencyId: string, f: PortfolioPlayerFo
       categoriaEquipo: c.category || undefined,
       nivelCompetencia: c.level || undefined,
       logros: c.achievements || undefined,
+      ...pageLinks(c),
     }));
   const base = `/user/${encodeURIComponent(agencyId)}/portfolio/player`;
   return playerId ? request<any>("PUT", `${base}/${encodeURIComponent(playerId)}`, body) : request<any>("POST", base, body);
@@ -2221,6 +2238,7 @@ export async function saveUserCareer(userId: string, raw: any, career: import(".
       nivelCompetencia: c.level || undefined,
       logros: c.achievements || undefined,
     };
+    for (const [k, v] of Object.entries(pageLinks(c))) if (v !== undefined) out[k] = v;
     if (c.logo && !out.clubPageLogo) out.clubPageLogo = c.logo;
     for (const k of Object.keys(out)) if (out[k] === undefined) delete out[k];
     return out;
@@ -2314,4 +2332,30 @@ export function processPlayerCareer(userId: string) {
 export async function verifyPlayerCareer(userId: string) {
   await request<any>("POST", `/user/${encodeURIComponent(userId)}/trajectory-verify`);
   await request<any>("POST", "/messages/career-verified", { to: userId }).catch(() => undefined);
+}
+
+// ---------------------------------------------------------------- trayectoria: buscar clubes y ligas reales (como la web)
+export type CareerOrg = { id: string; name: string; slug: string; country: string | null; logoUrl: string | null; type: string | null };
+// Clubes, academias, escuelas, selecciones… de un país (o de todos). Sin agencias, salvo para agentes.
+export async function searchCareerOrgs(q: string, country: string, includeAgency = false): Promise<CareerOrg[]> {
+  const p = new URLSearchParams({ limit: q.trim() ? "25" : "40" });
+  if (q.trim()) p.set("q", q.trim());
+  if (country) p.set("country", country);
+  const r = await request<any>("GET", `/organization-pages?${p}`);
+  const rows: any[] = Array.isArray(r?.data) ? r.data : Array.isArray(r) ? r : [];
+  const seen = new Set<string>();
+  return rows
+    .filter((x) => x?.id && !seen.has(x.id) && (seen.add(x.id), true))
+    .map((x) => ({ id: x.id, name: x.name ?? "", slug: x.slug ?? "", country: x.country ?? null, logoUrl: x.logoUrl ?? null, type: x.type ?? null }))
+    .filter((x) => x.type !== "LEAGUE" && (includeAgency || x.type !== "AGENCY"))
+    .sort((a, b) => (q.trim() ? 0 : Number(!!b.logoUrl) - Number(!!a.logoUrl)) || a.name.localeCompare(b.name));
+}
+export type CareerLeague = { id: string; name: string; division: string | null; logoUrl: string | null };
+export async function fetchCareerLeagues(country: string): Promise<CareerLeague[]> {
+  const r = await request<any>("GET", `/organization-pages/leagues-for-filter?country=${encodeURIComponent(country)}`);
+  return (Array.isArray(r) ? r : []).map((l: any) => ({ id: l.id, name: l.name ?? "", division: l.division ?? null, logoUrl: l.logoUrl ?? null }));
+}
+export async function fetchPageSlug(id: string): Promise<string | undefined> {
+  const r = await request<any>("GET", `/organization-pages/${encodeURIComponent(id)}`).catch(() => null);
+  return r?.slug || undefined;
 }

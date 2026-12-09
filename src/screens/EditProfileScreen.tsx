@@ -457,7 +457,7 @@ export default function EditProfileScreen({ name, role, profile, onSave, onBack,
       break;
     case "career":
       if (!isPlayer) title = t("wiz.q_careerStaff");
-      body = <CareerEditor value={draft.career} onChange={(career) => update({ career })} staff={!isPlayer} />;
+      body = <CareerEditor value={draft.career} onChange={(career) => update({ career })} staff={!isPlayer} includeAgency={role === "agency"} />;
       break;
     case "media":
       body = (
