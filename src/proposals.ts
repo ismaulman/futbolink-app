@@ -35,6 +35,7 @@ export type SentProposal = {
   threadId?: string; // hilo de Mensajes donde se negocia, si existe en la app
   playerId: string;
   playerName: string;
+  playerImg?: string | null;
   position: string;
   agencyName?: string; // si el jugador está representado
   type: ProposalType;

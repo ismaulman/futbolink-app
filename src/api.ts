@@ -1178,3 +1178,54 @@ export async function saveNotificationPrefs(userId: string, patch: Partial<{ ema
 export async function requestPasswordReset(email: string) {
   return request("POST", "/login/forgot-password", { email });
 }
+
+// ---------------------------------------------------------------- enviar propuestas (como la web)
+export type ProposalQuota = {
+  allowed: boolean;
+  unlimited?: boolean;
+  reason: "ROLE" | "NOT_VERIFIED" | "NO_PLAN" | "LIMIT" | "BLOCKED" | null;
+  limit: number;
+  used: number;
+  remaining: number;
+};
+export async function fetchProposalQuota(): Promise<ProposalQuota> {
+  return request<ProposalQuota>("GET", "/messages/proposals/quota").catch(
+    () => ({ allowed: true, reason: null, limit: 0, used: 0, remaining: 0, unlimited: true }) as ProposalQuota,
+  );
+}
+export async function sendProposal(recipientId: string, offer: import("./proposal").ProposalOffer, fixedTerms: string[], message: string) {
+  return request<any>("POST", "/messages/proposals", { recipientId, offer, fixedTerms, message: message || undefined });
+}
+
+// Mis propuestas enviadas (tablero de la web: /messages/proposals/mine).
+export async function fetchMyProposals(tr: (k: string, o?: Record<string, unknown>) => string): Promise<import("./proposals").SentProposal[]> {
+  const { termsFor: tf, termText: tt } = await import("./proposal");
+  const rows = await request<any[]>("GET", "/messages/proposals/mine");
+  return (Array.isArray(rows) ? rows : [])
+    .filter((r) => r?.id && r?.offer)
+    .map((r) => {
+      const type = r.offer.type === "TRIAL" ? "TRIAL" : "CONTRACT";
+      const terms: Record<string, string> = {};
+      for (const k of tf(r.offer.type)) terms[k] = tt(r.offer, k, tr);
+      return {
+        id: r.id,
+        threadId: r.id,
+        playerId: r.player?.id ?? "",
+        playerName: r.player?.name ?? "",
+        playerImg: r.player?.imgUrl ?? null,
+        position: r.player?.position ?? "",
+        agencyName: r.player?.viaAgency ? (r.player?.agencyName ?? undefined) : undefined,
+        type,
+        orgName: r.offer.organization?.name ?? "",
+        stage: r.stage ?? "SENT",
+        status: r.status ?? "OPEN",
+        turn: r.negotiation?.turn ?? "RECIPIENT",
+        counters: Number(r.negotiation?.counters ?? 0),
+        changed: Array.isArray(r.negotiation?.changed) ? r.negotiation.changed : [],
+        trialOver: !!r.trialOver,
+        batchId: r.negotiation?.batchId ?? undefined,
+        daysAgo: Math.floor(hoursSince(r.createdAt) / 24),
+        terms,
+      } as import("./proposals").SentProposal;
+    });
+}

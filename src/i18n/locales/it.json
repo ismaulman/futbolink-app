@@ -2383,5 +2383,7 @@
   "settings.passwordNeedEmail": "Scrivi la tua email qui sopra e tocca di nuovo. Ti inviamo un link per creare una nuova password.",
   "settings.whatsapp": "Scrivici su WhatsApp",
   "settings.deleteLive": "Per eliminare il tuo account e i tuoi dati scrivici su WhatsApp e lo facciamo noi.",
-  "hub.guides": "Guide"
+  "hub.guides": "Guide",
+  "cbx.today": "Oggi",
+  "cbx.in2weeks": "Tra 2 settimane"
 }

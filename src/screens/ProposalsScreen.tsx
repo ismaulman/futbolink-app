@@ -1,13 +1,15 @@
 import { Ionicons } from "@expo/vector-icons";
 import { useMemo, useState } from "react";
-import { Pressable, ScrollView, StyleSheet, View } from "react-native";
+import { ActivityIndicator, Pressable, ScrollView, StyleSheet, View } from "react-native";
 import { useTranslation } from "react-i18next";
 import Text from "../components/AppText";
+import RealAvatar from "../components/Avatar";
 import ScreenHeader from "../components/ScreenHeader";
 import { PROPOSAL_STAGES, ProposalStage, SentProposal, TermKey, TermValue, termsFor } from "../proposals";
 import { COLORS, RADIUS } from "../theme";
 
 type Props = {
+  loading?: boolean;
   proposals: SentProposal[];
   onOpenThread: (proposal: SentProposal) => void;
   onNew: () => void;
@@ -16,7 +18,8 @@ type Props = {
 
 type Filter = ProposalStage | "ALL";
 
-function Avatar({ name, size = 36 }: { name: string; size?: number }) {
+function Avatar({ name, size = 36, uri }: { name: string; size?: number; uri?: string | null }) {
+  if (uri) return <RealAvatar name={name} uri={uri} size={size} />;
   return (
     <View style={[styles.avatar, { width: size, height: size, borderRadius: size / 2 }]}>
       <Text style={styles.avatarText}>{name.trim().charAt(0).toUpperCase() || "?"}</Text>
@@ -26,7 +29,7 @@ function Avatar({ name, size = 36 }: { name: string; size?: number }) {
 
 // Mis propuestas: tablero de las propuestas que envié, por estado, y comparación
 // de respuestas cuando la misma propuesta fue a varios jugadores (como /mis-propuestas).
-export default function ProposalsScreen({ proposals, onOpenThread, onNew, onBack }: Props) {
+export default function ProposalsScreen({ proposals, onOpenThread, onNew, onBack, loading }: Props) {
   const { t } = useTranslation();
   const [filter, setFilter] = useState<Filter>("ALL");
   const [batch, setBatch] = useState<string | null>(null);
@@ -69,7 +72,7 @@ export default function ProposalsScreen({ proposals, onOpenThread, onNew, onBack
               {rows.map((p) => (
                 <Pressable key={p.id} onPress={() => onOpenThread(p)} style={({ pressed }) => [styles.tr, pressed && styles.pressed]}>
                   <View style={[styles.colName, styles.nameCell]}>
-                    <Avatar name={p.playerName} size={26} />
+                    <Avatar name={p.playerName} uri={p.playerImg} size={26} />
                     <Text style={styles.td} numberOfLines={1}>
                       {p.playerName}
                     </Text>
@@ -122,7 +125,9 @@ export default function ProposalsScreen({ proposals, onOpenThread, onNew, onBack
           })}
         </ScrollView>
 
-        {shown.length === 0 ? (
+        {loading ? (
+          <ActivityIndicator color={COLORS.primary} style={{ marginTop: 30 }} />
+        ) : shown.length === 0 ? (
           <View style={styles.empty}>
             <View style={styles.emptyIcon}>
               <Ionicons name="paper-plane-outline" size={22} color={COLORS.primaryDark} />
@@ -136,7 +141,7 @@ export default function ProposalsScreen({ proposals, onOpenThread, onNew, onBack
             return (
               <View key={p.id} style={styles.card}>
                 <View style={styles.cardTop}>
-                  <Avatar name={p.playerName} />
+                  <Avatar name={p.playerName} uri={p.playerImg} />
                   <View style={styles.cardBody}>
                     <Text style={styles.cardName} numberOfLines={1}>
                       {p.playerName}

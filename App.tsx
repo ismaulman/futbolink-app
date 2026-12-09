@@ -74,6 +74,7 @@ import OrgPageScreen from "./src/screens/OrgPageScreen";
 import OrgPagesScreen from "./src/screens/OrgPagesScreen";
 import PlanScreen from "./src/screens/PlanScreen";
 import VerificationScreen from "./src/screens/VerificationScreen";
+import SendProposalSheet from "./src/components/SendProposalSheet";
 import PlayerRepresentationScreen from "./src/screens/PlayerRepresentationScreen";
 import CandidatesBoardScreen from "./src/screens/CandidatesBoardScreen";
 import AgencyPortfolioScreen from "./src/screens/AgencyPortfolioScreen";
@@ -146,6 +147,7 @@ export default function App() {
   const savedPlayerIdsRef = useRef<string[]>([]);
   savedPlayerIdsRef.current = savedPlayerIds;
   const [proposalIds, setProposalIds] = useState<string[]>([]);
+  const [proposalFor, setProposalFor] = useState<{ id: string; name: string; imgUrl: string | null } | null>(null);
   const [overlay, setOverlay] = useState<
     "edit" | "settings" | "messages" | "publish" | "candidates" | "folders" | "portfolio" | "match" | "plan" | "verification" | "pages" | "pageForm" | "pageDetail" | "notifications" | "applications" | "help" | "success" | "cv" | "representation" | "proposals" | "invite" | "review" | "reports" | "compare" | "myClub" | "tryouts" | "guides" | "leagues" | "clubs" | "signings" | "countries" | "news" | "search" | "board" | null
   >(null);
@@ -168,6 +170,11 @@ export default function App() {
   profileRef.current = profile;
   const [prefs, setPrefs] = useState<NotificationPrefs>(INITIAL_PREFS);
   const [sentProposals] = useState(INITIAL_SENT_PROPOSALS);
+  const [liveProposals, setLiveProposals] = useState<import("./src/proposals").SentProposal[] | null>(null);
+  useEffect(() => {
+    if (overlay !== "proposals" || !session) return;
+    api.fetchMyProposals((k, o) => i18n.t(k, o)).then(setLiveProposals).catch(() => setLiveProposals([]));
+  }, [overlay, session]);
   const [reports, setReports] = useState<ScoutReport[]>(INITIAL_REPORTS);
   const [reportPlayerId, setReportPlayerId] = useState<string | null>(null);
   const [compareIds, setCompareIds] = useState<string[]>([]);
@@ -818,6 +825,11 @@ export default function App() {
         proposalSent={proposalIds.includes(selectedPlayer.id)}
         onToggleSave={() => toggleSavePlayer(selectedPlayer.id)}
         onSendProposal={() => {
+          if (session) {
+            // Propuesta real: el formulario de la web (cupo, verificación y plan los controla el servidor).
+            setProposalFor({ id: selectedPlayer.id, name: selectedPlayer.name, imgUrl: selectedPlayerView?.photoUri || null });
+            return;
+          }
           feedback.sent();
           if (proposalIds.includes(selectedPlayer.id)) return;
           setProposalIds((c) => [...c, selectedPlayer.id]);
@@ -1213,8 +1225,21 @@ export default function App() {
   } else if (overlay === "proposals") {
     content = (
       <ProposalsScreen
-        proposals={sentProposals}
-        onOpenThread={() => setOverlay("messages")}
+        proposals={session ? (liveProposals ?? []) : sentProposals}
+        loading={!!session && liveProposals === null}
+        onOpenThread={(p) => {
+          setOverlay("messages");
+          if (session && p.threadId) {
+            const id = p.threadId;
+            api
+              .fetchThread(id)
+              .then(({ thread, messages }) => {
+                setThreads((cur) => (cur.some((x) => x.id === id) ? cur.map((x) => (x.id === id ? { ...thread, messages } : x)) : [{ ...thread, messages }, ...cur]));
+                setOpenThreadId(id);
+              })
+              .catch(() => undefined);
+          }
+        }}
         onNew={() => {
           setOverlay(null);
           changeTab("buscar");
@@ -1599,6 +1624,22 @@ export default function App() {
   return (
     <SafeAreaProvider>
       <StatusBar style="dark" />
+      {proposalFor && (
+        <SendProposalSheet
+          visible
+          recipient={proposalFor}
+          myClub={(() => {
+            const cur = profile.career.find((c) => !c.end);
+            return cur?.club ? { name: cur.club, logoUrl: cur.logo ?? undefined } : null;
+          })()}
+          onClose={() => setProposalFor(null)}
+          onSent={() => {
+            const id = proposalFor.id;
+            setProposalIds((c) => (c.includes(id) ? c : [...c, id]));
+            api.fetchThreads().then((list) => setThreads((cur) => list.map((x) => ({ ...x, messages: cur.find((c) => c.id === x.id)?.messages ?? [] })))).catch(() => undefined);
+          }}
+        />
+      )}
       <View style={styles.root}>
         <SafeAreaView style={styles.content} edges={["top"]}>
           {!selectedOffer && !selectedPlayer && !selectedLeague && !selectedClub && !overlay && tab !== "perfil" && (
