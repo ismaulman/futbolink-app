@@ -94,6 +94,7 @@ import ExploreHubScreen, { ExploreSection } from "./src/screens/ExploreHubScreen
 import LeaguesScreen from "./src/screens/LeaguesScreen";
 import OrgDetailScreen from "./src/screens/OrgDetailScreen";
 import LiveOrgPagesScreen from "./src/screens/LiveOrgPagesScreen";
+import LiveReportsScreen, { ReportTarget } from "./src/screens/LiveReportsScreen";
 import FichajesScreen from "./src/screens/FichajesScreen";
 import NoticiasScreen from "./src/screens/NoticiasScreen";
 import PaisesScreen from "./src/screens/PaisesScreen";
@@ -179,6 +180,7 @@ export default function App() {
   }, [overlay, session]);
   const [reports, setReports] = useState<ScoutReport[]>(INITIAL_REPORTS);
   const [reportPlayerId, setReportPlayerId] = useState<string | null>(null);
+  const [reportTarget, setReportTarget] = useState<ReportTarget | null>(null);
   const [compareIds, setCompareIds] = useState<string[]>([]);
   const [clubNeeds, setClubNeeds] = useState<ClubNeeds | null>(null);
   const [editStart, setEditStart] = useState<"photo" | null>(null);
@@ -869,6 +871,7 @@ export default function App() {
         }
         onWriteReport={() => {
           setReportPlayerId(selectedPlayer.id);
+          setReportTarget({ id: selectedPlayer.id, name: selectedPlayer.name, position: selectedPlayer.position });
           setSelectedPlayer(null);
           setOverlay("reports");
         }}
@@ -1258,6 +1261,21 @@ export default function App() {
     content = <InviteScreen role={user.role} onBack={() => setOverlay(null)} />;
   } else if (overlay === "review") {
     content = <ReviewScreen role={user.role} name={user.name} onBack={() => setOverlay(null)} />;
+  } else if (overlay === "reports" && session) {
+    content = (
+      <LiveReportsScreen
+        key={reportTarget?.id ?? "list"}
+        startWith={reportTarget}
+        onEditingChange={setPagesWizard}
+        onOpenPlayer={openUserById}
+        onOpenPlans={() => setOverlay("plan")}
+        onBack={() => {
+          setReportTarget(null);
+          setReportPlayerId(null);
+          setOverlay(null);
+        }}
+      />
+    );
   } else if (overlay === "reports") {
     content = (
       <ReportsScreen
@@ -1697,7 +1715,7 @@ export default function App() {
           </Animated.View>
           {depth > 0 && <View style={styles.edge} {...edgeSwipe.panHandlers} />}
         </SafeAreaView>
-        {overlay !== "edit" && overlay !== "publish" && !(overlay === "pages" && pagesWizard && !selectedClub && !selectedLeague) && <TabBar active={tab} onChange={changeTab} showPanel={canRecruit} />}
+        {overlay !== "edit" && overlay !== "publish" && !((overlay === "pages" || overlay === "reports") && pagesWizard && !selectedClub && !selectedLeague && !selectedPlayer) && <TabBar active={tab} onChange={changeTab} showPanel={canRecruit} />}
         <Celebration data={celebrate} onDone={endCelebrate} />
       </View>
     </SafeAreaProvider>

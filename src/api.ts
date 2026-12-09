@@ -21,9 +21,11 @@ export const getToken = () => token;
 
 export class ApiError extends Error {
   status: number;
-  constructor(status: number, message: string) {
+  data: any;
+  constructor(status: number, message: string, data?: any) {
     super(message);
     this.status = status;
+    this.data = data;
   }
 }
 
@@ -50,7 +52,7 @@ async function request<T>(method: "GET" | "POST" | "PUT" | "PATCH" | "DELETE", p
     }
     if (!res.ok) {
       const msg = Array.isArray(data?.message) ? data.message.join(", ") : (data?.message ?? `HTTP ${res.status}`);
-      throw new ApiError(res.status, String(msg));
+      throw new ApiError(res.status, String(msg), data);
     }
     return data as T;
   } finally {
@@ -1406,4 +1408,135 @@ export async function fetchLeaguesOfCountry(country: string): Promise<OrgOption[
   return list
     .filter((l) => l?.id && (l.status ?? "APPROVED") === "APPROVED" && !seen.has(l.id) && (seen.add(l.id), true))
     .map((l) => ({ id: l.id, name: l.name ?? "", type: "LEAGUE", logo: l.logoUrl ?? null }));
+}
+
+// ---------------------------------------------------------------- informes de scouting (/mis-informes de la web)
+export type ScoutAccess = {
+  paid: boolean;
+  agencyPlan: boolean;
+  limits: { follows: number | null; reports: number | null; requests: number | null; compare: number; pdf: boolean };
+  used: { follows: number; reports: number; requests: number };
+};
+export type ReportDetails = {
+  group?: "GK" | "DEF" | "MID" | "ATT" | null;
+  attrs?: Record<string, number>;
+  positionPlayed?: string | null;
+  minutesSeen?: number | null;
+  timesSeen?: number | null;
+  seenAs?: "VIDEO" | "LIVE" | null;
+  foot?: "LEFT" | "RIGHT" | "BOTH" | null;
+  build?: "SLIM" | "ATHLETIC" | "STRONG" | null;
+  levelNow?: string | null;
+  levelPotential?: string | null;
+  confidence?: "LOW" | "MEDIUM" | "HIGH" | null;
+  summary?: string | null;
+  moments?: { minute: number; note: string; good: boolean }[];
+};
+export type LiveReport = {
+  id: string;
+  playerId: string;
+  matchId: string | null;
+  matchLabel: string | null;
+  seenMatch: string | null;
+  seenDate: string | null;
+  ratings: Record<string, number>;
+  details: ReportDetails;
+  strengths: string;
+  weaknesses: string;
+  verdict: string | null;
+  isPublic: boolean;
+  updatedAt: string;
+  authorName: string;
+  mine: boolean;
+  playerName: string;
+  playerImg: string | null;
+  playerPosition: string | null;
+};
+export type PlayerMatch = { id: string; date: string; rival: string; result: string | null };
+
+export function reportFrom(r: any): LiveReport {
+  return {
+    id: String(r.id),
+    playerId: String(r.playerId ?? ""),
+    matchId: r.matchId ?? null,
+    matchLabel: r.matchLabel ?? null,
+    seenMatch: r.seenMatch ?? null,
+    seenDate: r.seenDate ?? null,
+    ratings: r.ratings && typeof r.ratings === "object" ? r.ratings : {},
+    details: r.details && typeof r.details === "object" ? r.details : {},
+    strengths: r.strengths ?? "",
+    weaknesses: r.weaknesses ?? "",
+    verdict: r.verdict ?? null,
+    isPublic: !!r.isPublic,
+    updatedAt: r.updatedAt ?? r.createdAt ?? "",
+    authorName: r.authorName ?? "",
+    mine: r.mine !== false,
+    playerName: `${r.playerName ?? ""} ${r.playerLastname ?? ""}`.trim(),
+    playerImg: r.playerImg ?? null,
+    playerPosition: r.playerPosition ?? null,
+  };
+}
+
+// Si el servidor dice "llegaste al límite de tu plan" (SCOUT_LIMIT_…).
+export function scoutLimitFrom(e: any): { kind: string; max: number; paid: boolean } | null {
+  const d = e?.data;
+  if (!d?.code || !String(d.code).startsWith("SCOUT_LIMIT_")) return null;
+  return { kind: d.kind ?? String(d.code).slice(12).toLowerCase(), max: Number(d.max ?? 0), paid: !!d.paid };
+}
+
+export async function fetchScoutAccess(): Promise<ScoutAccess | null> {
+  try {
+    return await request<ScoutAccess>("GET", "/scouting/me/access");
+  } catch {
+    return null;
+  }
+}
+
+export async function fetchMyReports(scope: "mine" | "team") {
+  const r = await request<any>("GET", `/scouting/me/reports?scope=${scope}`);
+  const seen = new Set<string>();
+  return {
+    items: ((r?.items ?? []) as any[]).filter((x) => x?.id && !seen.has(x.id) && (seen.add(x.id), true)).map(reportFrom),
+    teams: (Array.isArray(r?.teams) ? r.teams : []) as string[],
+    hasTeam: !!r?.hasTeam,
+    teamLocked: (Array.isArray(r?.teamLocked) ? r.teamLocked : []) as string[],
+  };
+}
+
+export async function fetchPlayerMatches(playerId: string): Promise<PlayerMatch[]> {
+  try {
+    const r = await request<any>("GET", `/scouting/players/${playerId}/matches`);
+    return (Array.isArray(r) ? r : [])
+      .filter((m: any) => m?.id)
+      .map((m: any) => ({ id: String(m.id), date: String(m.date ?? ""), rival: String(m.rival ?? ""), result: m.result ?? null }));
+  } catch {
+    return [];
+  }
+}
+
+export type ReportBody = {
+  matchId: string | null;
+  seenMatch: string;
+  seenDate: string;
+  ratings: Record<string, number>;
+  strengths: string;
+  weaknesses: string;
+  verdict: string | null;
+  isPublic: boolean;
+  details: ReportDetails;
+};
+export async function saveReport(playerId: string, reportId: string | null, body: ReportBody): Promise<LiveReport> {
+  const r = reportId
+    ? await request<any>("PUT", `/scouting/reports/${reportId}`, body)
+    : await request<any>("POST", `/scouting/players/${playerId}/reports`, body);
+  return reportFrom(r);
+}
+
+export async function deleteReport(id: string) {
+  await request("DELETE", `/scouting/reports/${id}`);
+}
+
+export async function setReportPublic(id: string, isPublic: boolean): Promise<boolean> {
+  const r = await request<any>("PATCH", `/scouting/reports/${id}/public`, { isPublic });
+  return !!r?.isPublic;
 }

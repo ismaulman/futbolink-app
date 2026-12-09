@@ -108,7 +108,7 @@ export default function LiveOrgPagesScreen({ agencyOnly, onView, onBack, onWizar
 
   const republish = (page: Page) => {
     Alert.alert(t("org.republishConfirmTitle"), t("org.republishConfirmDescription"), [
-      { text: t("org.cancel", { defaultValue: "Cancelar" }), style: "cancel" },
+      { text: t("common.cancel"), style: "cancel" },
       {
         text: t("org.republishAction"),
         onPress: async () => {
