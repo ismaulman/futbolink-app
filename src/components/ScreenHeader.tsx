@@ -5,15 +5,19 @@ import { COLORS } from "../theme";
 import PressableScale from "../ui/PressableScale";
 import Text from "./AppText";
 
-type Props = { title: string; onBack: () => void; right?: ReactNode };
+type Props = { title: string; onBack?: () => void; right?: ReactNode };
 
 // Cabecera de pantallas secundarias: botón atrás redondo + título centrado (estilo iOS).
 export default function ScreenHeader({ title, onBack, right }: Props) {
   return (
     <View style={styles.bar}>
-      <PressableScale onPress={onBack} style={styles.back} hitSlop={8} scaleTo={0.9} accessibilityLabel="Back">
-        <Ionicons name="chevron-back" size={22} color={COLORS.ink} />
-      </PressableScale>
+      {onBack ? (
+        <PressableScale onPress={onBack} style={styles.back} hitSlop={8} scaleTo={0.9} accessibilityLabel="Back">
+          <Ionicons name="chevron-back" size={22} color={COLORS.ink} />
+        </PressableScale>
+      ) : (
+        <View style={styles.spacer} />
+      )}
       <Text style={styles.title} numberOfLines={1}>
         {title}
       </Text>
@@ -43,4 +47,5 @@ const styles = StyleSheet.create({
   },
   title: { flex: 1, fontSize: 17, fontWeight: "600", color: COLORS.ink, textAlign: "center" },
   right: { minWidth: 38, alignItems: "flex-end" },
+  spacer: { width: 38 },
 });

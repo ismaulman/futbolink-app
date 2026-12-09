@@ -77,7 +77,7 @@ const STATUS_COLOR: Record<string, { bg: string; fg: string }> = {
   RESOLVED: { bg: "#DCFCE7", fg: "#166534" },
 };
 
-export function AdminSupport({ onOpenUser, onBack, onWizardChange }: { onOpenUser: (id: string) => void; onBack: () => void; onWizardChange?: (b: boolean) => void }) {
+export function AdminSupport({ onOpenUser, onBack, onWizardChange }: { onOpenUser: (id: string) => void; onBack?: () => void; onWizardChange?: (b: boolean) => void }) {
   const { a, lang } = useA();
   const [tab, setTab] = useState<api.SupportStatus | null>("ESCALATED");
   const [rows, setRows] = useState<api.SupportCaseRow[] | null>(null);
@@ -314,9 +314,21 @@ function SupportCase({ id, onOpenUser, onBack }: { id: string; onOpenUser: (id: 
 }
 
 // ============================================================ Verificaciones
-export function AdminVerifications({ onOpenUser, onBack }: { onOpenUser: (id: string) => void; onBack: () => void }) {
+export function AdminVerifications({ onOpenUser, onBack }: { onOpenUser: (id: string) => void; onBack?: () => void }) {
   const { a, t, lang } = useA();
-  const [rows, setRows] = useState<api.VerificationRow[] | null>(null);
+  const [all, setAll] = useState<api.VerificationFull[] | null>(null);
+  const [tab, setTab] = useState<"PENDING" | "APPROVED" | "REJECTED">("PENDING");
+  const rows = all
+    ? all
+        .filter((v) => v.status === tab)
+        .sort((x, y) =>
+          tab === "PENDING"
+            ? Number(y.isPriority) - Number(x.isPriority) || x.createdAt.localeCompare(y.createdAt)
+            : y.updatedAt.localeCompare(x.updatedAt),
+        )
+    : null;
+  const count = (st: string) => all?.filter((v) => v.status === st).length ?? 0;
+  const setRows = (fn: (cur: api.VerificationFull[] | null) => api.VerificationFull[] | null) => setAll(fn);
   const [error, setError] = useState(false);
   const [busy, setBusy] = useState<string | null>(null);
   const [rejecting, setRejecting] = useState<string | null>(null);
@@ -328,7 +340,7 @@ export function AdminVerifications({ onOpenUser, onBack }: { onOpenUser: (id: st
   const load = useCallback(async () => {
     try {
       setError(false);
-      setRows(await api.fetchPendingVerifications());
+      setAll(await api.fetchAllVerifications());
     } catch {
       setError(true);
     }
@@ -337,14 +349,14 @@ export function AdminVerifications({ onOpenUser, onBack }: { onOpenUser: (id: st
     load();
   }, [load]);
 
-  const act = async (v: api.VerificationRow, status: "APPROVED" | "REJECTED") => {
+  const act = async (v: api.VerificationFull, status: "APPROVED" | "REJECTED") => {
     if (status === "REJECTED" && !reason.trim()) return setNotice(a("rejectNeedReason"));
     setBusy(v.id);
     try {
       await api.processVerification(v.id, status, status === "REJECTED" ? reason.trim() : undefined);
       status === "APPROVED" ? feedback.success() : haptic.tap();
       setExit((e) => ({ ...e, [v.id]: status === "APPROVED" ? "ok" : "no" }));
-      setRows((cur) => cur?.filter((x) => x.id !== v.id) ?? cur);
+      setRows((cur) => cur?.map((x) => (x.id === v.id ? { ...x, status, adminComments: status === "REJECTED" ? reason.trim() : x.adminComments, updatedAt: new Date().toISOString() } : x)) ?? cur);
       setRejecting(null);
       setReason("");
       setNotice(status === "APPROVED" ? a("verified") : a("rejected"));
@@ -359,6 +371,17 @@ export function AdminVerifications({ onOpenUser, onBack }: { onOpenUser: (id: st
   return (
     <View style={styles.screen}>
       <ScreenHeader title={a("verifs")} onBack={onBack} />
+      <View style={styles.segmentWrap}>
+        <View style={styles.segment}>
+          {(["PENDING", "APPROVED", "REJECTED"] as const).map((st) => (
+            <Pressable key={st} onPress={() => (haptic.select(), setTab(st))} style={[styles.segBtn, tab === st && styles.segBtnOn]}>
+              <Text style={[styles.segText, tab === st && styles.segTextOn]} numberOfLines={1}>
+                {a(`v_${st}`)} {all ? `· ${count(st)}` : ""}
+              </Text>
+            </Pressable>
+          ))}
+        </View>
+      </View>
       <ScrollView
         contentContainerStyle={styles.content}
         keyboardShouldPersistTaps="handled"
@@ -377,7 +400,7 @@ export function AdminVerifications({ onOpenUser, onBack }: { onOpenUser: (id: st
         <Notice text={notice} />
         {rows === null && !error && <ActivityIndicator color={COLORS.primary} style={{ marginTop: 30 }} />}
         {error && <LoadError onRetry={load} />}
-        {rows && rows.length === 0 && <Empty icon="shield-checkmark-outline" text={a("verifsEmpty")} />}
+        {rows && rows.length === 0 && <Empty icon="shield-checkmark-outline" text={tab === "PENDING" ? a("verifsEmpty") : a("listEmpty")} />}
         {rows?.map((v, n) => (
           <Animated.View
             key={v.id}
@@ -418,6 +441,17 @@ export function AdminVerifications({ onOpenUser, onBack }: { onOpenUser: (id: st
                 <TextInput value={reason} onChangeText={setReason} multiline placeholderTextColor={COLORS.subtle} style={styles.reasonInput} autoFocus />
               </Animated.View>
             )}
+            {v.status !== "PENDING" && (
+              <View style={[styles.processed, v.status === "APPROVED" ? { backgroundColor: "#DCFCE7" } : { backgroundColor: "#FEF2F2" }]}>
+                <Ionicons name={v.status === "APPROVED" ? "checkmark-circle" : "close-circle"} size={16} color={v.status === "APPROVED" ? "#166534" : "#991B1B"} />
+                <Text style={[styles.small, styles.flex, { color: COLORS.ink }]}>
+                  {a(v.status === "APPROVED" ? "approvedOn" : "rejectedOn", { date: new Date(v.updatedAt).toLocaleDateString(lang, { day: "numeric", month: "short" }) })}
+                  {v.adminName ? ` · ${v.adminName}` : ""}
+                  {v.adminComments ? `\n“${v.adminComments}”` : ""}
+                </Text>
+              </View>
+            )}
+            {v.status === "PENDING" && (
             <View style={[styles.row, { marginTop: 14 }]}>
               {rejecting === v.id ? (
                 <>
@@ -431,6 +465,7 @@ export function AdminVerifications({ onOpenUser, onBack }: { onOpenUser: (id: st
                 </>
               )}
             </View>
+            )}
           </Animated.View>
         ))}
       </ScrollView>
@@ -439,7 +474,7 @@ export function AdminVerifications({ onOpenUser, onBack }: { onOpenUser: (id: st
 }
 
 // ============================================================ Métricas rápidas
-export function AdminMetrics({ onBack }: { onBack: () => void }) {
+export function AdminMetrics({ onBack }: { onBack?: () => void }) {
   const { a, lang } = useA();
   const [days, setDays] = useState<7 | 30 | 90>(7);
   const [g, setG] = useState<api.Growth | null>(null);
@@ -619,6 +654,7 @@ const styles = StyleSheet.create({
   composer: { paddingHorizontal: 12, paddingTop: 10, gap: 8, borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: COLORS.border, backgroundColor: COLORS.white },
   composerInput: { fontFamily: FONT.regular, minHeight: 46, maxHeight: 140, paddingHorizontal: 14, paddingTop: 12, paddingBottom: 12, fontSize: 15, color: COLORS.ink, borderRadius: RADIUS.md, backgroundColor: COLORS.surface },
   err: { fontSize: 13, color: COLORS.danger },
+  processed: { flexDirection: "row", alignItems: "flex-start", gap: 8, marginTop: 12, padding: 10, borderRadius: RADIUS.sm },
   reasonInput: { fontFamily: FONT.regular, minHeight: 80, padding: 12, fontSize: 15, color: COLORS.ink, borderRadius: RADIUS.md, borderWidth: 1.5, borderColor: COLORS.border, textAlignVertical: "top" },
   todayGrid: { flexDirection: "row", flexWrap: "wrap", gap: 8 },
   todayTile: { width: "31%", flexGrow: 1, padding: 12, borderRadius: RADIUS.md, backgroundColor: COLORS.brand },

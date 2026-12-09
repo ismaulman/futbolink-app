@@ -98,6 +98,7 @@ import LiveReportsScreen, { ReportTarget } from "./src/screens/LiveReportsScreen
 import LiveMyClubScreen from "./src/screens/LiveMyClubScreen";
 import LiveCompareScreen from "./src/screens/LiveCompareScreen";
 import AdminScreen from "./src/screens/AdminScreen";
+import AdminApp from "./src/screens/AdminApp";
 import FichajesScreen from "./src/screens/FichajesScreen";
 import NoticiasScreen from "./src/screens/NoticiasScreen";
 import PaisesScreen from "./src/screens/PaisesScreen";
@@ -122,7 +123,7 @@ export default function App() {
     Inter_600SemiBold,
     Inter_700Bold,
   });
-  const { t } = useTranslation();
+  const { t, i18n } = useTranslation();
   const [user, setUser] = useState<User | null>(null);
   const [tab, setTab] = useState<TabKey>("inicio");
   const [selectedOffer, setSelectedOffer] = useState<Offer | null>(null);
@@ -808,6 +809,7 @@ export default function App() {
   }
 
   // Puede reclutar (Panel, buscar jugadores): agencias y cuerpo técnico que recluta o hace las dos cosas.
+  const adminMode = !!session && !!user.admin;
   const canRecruit = user.role === "agency" || (user.role === "staff" && (user.intent === "RECRUIT" || user.intent === "BOTH"));
   const allOffers = (session && liveOffers ? [...publishedOffers, ...liveOffers] : [...publishedOffers, ...MOCK_OFFERS]).filter(
     (o, i, arr) => arr.findIndex((x) => x.id === o.id) === i,
@@ -937,6 +939,17 @@ export default function App() {
         onBack={() => (selectedClub ? setSelectedClub(null) : setSelectedLeague(null))}
       />
     );
+  } else if (adminMode && overlay !== "publish") {
+    // El admin tiene su propia app: Hoy · Ofertas · + · Soporte · Más.
+    content = (
+      <AdminApp
+        userName={user.name}
+        onOpenOffer={setSelectedOffer}
+        onOpenUser={openUserById}
+        onPublish={() => setOverlay("publish")}
+        onLogout={logout}
+      />
+    );
   } else if (overlay === "messages" && openThreadData) {
     content = (
       <ThreadScreen
@@ -1046,6 +1059,7 @@ export default function App() {
         requireLogo={!!session}
         live={!!session}
         error={publishError}
+        admin={adminMode}
         onPublish={(draft) => {
           if (session) {
             // Con sesión real: se crea (o edita) la oferta en la web, con las mismas reglas.
@@ -1057,14 +1071,16 @@ export default function App() {
                 feedback.success();
                 reloadMyJobs();
                 setEditingOfferId(null);
-                if (r.status === "OPEN") {
+                if (r.status === "SCHEDULED") {
+                  setCelebrate({ title: t("adm.doneScheduled"), subtitle: draft.scheduledAt ? new Date(draft.scheduledAt).toLocaleString(i18n.language, { weekday: "long", day: "numeric", month: "long", hour: "2-digit", minute: "2-digit" }) : "" });
+                } else if (r.status === "OPEN") {
                   setCelebrate({ title: t("publish.doneLive"), subtitle: t("publish.doneLiveSub") });
                   api.fetchOffers({ salaryOpen: t("api.salaryOpen") }).then(setLiveOffers).catch(() => undefined);
                 } else if (r.status !== "SAME") {
                   setCelebrate({ title: t("publish.doneReview"), subtitle: t("publish.doneReviewSub") });
                 }
                 setOverlay(editing ? "candidates" : null);
-                if (!editing) setTab("panel");
+                if (!editing && !adminMode) setTab("panel");
               })
               .catch((e: Error) => setPublishError(e.message || t("api.errServer")))
               .finally(() => setPublishBusy(false));
@@ -1763,7 +1779,7 @@ export default function App() {
       )}
       <View style={styles.root}>
         <SafeAreaView style={styles.content} edges={["top"]}>
-          {!selectedOffer && !selectedPlayer && !selectedLeague && !selectedClub && !overlay && tab !== "perfil" && (
+          {!adminMode && !selectedOffer && !selectedPlayer && !selectedLeague && !selectedClub && !overlay && tab !== "perfil" && (
             <TopBar
               initials={initials}
               photoUri={profile.photoUri}
@@ -1793,7 +1809,7 @@ export default function App() {
           </Animated.View>
           {depth > 0 && <View style={styles.edge} {...edgeSwipe.panHandlers} />}
         </SafeAreaView>
-        {overlay !== "edit" && overlay !== "publish" && !((overlay === "pages" || overlay === "reports" || overlay === "myClub" || overlay === "portfolio" || overlay === "admin") && pagesWizard && !selectedClub && !selectedLeague && !selectedPlayer) && <TabBar active={tab} onChange={changeTab} showPanel={canRecruit} />}
+        {!adminMode && overlay !== "edit" && overlay !== "publish" && !((overlay === "pages" || overlay === "reports" || overlay === "myClub" || overlay === "portfolio" || overlay === "admin") && pagesWizard && !selectedClub && !selectedLeague && !selectedPlayer) && <TabBar active={tab} onChange={changeTab} showPanel={canRecruit} />}
         <Celebration data={celebrate} onDone={endCelebrate} />
       </View>
     </SafeAreaProvider>

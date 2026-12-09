@@ -26,6 +26,10 @@ export type OfferDraft = {
   logo: string;
   orgPageId: string; // página de liga/club/organización elegida (pone su logo)
   orgName: string;
+  // Solo admin (como "Programar oferta" del panel de la web).
+  anonymous?: boolean; // publicar sin mostrar quién busca (se ve la liga/organización)
+  scheduledAt?: string; // ISO: se publica sola en esa fecha y hora
+  tier?: "BASIC" | "PREMIUM";
 };
 
 // Mismas listas que el formulario de la web.

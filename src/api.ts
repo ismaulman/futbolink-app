@@ -754,11 +754,17 @@ function jobBody(d: OfferDraft, imgUrl: string) {
     currencyType: moneda,
     competencies: d.extras,
     ...(d.extras.length ? { extra: d.extras } : {}),
+    ...(d.anonymous !== undefined ? { anonymous: d.anonymous } : {}),
   };
 }
 
 export async function publishJob(d: OfferDraft): Promise<{ id: string; status: string }> {
   const imgUrl = d.logo && !isRemote(d.logo) ? await uploadImage(d.logo) : d.logo;
+  if (d.scheduledAt) {
+    // Admin: oferta programada (POST /jobs/admin/schedule, como en el panel de la web).
+    const created = await request<any>("POST", "/jobs/admin/schedule", { ...jobBody(d, imgUrl), tier: d.tier ?? "BASIC", scheduledAt: d.scheduledAt });
+    return { id: created?.id ?? "", status: "SCHEDULED" };
+  }
   const created = await request<any>("POST", "/jobs", jobBody(d, imgUrl));
   return { id: created?.id ?? "", status: String(created?.status ?? "PENDING") };
 }
@@ -2033,4 +2039,191 @@ export type Growth = {
 };
 export async function fetchGrowth(days: 7 | 30 | 90): Promise<Growth> {
   return request<Growth>("GET", `/growth/admin?days=${days}`);
+}
+
+// ---------------------------------------------------------------- admin: ofertas (PanelAdmin → Ofertas)
+export type AdminOfferRow = {
+  id: string;
+  title: string;
+  location: string;
+  country: string;
+  status: "OPEN" | "PENDING" | "CLOSED" | "SCHEDULED" | string;
+  tier: string;
+  img: string | null;
+  createdAt: string;
+  scheduledAt: string | null;
+  recruiterName: string;
+  applicants: number;
+  fresh: number;
+};
+export async function fetchAdminOffers(status: "OPEN" | "CLOSED", page = 1): Promise<{ rows: AdminOfferRow[]; total: number }> {
+  const r = await request<any>("GET", `/jobs/admin/overview?status=${status}&page=${page}&limit=20&sort=recent`);
+  const seen = new Set<string>();
+  return {
+    total: Number(r?.total) || 0,
+    rows: ((r?.data ?? []) as any[])
+      .filter((j) => j?.id && !seen.has(j.id) && (seen.add(j.id), true))
+      .map((j) => ({
+        id: String(j.id),
+        title: j.title ?? "",
+        location: j.location ?? "",
+        country: j.nationality ?? "",
+        status: j.status,
+        tier: j.tier ?? "BASIC",
+        img: j.imgUrl ?? null,
+        createdAt: j.createdAt ?? "",
+        scheduledAt: null,
+        recruiterName: j.recruiterName ?? "",
+        applicants: Number(j.applicants) || 0,
+        fresh: Number(j.fresh) || 0,
+      })),
+  };
+}
+// Programadas: la web las saca del listado completo del admin (trae la fecha de publicación).
+export async function fetchScheduledOffers(): Promise<AdminOfferRow[]> {
+  const r = await request<any>("GET", "/jobs/admin/all");
+  return ((Array.isArray(r) ? r : []) as any[])
+    .filter((j) => j?.status === "SCHEDULED")
+    .map((j) => ({
+      id: String(j.id),
+      title: j.title ?? "",
+      location: j.location ?? "",
+      country: j.nationality ?? "",
+      status: "SCHEDULED",
+      tier: j.tier ?? "BASIC",
+      img: j.imgUrl ?? null,
+      createdAt: j.createdAt ?? "",
+      scheduledAt: j.scheduledAt ?? null,
+      recruiterName: [j.recruiter?.name, j.recruiter?.lastname].filter(Boolean).join(" "),
+      applicants: 0,
+      fresh: 0,
+    }))
+    .sort((a, b) => String(a.scheduledAt).localeCompare(String(b.scheduledAt)));
+}
+export async function scheduleJob(id: string, scheduledAt: string, tier: "BASIC" | "PREMIUM") {
+  return request("POST", `/jobs/${id}/schedule`, { scheduledAt, tier });
+}
+export async function unscheduleJob(id: string) {
+  return request("POST", `/jobs/${id}/unschedule`);
+}
+export async function fetchJobById(id: string, salaryOpen: string): Promise<Offer> {
+  return offerFromApi(await request<any>("GET", `/jobs/${id}`), { salaryOpen });
+}
+
+// ---------------------------------------------------------------- admin: verificaciones (todas, con estado)
+export type VerificationFull = VerificationRow & { status: "PENDING" | "APPROVED" | "REJECTED"; adminComments: string; adminName: string; updatedAt: string };
+export async function fetchAllVerifications(): Promise<VerificationFull[]> {
+  const r = await request<any>("GET", "/user/verification-requests/all");
+  const seen = new Set<string>();
+  return (Array.isArray(r) ? r : [])
+    .filter((v: any) => v?.id && !seen.has(v.id) && (seen.add(v.id), true))
+    .map((v: any) => ({
+      id: String(v.id),
+      playerId: String(v.playerId ?? v.player?.id ?? ""),
+      playerName: [v.player?.name, v.player?.lastname].filter(Boolean).join(" ").trim() || v.player?.email || "",
+      email: v.player?.email ?? "",
+      puesto: v.player?.puesto ?? "",
+      message: v.message ?? "",
+      attachmentUrl: v.attachmentUrl ?? "",
+      isPriority: !!v.isPriority,
+      createdAt: v.createdAt ?? "",
+      status: v.status ?? "PENDING",
+      adminComments: v.adminComments ?? "",
+      adminName: [v.admin?.name, v.admin?.lastname].filter(Boolean).join(" "),
+      updatedAt: v.updatedAt ?? v.createdAt ?? "",
+    }));
+}
+
+// ---------------------------------------------------------------- admin: ventas (PanelAdmin → Ventas)
+export type CheckoutState = "NOT_SUBSCRIBED" | "SUBSCRIBED" | "PAID_INACTIVE" | "NO_ACCOUNT";
+export type CheckoutLead = {
+  email: string;
+  attempts: number;
+  lastAt: string;
+  planLabel: string;
+  userId: string | null;
+  name: string;
+  role: string;
+  currentPlan: string | null;
+  lang: string;
+  state: CheckoutState;
+  contactedAt: string | null;
+};
+export async function fetchCheckoutLeads(days: number, state: CheckoutState | ""): Promise<{ total: number; rows: CheckoutLead[] }> {
+  const r = await request<any>("GET", `/user/admin/activity/checkout/leads?days=${days}&page=1&limit=50${state ? `&state=${state}` : ""}`);
+  return {
+    total: Number(r?.total) || 0,
+    rows: ((r?.rows ?? []) as any[]).map((l) => ({
+      email: l.email ?? "",
+      attempts: Number(l.attempts) || 0,
+      lastAt: l.lastAt ?? "",
+      planLabel: l.lastPlanLabel ?? "",
+      userId: l.userId ?? null,
+      name: [l.name, l.lastname].filter(Boolean).join(" ").trim(),
+      role: l.role ?? "",
+      currentPlan: l.currentPlan ?? null,
+      lang: ["es", "en", "it", "pt"].includes(String(l.lang)) ? l.lang : "es",
+      state: l.state,
+      contactedAt: l.contactedAt ?? null,
+    })),
+  };
+}
+export async function fetchCheckoutFunnel(days: number): Promise<{ clicks: number; people: number; paidPeople: number; abandoned: number }> {
+  const r = await request<any>("GET", `/user/admin/activity/checkout?days=${days}`);
+  const t = r?.totals ?? {};
+  return { clicks: Number(t.clicks) || 0, people: Number(t.people) || 0, paidPeople: Number(t.paidPeople) || 0, abandoned: Number(t.abandoned) || 0 };
+}
+export async function sendCheckoutMail(email: string, subject: string, body: string, lang: string) {
+  return request("POST", "/user/admin/activity/checkout/send-mail", { email, subject, body, lang });
+}
+export async function markCheckoutContacted(email: string, undo = false) {
+  return request("POST", "/user/admin/activity/checkout/contacted", { email, undo });
+}
+
+// ---------------------------------------------------------------- admin: editar la trayectoria de otro usuario
+// (PUT /user/:id, como "Editar perfil (admin)" de la web). Se conservan los vínculos con páginas de club/liga
+// de cada experiencia que ya existía, salvo que se haya cambiado ese club o esa liga.
+export async function fetchUserCareerRaw(userId: string): Promise<{ raw: any; career: import("./career").CareerEntry[] }> {
+  const raw = await request<any>("GET", `/user/${encodeURIComponent(userId)}`);
+  return { raw, career: profileFromApi(raw).career ?? [] };
+}
+export async function saveUserCareer(userId: string, raw: any, career: import("./career").CareerEntry[]) {
+  const prev: any[] = Array.isArray(raw?.trayectorias)
+    ? raw.trayectorias.map((x: any) => {
+        try {
+          return typeof x === "string" ? JSON.parse(x) : x;
+        } catch {
+          return {};
+        }
+      })
+    : [];
+  const trayectorias = career.map((c) => {
+    const m = /^api(\d+)$/.exec(c.id);
+    const base = m ? { ...(prev[Number(m[1])] ?? {}) } : {};
+    if (base.club && base.club !== c.club) {
+      delete base.clubPageId;
+      delete base.clubPageSlug;
+      delete base.clubPageLogo;
+    }
+    if (base.liga && base.liga !== c.league) {
+      delete base.ligaPageId;
+      delete base.ligaPageSlug;
+      delete base.ligaPageLogo;
+    }
+    const out: Record<string, any> = {
+      ...base,
+      club: c.club,
+      nacionalidadTrayectoria: c.country || undefined,
+      liga: c.league || undefined,
+      fechaInicio: myToIso(c.start) ?? undefined,
+      fechaFinalizacion: c.end ? (myToIso(c.end) ?? undefined) : null,
+      categoriaEquipo: c.category || undefined,
+      nivelCompetencia: c.level || undefined,
+      logros: c.achievements || undefined,
+    };
+    if (c.logo && !out.clubPageLogo) out.clubPageLogo = c.logo;
+    for (const k of Object.keys(out)) if (out[k] === undefined) delete out[k];
+    return out;
+  });
+  await request("PUT", `/user/${encodeURIComponent(userId)}`, { trayectorias });
 }

@@ -21,6 +21,7 @@ import Crest from "../components/Crest";
 import Flag from "../components/Flag";
 import { abbrOf, MiniPitch } from "../components/PositionField";
 import ScreenHeader from "../components/ScreenHeader";
+import ScheduleSheet from "../components/ScheduleSheet";
 import { EXTRAS, OfferType, POSITIONS, SPORT_GENRES, STAFF_ROLES } from "../data";
 import { countryCode } from "../flags";
 import { tc } from "../i18n";
@@ -42,6 +43,7 @@ type Props = {
   error?: string | null;
   requireLogo?: boolean; // con sesión real, como en la web
   live?: boolean; // memoria del ofertante, IA y páginas de organizaciones
+  admin?: boolean; // admin: anónima, nivel y programar la publicación (como en el panel de la web)
 };
 
 // Mismos pasos que el asistente de la web (Perfil, Posición, Ubicación, Condiciones, Presentación),
@@ -78,11 +80,13 @@ export default function PublishOfferScreen({
   error,
   requireLogo,
   live,
+  admin,
 }: Props) {
-  const { t } = useTranslation();
+  const { t, i18n } = useTranslation();
   const insets = useSafeAreaInsets();
   const editing = !!initial;
-  const [draft, setDraft] = useState<OfferDraft>(initial ?? { ...EMPTY_DRAFT, logo: defaultLogo ?? "" });
+  const [draft, setDraft] = useState<OfferDraft>(initial ?? { ...EMPTY_DRAFT, logo: defaultLogo ?? "", ...(admin ? { anonymous: true, tier: "BASIC" as const } : {}) });
+  const [schedOpen, setSchedOpen] = useState(false);
   const [mode, setMode] = useState<Mode>(editing ? "wizard" : "chooser");
   const [step, setStep] = useState(editing ? STEPS.indexOf("review") : 0);
   const [dir, setDir] = useState<1 | -1>(1);
@@ -551,6 +555,57 @@ export default function PublishOfferScreen({
           roleLabel={roleLabel}
         />
       );
+      if (admin)
+        body = (
+          <View>
+            {body}
+            <View style={styles.adminBox}>
+              <Text style={styles.adminTitle}>{t("adm.publishAs")}</Text>
+              <Pressable onPress={() => (haptic.select(), update({ anonymous: !draft.anonymous }))} style={styles.adminRow}>
+                <Ionicons name={draft.anonymous ? "checkbox" : "square-outline"} size={22} color={draft.anonymous ? COLORS.primary : COLORS.muted} />
+                <View style={styles.flex}>
+                  <Text style={styles.adminText}>{t("adm.anonymous")}</Text>
+                  <Text style={styles.adminSub}>{t("adm.anonymousHint")}</Text>
+                </View>
+              </Pressable>
+              <View style={[styles.chips, { marginTop: 12 }]}>
+                {(["BASIC", "PREMIUM"] as const).map((x) => {
+                  const on = (draft.tier ?? "BASIC") === x;
+                  return (
+                    <PressableScale key={x} scaleTo={0.96} onPress={() => (haptic.select(), update({ tier: x }))} style={[styles.chip, on && styles.chipOn]}>
+                      {x === "PREMIUM" && <Ionicons name="star" size={13} color={on ? "#F59E0B" : COLORS.subtle} />}
+                      <Text style={[styles.chipText, on && styles.chipTextOn]}>{t(x === "BASIC" ? "adm.basic" : "adm.premium")}</Text>
+                    </PressableScale>
+                  );
+                })}
+              </View>
+              <Text style={[styles.adminTitle, { marginTop: 16 }]}>{t("adm.whenPublish")}</Text>
+              <View style={styles.chips}>
+                <PressableScale scaleTo={0.96} onPress={() => (haptic.select(), update({ scheduledAt: undefined }))} style={[styles.chip, !draft.scheduledAt && styles.chipOn]}>
+                  <Text style={[styles.chipText, !draft.scheduledAt && styles.chipTextOn]}>{t("adm.now")}</Text>
+                </PressableScale>
+                <PressableScale scaleTo={0.96} onPress={() => (haptic.tap(), setSchedOpen(true))} style={[styles.chip, !!draft.scheduledAt && styles.chipOn]}>
+                  <Ionicons name="time-outline" size={15} color={draft.scheduledAt ? COLORS.primaryDark : COLORS.muted} />
+                  <Text style={[styles.chipText, !!draft.scheduledAt && styles.chipTextOn]}>
+                    {draft.scheduledAt
+                      ? new Date(draft.scheduledAt).toLocaleString(i18n.language, { weekday: "short", day: "numeric", hour: "2-digit", minute: "2-digit" })
+                      : t("adm.schedule")}
+                  </Text>
+                </PressableScale>
+              </View>
+            </View>
+            <ScheduleSheet
+              visible={schedOpen}
+              title={title}
+              onClose={() => setSchedOpen(false)}
+              onConfirm={(iso) => {
+                update({ scheduledAt: iso });
+                setSchedOpen(false);
+                feedback.success();
+              }}
+            />
+          </View>
+        );
       break;
   }
 
@@ -586,7 +641,7 @@ export default function PublishOfferScreen({
           <View style={[styles.footer, { paddingBottom: Math.max(insets.bottom, 12) }]}>
             {OPTIONAL.includes(k) && !done[k] && <Button title={t("wiz.skip")} variant="ghost" onPress={next} style={styles.skip} />}
             <Button
-              title={last ? (editing ? t("publish.saveChanges") : t("publish.submit")) : t("wiz.next")}
+              title={last ? (editing ? t("publish.saveChanges") : draft.scheduledAt ? t("adm.scheduleConfirm") : t("publish.submit")) : t("wiz.next")}
               icon={last ? "paper-plane-outline" : undefined}
               onPress={next}
               disabled={!canNext}
@@ -1090,4 +1145,9 @@ const styles = StyleSheet.create({
     backgroundColor: COLORS.white,
   },
   skip: { paddingHorizontal: 18 },
+  adminBox: { marginTop: 18, padding: 14, borderRadius: RADIUS.md, backgroundColor: COLORS.surface },
+  adminTitle: { fontSize: 13, fontWeight: "700", color: COLORS.muted, textTransform: "uppercase", letterSpacing: 0.5, marginBottom: 10 },
+  adminRow: { flexDirection: "row", alignItems: "flex-start", gap: 10 },
+  adminText: { fontSize: 15, fontWeight: "600", color: COLORS.ink },
+  adminSub: { fontSize: 12, color: COLORS.muted, marginTop: 2, lineHeight: 17 },
 });

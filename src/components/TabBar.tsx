@@ -22,15 +22,20 @@ const TABS: { key: TabKey; label: string; icon: IconName; iconActive: IconName }
   { key: "perfil", label: "tabs.profile", icon: "person-outline", iconActive: "person" },
 ];
 
+export type TabItem = { key: string; label: string; icon: IconName; iconActive: IconName };
+
 type Props = {
-  active: TabKey;
-  onChange: (tab: TabKey) => void;
+  active: string;
+  onChange: (tab: any) => void;
   showPanel: boolean;
+  // Otra barra (la del admin): reemplaza las pestañas de siempre. La de key "publicar" es el botón del medio.
+  items?: TabItem[];
+  badges?: Record<string, number>;
 };
 
 const SPRING = { damping: 18, stiffness: 220, mass: 0.8 };
 
-function TabIcon({ tab, active }: { tab: (typeof TABS)[number]; active: boolean }) {
+function TabIcon({ tab, active }: { tab: TabItem; active: boolean }) {
   const scale = useSharedValue(1);
   useEffect(() => {
     if (active) scale.value = withSequence(withTiming(0.82, { duration: 90 }), withSpring(1, { damping: 9, stiffness: 300 }));
@@ -45,12 +50,12 @@ function TabIcon({ tab, active }: { tab: (typeof TABS)[number]; active: boolean 
 
 // Barra de abajo: fondo translúcido con desenfoque (iOS), una píldora verde suave que
 // se desliza hasta la pestaña activa, el ícono "rebota" y el teléfono vibra al cambiar.
-export default function TabBar({ active, onChange, showPanel }: Props) {
+export default function TabBar({ active, onChange, showPanel, items, badges }: Props) {
   const { t } = useTranslation();
   const insets = useSafeAreaInsets();
   // Jugador: Inicio, Mercado, Explorar, Perfil. Quien recluta (agencia y staff que recluta):
   // Inicio, Mercado, Publicar búsqueda (botón del medio), Panel, Perfil. Buscar va arriba.
-  const tabs = TABS.filter((tab) => (showPanel ? tab.key !== "explorar" : tab.key !== "panel" && tab.key !== "publicar"));
+  const tabs: TabItem[] = items ?? TABS.filter((tab) => (showPanel ? tab.key !== "explorar" : tab.key !== "panel" && tab.key !== "publicar"));
   const [width, setWidth] = useState(0);
   const tabW = width / tabs.length;
   const found = tabs.findIndex((tab) => tab.key === active);
@@ -104,7 +109,14 @@ export default function TabBar({ active, onChange, showPanel }: Props) {
             accessibilityState={{ selected: isActive }}
             accessibilityLabel={t(tab.label)}
           >
-            <TabIcon tab={tab} active={isActive} />
+            <View>
+              <TabIcon tab={tab} active={isActive} />
+              {!!badges?.[tab.key] && (
+                <View style={styles.badge}>
+                  <Text style={styles.badgeText}>{badges[tab.key] > 99 ? "99+" : badges[tab.key]}</Text>
+                </View>
+              )}
+            </View>
             <Text style={[styles.label, isActive && styles.labelActive]}>{t(tab.label)}</Text>
           </Pressable>
         );
@@ -136,4 +148,6 @@ const styles = StyleSheet.create({
   tab: { flex: 1, alignItems: "center", gap: 2, paddingTop: 4 },
   label: { fontSize: 11, color: COLORS.subtle, fontWeight: "500" },
   labelActive: { color: COLORS.primaryDark, fontWeight: "600" },
+  badge: { position: "absolute", top: -4, right: -10, minWidth: 18, height: 18, borderRadius: 9, paddingHorizontal: 4, backgroundColor: COLORS.danger, alignItems: "center", justifyContent: "center" },
+  badgeText: { fontSize: 10, fontWeight: "800", color: COLORS.white },
 });

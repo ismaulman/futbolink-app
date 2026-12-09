@@ -8,6 +8,7 @@ import Text from "../components/AppText";
 import Avatar from "../components/Avatar";
 import Flag from "../components/Flag";
 import ScreenHeader from "../components/ScreenHeader";
+import ScheduleSheet from "../components/ScheduleSheet";
 import AdminRecruiterWizard from "./AdminRecruiterWizard";
 import { AdminMetrics, AdminSupport, AdminVerifications } from "./AdminExtraScreens";
 import { Offer } from "../data";
@@ -220,7 +221,7 @@ function QuickTile({ icon, label, count, alert, onPress }: { icon: Icon; label: 
 }
 
 // ============================================================ ofertas por aprobar
-function PendingOffers({ onOpenOffer, onOpenUser, onBack }: { onOpenOffer: (o: Offer) => void; onOpenUser: (id: string) => void; onBack: () => void }) {
+export function PendingOffers({ onOpenOffer, onOpenUser, onBack, onChanged, embedded }: { onOpenOffer: (o: Offer) => void; onOpenUser: (id: string) => void; onBack?: () => void; onChanged?: () => void; embedded?: boolean }) {
   const { t, i18n } = useTranslation();
   const a = (k: string, o?: Record<string, unknown>) => t(`adm.${k}`, o);
   const [jobs, setJobs] = useState<api.PendingJob[] | null>(null);
@@ -248,6 +249,29 @@ function PendingOffers({ onOpenOffer, onOpenUser, onBack }: { onOpenOffer: (o: O
     return () => clearTimeout(id);
   }, [notice]);
 
+  const [scheduling, setScheduling] = useState<api.PendingJob | null>(null);
+  const [schedErr, setSchedErr] = useState("");
+  const schedule = async (iso: string) => {
+    if (!scheduling) return;
+    const j = scheduling;
+    setBusy(j.offer.id);
+    setSchedErr("");
+    try {
+      await api.scheduleJob(j.offer.id, iso, tiers[j.offer.id] ?? j.tier);
+      feedback.success();
+      setExitDir((d) => ({ ...d, [j.offer.id]: "approve" }));
+      setJobs((cur) => cur?.filter((x) => x.offer.id !== j.offer.id) ?? cur);
+      setScheduling(null);
+      setNotice(a("scheduledFor", { when: new Date(iso).toLocaleString(i18n.language, { weekday: "short", day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" }) }));
+      onChanged?.();
+    } catch (e) {
+      haptic.warning();
+      setSchedErr((e as Error)?.message || a("error"));
+    } finally {
+      setBusy(null);
+    }
+  };
+
   const act = async (j: api.PendingJob, kind: "approve" | "reject") => {
     setBusy(j.offer.id);
     try {
@@ -257,6 +281,7 @@ function PendingOffers({ onOpenOffer, onOpenUser, onBack }: { onOpenOffer: (o: O
       setExitDir((d) => ({ ...d, [j.offer.id]: kind }));
       setJobs((cur) => cur?.filter((x) => x.offer.id !== j.offer.id) ?? cur);
       setNotice(kind === "approve" ? a("approved") : a("rejected"));
+      onChanged?.();
     } catch {
       haptic.warning();
       setNotice(a("error"));
@@ -277,7 +302,7 @@ function PendingOffers({ onOpenOffer, onOpenUser, onBack }: { onOpenOffer: (o: O
 
   return (
     <View style={styles.screen}>
-      <ScreenHeader title={a("offersTitle")} onBack={onBack} />
+      {!embedded && <ScreenHeader title={a("offersTitle")} onBack={onBack} />}
       <ScrollView
         contentContainerStyle={styles.content}
         showsVerticalScrollIndicator={false}
@@ -401,18 +426,27 @@ function PendingOffers({ onOpenOffer, onOpenUser, onBack }: { onOpenOffer: (o: O
               <Text style={[styles.small, { textAlign: "center", marginTop: 4 }]}>{a("tierHint")}</Text>
               <View style={styles.actions}>
                 <Button title={a("reject")} icon="close" variant="outline" size="md" disabled={busy === o.id} onPress={() => reject(j)} style={styles.flex} />
-                <Button title={a("approve")} icon="checkmark" size="md" loading={busy === o.id} onPress={() => act(j, "approve")} style={styles.flex} />
+                <Button title={a("schedule")} icon="time-outline" variant="soft" size="md" disabled={busy === o.id} onPress={() => (haptic.tap(), setSchedErr(""), setScheduling(j))} style={styles.flex} />
               </View>
+              <Button title={a("approveNow")} icon="checkmark" size="md" loading={busy === o.id} onPress={() => act(j, "approve")} style={{ marginTop: 8 }} />
             </Animated.View>
           );
         })}
       </ScrollView>
+      <ScheduleSheet
+        visible={!!scheduling}
+        title={scheduling?.offer.title ?? ""}
+        busy={!!scheduling && busy === scheduling.offer.id}
+        error={schedErr}
+        onClose={() => setScheduling(null)}
+        onConfirm={schedule}
+      />
     </View>
   );
 }
 
 // ============================================================ tareas de hoy del CRM
-function TodayTasks({ onBack }: { onBack: () => void }) {
+export function TodayTasks({ onBack }: { onBack?: () => void }) {
   const { t, i18n } = useTranslation();
   const a = (k: string, o?: Record<string, unknown>) => t(`adm.${k}`, o);
   const [data, setData] = useState<{ today: string; tasks: api.CrmTask[] } | null>(null);
