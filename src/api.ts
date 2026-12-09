@@ -326,6 +326,7 @@ function threadFromApi(t: any): Thread {
     negotiation: t.negotiation ?? null,
     expiresAt: t.expiresAt ?? null,
     requestId: t.requestId ?? null,
+    signing: t.signing ?? null,
     withId: cp.id ?? null,
   };
 }
@@ -997,6 +998,7 @@ export async function fetchRecruitCredits() {
     remaining: (c.balance ?? c.remaining ?? null) as number | null,
     monthly: (c.monthlyAllowance ?? e.capabilities?.monthlyCredits ?? null) as number | null,
     free: e.plan?.tier === "FREE",
+    tier: String(e.plan?.tier ?? "FREE").toLowerCase() as "free" | "basic" | "pro" | "match",
   };
 }
 
@@ -1151,4 +1153,28 @@ export async function respondThread(thread: { id: string; requestId?: string | n
 // Contraoferta: la oferta con las condiciones cambiadas y un mensaje opcional.
 export async function counterThread(id: string, offer: import("./proposal").ProposalOffer, message: string) {
   return request("POST", `/messages/threads/${encodeURIComponent(id)}/counter`, { offer, message: message || undefined });
+}
+
+// Prueba aceptada: marcar un papel como listo. Fichaje: confirmar, publicarlo o sumarlo a la trayectoria.
+export async function toggleChecklist(threadId: string, key: string, done: boolean) {
+  return request<any>("POST", `/messages/threads/${encodeURIComponent(threadId)}/checklist`, { key, done });
+}
+export async function signingAction(threadId: string, path: "signing" | "signing/publish" | "signing/trajectory", body: Record<string, unknown>) {
+  return request<any>("POST", `/messages/threads/${encodeURIComponent(threadId)}/${path}`, body);
+}
+
+// ---------------------------------------------------------------- configuración (como /configuracion de la web)
+export async function fetchNotificationPrefs(userId: string) {
+  const r = await request<any>("GET", `/user/${encodeURIComponent(userId)}`);
+  return {
+    emailNotifyJobMatches: r?.emailNotifyJobMatches !== false,
+    emailNotifyTalentAlerts: r?.emailNotifyTalentAlerts !== false,
+  };
+}
+export async function saveNotificationPrefs(userId: string, patch: Partial<{ emailNotifyJobMatches: boolean; emailNotifyTalentAlerts: boolean }>) {
+  return request("PATCH", `/user/${encodeURIComponent(userId)}/notification-preferences`, patch);
+}
+// Mail para crear una contraseña nueva (el mismo de "¿Olvidaste tu contraseña?").
+export async function requestPasswordReset(email: string) {
+  return request("POST", "/login/forgot-password", { email });
 }

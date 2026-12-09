@@ -1,6 +1,6 @@
 import { Ionicons } from "@expo/vector-icons";
 import { useState } from "react";
-import { Pressable, ScrollView, StyleSheet, Switch, View } from "react-native";
+import { Alert, Linking, Pressable, ScrollView, StyleSheet, Switch, View } from "react-native";
 import { feedback, haptic, hapticsEnabled, setHapticsEnabled, setSoundsEnabled, soundsEnabled } from "../ui/feedback";
 import { useTranslation } from "react-i18next";
 import Text from "../components/AppText";
@@ -19,7 +19,14 @@ type Props = {
   onOpenHelp: () => void;
   onLogout: () => void;
   onBack: () => void;
+  // Como la configuración de la web: avisos de ofertas solo para quien busca, alertas de talento solo para quien recluta.
+  showJobMatches?: boolean;
+  showTalentAlerts?: boolean;
+  onChangePassword?: () => Promise<void>; // con sesión real: mail para crear una contraseña nueva
+  live?: boolean;
 };
+
+const SUPPORT_WHATSAPP = "https://wa.me/393715851071";
 
 function ToggleRow({
   title,
@@ -79,11 +86,16 @@ export default function SettingsScreen({
   onOpenHelp,
   onLogout,
   onBack,
+  showJobMatches = true,
+  showTalentAlerts = true,
+  onChangePassword,
+  live,
 }: Props) {
   const { t } = useTranslation();
   const [sounds, setSounds] = useState(soundsEnabled());
   const [haptics, setHaptics] = useState(hapticsEnabled());
   const [confirmDelete, setConfirmDelete] = useState(false);
+  const [pwSent, setPwSent] = useState(false);
 
   return (
     <View style={styles.screen}>
@@ -107,19 +119,23 @@ export default function SettingsScreen({
           })}
         </View>
 
-        <Text style={styles.section}>{t("settings.notifications")}</Text>
-        <ToggleRow
-          title={t("settings.notifyJobs")}
-          description={t("settings.notifyJobsDesc")}
-          value={prefs.emailNotifyJobMatches}
-          onChange={(v) => onPrefsChange({ ...prefs, emailNotifyJobMatches: v })}
-        />
-        <ToggleRow
-          title={t("settings.notifyAlerts")}
-          description={t("settings.notifyAlertsDesc")}
-          value={prefs.emailNotifyTalentAlerts}
-          onChange={(v) => onPrefsChange({ ...prefs, emailNotifyTalentAlerts: v })}
-        />
+        {(showJobMatches || showTalentAlerts) && <Text style={styles.section}>{t("settings.notifications")}</Text>}
+        {showJobMatches && (
+          <ToggleRow
+            title={t("settings.notifyJobs")}
+            description={t("settings.notifyJobsDesc")}
+            value={prefs.emailNotifyJobMatches}
+            onChange={(v) => onPrefsChange({ ...prefs, emailNotifyJobMatches: v })}
+          />
+        )}
+        {showTalentAlerts && (
+          <ToggleRow
+            title={t("settings.notifyAlerts")}
+            description={t("settings.notifyAlertsDesc")}
+            value={prefs.emailNotifyTalentAlerts}
+            onChange={(v) => onPrefsChange({ ...prefs, emailNotifyTalentAlerts: v })}
+          />
+        )}
 
         <Text style={styles.section}>{t("settings.feel")}</Text>
         <ToggleRow
@@ -148,6 +164,23 @@ export default function SettingsScreen({
           <Text style={styles.rowDescription}>{t("auth.email")}</Text>
           <Text style={styles.rowTitle}>{email}</Text>
         </View>
+        {onChangePassword && (
+          <LinkRow
+            icon="key-outline"
+            label={t("settings.changePassword")}
+            detail={pwSent ? t("settings.passwordMailSent") : undefined}
+            onPress={() => {
+              if (pwSent) return;
+              onChangePassword()
+                .then(() => {
+                  setPwSent(true);
+                  feedback.success();
+                  Alert.alert(t("settings.changePassword"), t("settings.passwordMailText", { email }));
+                })
+                .catch((e: Error) => Alert.alert(t("api.errServer"), e.message));
+            }}
+          />
+        )}
         <LinkRow icon="ribbon-outline" label={t("plan.title")} onPress={onOpenPlan} />
         <LinkRow
           icon="shield-checkmark-outline"
@@ -156,6 +189,7 @@ export default function SettingsScreen({
           onPress={onOpenVerification}
         />
         <LinkRow icon="help-circle-outline" label={t("settings.help")} onPress={onOpenHelp} />
+        <LinkRow icon="logo-whatsapp" label={t("settings.whatsapp")} onPress={() => Linking.openURL(SUPPORT_WHATSAPP)} />
         <LinkRow icon="document-text-outline" label={t("settings.terms")} />
 
         <Pressable
@@ -172,12 +206,12 @@ export default function SettingsScreen({
           </Pressable>
         ) : (
           <View style={styles.deleteBox}>
-            <Text style={styles.deleteWarning}>{t("settings.deleteWarning")}</Text>
+            <Text style={styles.deleteWarning}>{live ? t("settings.deleteLive") : t("settings.deleteWarning")}</Text>
             <View style={styles.deleteActions}>
               <Pressable onPress={() => setConfirmDelete(false)} style={styles.cancel}>
                 <Text style={styles.cancelText}>{t("common.cancel")}</Text>
               </Pressable>
-              <Pressable onPress={onLogout} style={styles.confirm}>
+              <Pressable onPress={live ? () => Linking.openURL(SUPPORT_WHATSAPP) : onLogout} style={styles.confirm}>
                 <Text style={styles.confirmText}>{t("settings.deleteConfirm")}</Text>
               </Pressable>
             </View>

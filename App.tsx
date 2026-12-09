@@ -345,6 +345,7 @@ export default function App() {
               negotiation: meta.negotiation,
               expiresAt: meta.expiresAt,
               requestId: meta.requestId,
+              signing: meta.signing,
               withVerified: meta.withVerified,
               withId: meta.withId ?? th.withId,
             };
@@ -585,6 +586,12 @@ export default function App() {
     let alive = true;
     api.fetchSavedJobIds().then((ids) => alive && setSavedIds(ids)).catch(() => undefined);
     api.fetchVerification(session.userId).then((v) => alive && setVerification(v.status)).catch(() => undefined);
+    api.fetchNotificationPrefs(session.userId).then((p) => alive && setPrefs(p)).catch(() => undefined);
+    // Plan de reclutamiento real (agencia / staff): el mismo de la web.
+    if (user?.role !== "player")
+      api.fetchRecruitCredits().then((c) => {
+        if (alive && c && ["free", "basic", "pro", "match"].includes(c.tier)) setPlans((p) => ({ ...p, recruit: c.tier }));
+      });
     if (user?.role === "agency" || (user?.role === "staff" && (user.intent === "RECRUIT" || user.intent === "BOTH"))) {
       setMyOffers([]);
       setPublishedOffers([]);
@@ -937,6 +944,7 @@ export default function App() {
             accept ? "ACCEPTED" : "REJECTED",
           );
         }}
+        onReload={session ? () => syncThread(openThreadData.id, false) : undefined}
         onCounterOffer={
           session
             ? async (offer, message) => {
@@ -1375,7 +1383,7 @@ export default function App() {
       />
     );
   } else if (overlay === "plan") {
-    content = <PlanScreen role={user.role} plans={plans} onChange={setPlans} onBack={() => setOverlay("settings")} />;
+    content = <PlanScreen role={user.role} plans={plans} onChange={setPlans} live={!!session} onBack={() => setOverlay("settings")} />;
   } else if (overlay === "verification") {
     content = (
       <VerificationScreen
@@ -1400,7 +1408,20 @@ export default function App() {
       <SettingsScreen
         email={user.email}
         prefs={prefs}
-        onPrefsChange={setPrefs}
+        onPrefsChange={(next) => {
+          const prevPrefs = prefs;
+          setPrefs(next);
+          if (session) {
+            const patch: Partial<typeof next> = {};
+            if (next.emailNotifyJobMatches !== prevPrefs.emailNotifyJobMatches) patch.emailNotifyJobMatches = next.emailNotifyJobMatches;
+            if (next.emailNotifyTalentAlerts !== prevPrefs.emailNotifyTalentAlerts) patch.emailNotifyTalentAlerts = next.emailNotifyTalentAlerts;
+            api.saveNotificationPrefs(session.userId, patch).catch(() => setPrefs(prevPrefs));
+          }
+        }}
+        showJobMatches={user.role !== "agency"}
+        showTalentAlerts={user.role === "agency" || canRecruit}
+        onChangePassword={session ? () => api.requestPasswordReset(user.email).then(() => undefined) : undefined}
+        live={!!session}
         verification={verification}
         onOpenPlan={() => setOverlay("plan")}
         onOpenHelp={() => setOverlay("help")}
@@ -1432,7 +1453,6 @@ export default function App() {
         appStatuses={appStatuses}
         onOpenMyOffer={openOfferCandidates}
         onPublish={() => setOverlay("publish")}
-        onOpenTryouts={user.role !== "agency" ? () => setOverlay("tryouts") : undefined}
         onSearchPlayers={
           canRecruit
             ? () => {

@@ -18,6 +18,7 @@ type Props = {
   plans: Plans;
   onChange: (plans: Plans) => void;
   onBack: () => void;
+  live?: boolean; // con sesión real: sin el selector de prueba
 };
 
 const WEB_PLANS_URL = "https://futbolink.net/Subs";
@@ -41,7 +42,7 @@ function Capability({ label, allowed, needs }: { label: string; allowed: boolean
 
 // Mi plan: solo muestra el plan y lo que habilita. Contratar o cambiar de plan
 // se hace en la web (la app no vende ni muestra precios).
-export default function PlanScreen({ role, plans, onChange, onBack }: Props) {
+export default function PlanScreen({ role, plans, onChange, onBack, live }: Props) {
   const { t } = useTranslation();
   const showVisibility = role !== "agency";
   const showRecruit = role !== "player";
@@ -77,8 +78,8 @@ export default function PlanScreen({ role, plans, onChange, onBack }: Props) {
           <Text style={styles.webText}>{t("plan.manageWeb")}</Text>
         </Pressable>
 
-        <Text style={styles.testTitle}>{t("plan.test")}</Text>
-        {showVisibility && (
+        {!live && <Text style={styles.testTitle}>{t("plan.test")}</Text>}
+        {!live && showVisibility && (
           <View style={styles.chips}>
             {VISIBILITY_PLANS.map((p) => (
               <Pressable
@@ -91,7 +92,7 @@ export default function PlanScreen({ role, plans, onChange, onBack }: Props) {
             ))}
           </View>
         )}
-        {showRecruit && (
+        {!live && showRecruit && (
           <View style={styles.chips}>
             {RECRUIT_PLANS.map((p) => (
               <Pressable

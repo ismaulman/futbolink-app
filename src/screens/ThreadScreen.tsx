@@ -14,6 +14,7 @@ import { useTranslation } from "react-i18next";
 import Text from "../components/AppText";
 import ThreadAvatar from "../components/ThreadAvatar";
 import Animated, { FadeInDown, LinearTransition } from "react-native-reanimated";
+import AfterAccept from "../components/AfterAccept";
 import CounterOfferSheet from "../components/CounterOfferSheet";
 import ProposalCard from "../components/ProposalCard";
 import { ProposalOffer } from "../proposal";
@@ -29,11 +30,12 @@ type Props = {
   onSend: (text: string) => void;
   onRespond: (accept: boolean) => void | Promise<void>;
   onCounter: (text: string) => void;
+  onReload?: () => void; // recargar la conversación (después del fichaje, papeles…)
   // Con sesión real: contraoferta con las condiciones (como la web).
   onCounterOffer?: (offer: ProposalOffer, message: string) => Promise<void>;
 };
 
-export default function ThreadScreen({ thread, onBack, onSend, onRespond, onCounter, onCounterOffer }: Props) {
+export default function ThreadScreen({ thread, onBack, onSend, onRespond, onCounter, onCounterOffer, onReload }: Props) {
   const { t } = useTranslation();
   const [text, setText] = useState("");
   const [countering, setCountering] = useState(false);
@@ -125,6 +127,9 @@ export default function ThreadScreen({ thread, onBack, onSend, onRespond, onCoun
             </View>
           </Animated.View>
         ))}
+        {thread.status === "ACCEPTED" && onReload && (thread.signing || thread.offer?.type === "TRIAL") && (
+          <AfterAccept threadId={thread.id} offer={thread.offer} signing={thread.signing} iAmRecipient={thread.iAmRecipient} onChanged={onReload} />
+        )}
         {waiting && <Text style={styles.note}>{neg ? t("mp.waitingTurnHint") : t("messages.waiting")}</Text>}
         {canRespond && !!thread.offer && neg && !neg.canCounter && <Text style={styles.note}>{t("mp.finalOfferHint")}</Text>}
       </ScrollView>

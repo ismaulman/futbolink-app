@@ -2,7 +2,7 @@ import { Ionicons } from "@expo/vector-icons";
 import * as AppleAuthentication from "expo-apple-authentication";
 import Flag from "../components/Flag";
 import { ReactNode, useEffect, useRef, useState } from "react";
-import { Image, KeyboardAvoidingView, Platform, Pressable, ScrollView, StyleSheet, View, type TextInputInstance } from "react-native";
+import { Alert, Image, KeyboardAvoidingView, Platform, Pressable, ScrollView, StyleSheet, View, type TextInputInstance } from "react-native";
 import Animated, {
   Easing,
   FadeIn,
@@ -21,7 +21,7 @@ import { useTranslation } from "react-i18next";
 import Text from "../components/AppText";
 import { AGENCY_PUESTOS, ROLE_KEYS, Role, STAFF_PUESTOS, User } from "../data";
 import Recaptcha from "../components/Recaptcha";
-import { ApiError, Session, login as apiLogin } from "../api";
+import { ApiError, Session, login as apiLogin, requestPasswordReset } from "../api";
 import { WELCOME_CLUB_LOGOS, WELCOME_PHOTOS, WELCOME_SIGNINGS } from "../welcomeShowcase";
 import { COLORS, RADIUS, SHADOW } from "../theme";
 import Button from "../ui/Button";
@@ -374,7 +374,23 @@ export default function AuthScreen({ onSubmit }: Props) {
           returnKeyType="go"
           onSubmitEditing={login}
         />
-        <Text style={styles.forgot}>{t("auth.forgotPassword")}</Text>
+        <Pressable
+          onPress={() => {
+            // Igual que "¿Olvidaste tu contraseña?" de la web: llega un mail para crear una nueva.
+            const mail = email.trim();
+            if (!/^\S+@\S+\.\S+$/.test(mail)) {
+              Alert.alert(t("auth.forgotPassword"), t("settings.passwordNeedEmail"));
+              return;
+            }
+            requestPasswordReset(mail)
+              .then(() => Alert.alert(t("auth.forgotPassword"), t("settings.passwordMailText", { email: mail })))
+              .catch((e: Error) => Alert.alert(t("api.errServer"), e.message));
+          }}
+          hitSlop={6}
+          style={{ alignSelf: "flex-start" }}
+        >
+          <Text style={styles.forgot}>{t("auth.forgotPassword")}</Text>
+        </Pressable>
         {errorText}
         <Button title={busy ? t("api.signingIn") : t("auth.loginButton")} onPress={login} disabled={busy} style={styles.mt} />
         <Recaptcha visible={captcha} onToken={loginWithCaptcha} onCancel={() => setCaptcha(false)} />

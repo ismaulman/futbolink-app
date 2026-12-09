@@ -13,7 +13,7 @@ import { CLUBS, Club, LEAGUES, League, leagueById } from "../orgs";
 import { COLORS, FONT, RADIUS, SHADOW } from "../theme";
 import PressableScale from "../ui/PressableScale";
 
-export type ExploreSection = "leagues" | "clubs" | "signings" | "countries" | "news" | "tryouts" | "success";
+export type ExploreSection = "leagues" | "clubs" | "signings" | "countries" | "news" | "tryouts" | "success" | "guides";
 
 type Props = {
   onOpenSection: (s: ExploreSection) => void;
@@ -28,6 +28,7 @@ const TILES: { key: ExploreSection; icon: keyof typeof Ionicons.glyphMap }[] = [
   { key: "countries", icon: "earth-outline" },
   { key: "success", icon: "star-outline" },
   { key: "news", icon: "newspaper-outline" },
+  { key: "guides", icon: "book-outline" },
 ];
 
 const norm = (s: string) =>

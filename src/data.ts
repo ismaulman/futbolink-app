@@ -486,6 +486,7 @@ export type Thread = {
   negotiation?: import("./proposal").Negotiation | null;
   expiresAt?: string | null;
   requestId?: string | null; // si es una solicitud de representación
+  signing?: import("./proposal").Signing | null;
   withId?: string | null;
 };
 

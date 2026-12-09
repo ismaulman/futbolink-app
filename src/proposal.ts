@@ -37,6 +37,19 @@ export type ProposalOffer = {
   requirements: string;
   afterTrial?: AfterTrial | null;
   logistics?: TrialLogistics | null;
+  checklist?: Record<string, { sender: boolean; recipient: boolean }> | null; // prueba aceptada: papeles listos
+};
+
+// Después de aceptar: ¿se concretó el fichaje? (lo confirman las dos partes)
+export type Signing = {
+  stage: "TALKS" | "WAITING" | "SIGNED" | "FELL_THROUGH" | "DISPUTED";
+  mine: "YES" | "NO" | null;
+  other: "YES" | "NO" | null;
+  canAnswer: boolean;
+  signedAt: string | null;
+  publish: { mine: boolean | null; other: boolean | null };
+  canAddTrajectory?: boolean;
+  trajectoryAdded?: boolean;
 };
 
 export const TERM_KEYS = [

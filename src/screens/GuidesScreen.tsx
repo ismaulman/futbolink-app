@@ -1,6 +1,8 @@
 import { Ionicons } from "@expo/vector-icons";
-import { useState } from "react";
-import { Linking, Pressable, ScrollView, Share, StyleSheet, View } from "react-native";
+import { ComponentProps, useState } from "react";
+import { Linking, Modal, Pressable, ScrollView, Share, StyleSheet, View } from "react-native";
+import Animated, { FadeIn, FadeInDown } from "react-native-reanimated";
+import { GUIDE_IDS, GUIDE_LANGS, GUIDE_UI, GUIDES as ARTICLES, GuideId, GuideLang, guideUrl } from "../content/guides";
 import { useTranslation } from "react-i18next";
 import Text from "../components/AppText";
 import ScreenHeader from "../components/ScreenHeader";
@@ -53,11 +55,38 @@ export default function GuidesScreen({ onBack }: Props) {
     (g.videoLangs as string[]).includes(i18n.language) ? i18n.language : g.videoLangs.includes("en") ? "en" : g.videoLangs[0];
   const videoUrl = (g: Guide) => `${WEB}/tutoriales/${g.videoFile}-${videoLang(g)}-v.mp4`;
 
+  // Las guías escritas de la web (/es/guias, /it/guide…), en el idioma de la app.
+  const glang: GuideLang = (GUIDE_LANGS as string[]).includes(i18n.language) ? (i18n.language as GuideLang) : "es";
+  const ui = GUIDE_UI[glang];
+  const [reading, setReading] = useState<GuideId | null>(null);
+
   return (
     <View style={styles.screen}>
       <ScreenHeader title={t("guides.kicker")} onBack={onBack} />
       <ScrollView contentContainerStyle={styles.content} showsVerticalScrollIndicator={false}>
-        <Text style={styles.title}>{t("guides.title")}</Text>
+        <Text style={styles.title}>{ui.guides}</Text>
+        <Text style={styles.hint}>{ui.indexIntro}</Text>
+        {GUIDE_IDS.map((id, i) => {
+          const g = ARTICLES[id][glang];
+          return (
+            <Animated.View key={id} entering={FadeInDown.delay(i * 40).duration(240)}>
+              <Pressable onPress={() => setReading(id)} style={({ pressed }) => [styles.article, pressed && styles.dim]}>
+                <View style={styles.articleIcon}>
+                  <Ionicons name={ARTICLE_ICON[id]} size={22} color={COLORS.primaryDark} />
+                </View>
+                <View style={styles.flex}>
+                  <Text style={styles.cardTitle}>{g.h1}</Text>
+                  <Text style={styles.cardBody} numberOfLines={2}>
+                    {g.description}
+                  </Text>
+                  <Text style={styles.readLink}>{ui.read} →</Text>
+                </View>
+              </Pressable>
+            </Animated.View>
+          );
+        })}
+
+        <Text style={[styles.title, { marginTop: 28 }]}>{t("guides.title")}</Text>
         <Text style={styles.hint}>{t("guides.lead")}</Text>
 
         {GUIDES.map((g) => {
@@ -128,11 +157,101 @@ export default function GuidesScreen({ onBack }: Props) {
         })}
 
       </ScrollView>
+      <ArticleReader id={reading} lang={glang} onClose={() => setReading(null)} />
     </View>
   );
 }
 
+const ARTICLE_ICON: Record<GuideId, ComponentProps<typeof Ionicons>["name"]> = {
+  "work-in-football": "briefcase-outline",
+  "find-a-club": "shield-outline",
+  "physio-jobs": "medkit-outline",
+  "coach-jobs": "clipboard-outline",
+  "find-players": "search-outline",
+  "player-profile": "person-circle-outline",
+};
+
+// Lectura de una guía: intro, secciones, preguntas frecuentes y enlace a la web.
+function ArticleReader({ id, lang, onClose }: { id: GuideId | null; lang: GuideLang; onClose: () => void }) {
+  const [faqOpen, setFaqOpen] = useState<number | null>(0);
+  if (!id) return <Modal visible={false} />;
+  const g = ARTICLES[id][lang];
+  const ui = GUIDE_UI[lang];
+  return (
+    <Modal visible animationType="slide" presentationStyle="pageSheet" onRequestClose={onClose}>
+      <View style={styles.reader}>
+        <View style={styles.readerHead}>
+          <Pressable onPress={() => Share.share({ message: `${g.h1} ${guideUrl(lang, id)}` }).catch(() => {})} hitSlop={10} style={styles.round}>
+            <Ionicons name="share-outline" size={19} color={COLORS.ink} />
+          </Pressable>
+          <View style={styles.flex} />
+          <Pressable onPress={onClose} hitSlop={10} style={styles.round}>
+            <Ionicons name="close" size={20} color={COLORS.ink} />
+          </Pressable>
+        </View>
+        <ScrollView contentContainerStyle={styles.readerBody} showsVerticalScrollIndicator={false}>
+          <Animated.View entering={FadeIn}>
+            <Text style={styles.readerKicker}>{ui.guides}</Text>
+            <Text style={styles.readerTitle}>{g.h1}</Text>
+            <Text style={styles.readerIntro}>{g.intro}</Text>
+            {g.sections.map((sec) => (
+              <View key={sec.h2} style={styles.sec}>
+                <Text style={styles.secTitle}>{sec.h2}</Text>
+                {!!sec.p && <Text style={styles.secText}>{sec.p}</Text>}
+                {sec.items?.map((it) => (
+                  <View key={it} style={styles.bullet}>
+                    <View style={styles.dot} />
+                    <Text style={[styles.secText, styles.flex]}>{it}</Text>
+                  </View>
+                ))}
+              </View>
+            ))}
+            <Text style={styles.secTitle}>{ui.faq}</Text>
+            {g.faq.map((f, i) => (
+              <Pressable key={f.q} onPress={() => setFaqOpen(faqOpen === i ? null : i)} style={styles.faq}>
+                <View style={styles.faqHead}>
+                  <Text style={[styles.faqQ, styles.flex]}>{f.q}</Text>
+                  <Ionicons name={faqOpen === i ? "remove" : "add"} size={18} color={COLORS.primaryDark} />
+                </View>
+                {faqOpen === i && <Text style={styles.secText}>{f.a}</Text>}
+              </Pressable>
+            ))}
+            <View style={styles.ctaBox}>
+              <Text style={styles.ctaText}>{g.cta}</Text>
+            </View>
+            <Pressable onPress={() => Linking.openURL(guideUrl(lang, id)).catch(() => {})} style={({ pressed }) => [styles.secondary, pressed && styles.dim]}>
+              <Ionicons name="open-outline" size={15} color={COLORS.ink} />
+              <Text style={styles.secondaryText}>futbolink.net</Text>
+            </Pressable>
+          </Animated.View>
+        </ScrollView>
+      </View>
+    </Modal>
+  );
+}
+
+
 const styles = StyleSheet.create({
+  article: { flexDirection: "row", gap: 14, padding: 14, marginBottom: 10, borderRadius: RADIUS.md, backgroundColor: COLORS.white, borderWidth: 1, borderColor: COLORS.border },
+  articleIcon: { width: 44, height: 44, borderRadius: 12, backgroundColor: COLORS.primarySoft, alignItems: "center", justifyContent: "center" },
+  readLink: { fontSize: 13, fontWeight: "600", color: COLORS.primaryDark, marginTop: 6 },
+  reader: { flex: 1, backgroundColor: COLORS.white },
+  readerHead: { flexDirection: "row", alignItems: "center", padding: 16, paddingBottom: 4 },
+  round: { width: 38, height: 38, borderRadius: 19, backgroundColor: COLORS.surface, alignItems: "center", justifyContent: "center" },
+  readerBody: { padding: 22, paddingTop: 8, paddingBottom: 48 },
+  readerKicker: { fontSize: 12, fontWeight: "700", color: COLORS.primaryDark, textTransform: "uppercase", letterSpacing: 1 },
+  readerTitle: { fontSize: 26, lineHeight: 32, fontWeight: "700", color: COLORS.ink, marginTop: 6, letterSpacing: -0.5 },
+  readerIntro: { fontSize: 16, lineHeight: 24, color: COLORS.ink, marginTop: 14 },
+  sec: { marginTop: 22 },
+  secTitle: { fontSize: 18, fontWeight: "700", color: COLORS.ink, marginTop: 22, marginBottom: 8 },
+  secText: { fontSize: 15, lineHeight: 23, color: COLORS.ink },
+  bullet: { flexDirection: "row", gap: 10, marginTop: 8 },
+  dot: { width: 6, height: 6, borderRadius: 3, backgroundColor: COLORS.primary, marginTop: 9 },
+  faq: { paddingVertical: 12, borderBottomWidth: StyleSheet.hairlineWidth, borderBottomColor: COLORS.divider, gap: 6 },
+  faqHead: { flexDirection: "row", alignItems: "center", gap: 10 },
+  faqQ: { fontSize: 15, fontWeight: "600", color: COLORS.ink },
+  ctaBox: { marginTop: 24, padding: 16, borderRadius: RADIUS.md, backgroundColor: COLORS.primarySoft },
+  ctaText: { fontSize: 15, fontWeight: "600", color: COLORS.primaryDark, lineHeight: 22 },
   screen: { flex: 1, backgroundColor: COLORS.background },
   content: { padding: 16, paddingBottom: 40 },
   flex: { flex: 1 },

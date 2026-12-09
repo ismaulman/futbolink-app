@@ -2375,5 +2375,13 @@
   "mp.qpPlayersNotified": "I giocatori sono stati avvisati.",
   "mp.qpFix": "Completa quanto segnato in rosso.",
   "mp.qpQuota": "Ti restano {{n}} proposte questo mese.",
-  "mp.systemCounterSent": "Ha inviato una controfferta."
+  "mp.systemCounterSent": "Ha inviato una controfferta.",
+  "mp.youLabel": "Tu",
+  "settings.changePassword": "Cambia password",
+  "settings.passwordMailSent": "Email inviata",
+  "settings.passwordMailText": "Ti abbiamo inviato un'email a {{email}} con un link per creare una nuova password.",
+  "settings.passwordNeedEmail": "Scrivi la tua email qui sopra e tocca di nuovo. Ti inviamo un link per creare una nuova password.",
+  "settings.whatsapp": "Scrivici su WhatsApp",
+  "settings.deleteLive": "Per eliminare il tuo account e i tuoi dati scrivici su WhatsApp e lo facciamo noi.",
+  "hub.guides": "Guide"
 }
