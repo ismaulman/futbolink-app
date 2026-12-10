@@ -2455,3 +2455,64 @@ export function likeSigning(id: string) {
 export function viewSigning(id: string) {
   return request<any>("POST", `/fichajes/${encodeURIComponent(id)}/view`).catch(() => undefined);
 }
+
+// ---------------------------------------------------------------- configuración (como futbolink.net/configuracion)
+export type MySub = { id: string; family: "visibility" | "recruit"; plan: string; cancelAtPeriodEnd: boolean; currentPeriodEnd: string | null; interval?: "month" | "year" | null };
+export async function fetchMySubscriptions(): Promise<{ enabled: boolean; subs: MySub[] }> {
+  const r = await request<any>("GET", "/payments/subscription/mine").catch(() => null);
+  return { enabled: !!r?.enabled, subs: Array.isArray(r?.subscriptions) ? r.subscriptions : [] };
+}
+export async function fetchPlayerSubscription(userId: string): Promise<{ type: string; active: boolean; expiresAt: string | null } | null> {
+  const r = await request<any>("GET", `/user/${encodeURIComponent(userId)}/subscription`).catch(() => null);
+  if (!r) return null;
+  return { type: String(r.subscriptionType ?? "Amateur"), active: !!r.isActive, expiresAt: r.expiresAt ?? null };
+}
+export async function subscriptionAction(path: "cancel-at-period-end" | "resume"): Promise<MySub[]> {
+  const r = await request<any>("POST", `/payments/subscription/${path}`);
+  return Array.isArray(r?.subscriptions) ? r.subscriptions : [];
+}
+export function sendCancellationReason(reason: string, detail?: string) {
+  return request("POST", "/growth/cancellation-reason", { reason, detail: reason === "OTHER" ? detail : undefined }).catch(() => undefined);
+}
+export async function billingPortalUrl(): Promise<string> {
+  const r = await request<any>("POST", "/payments/billing-portal").catch(() => null);
+  return r?.url || "https://billing.stripe.com/p/login/28E00j1FVcrleEBayigbm00";
+}
+export async function fetchIntent(): Promise<{ isStaff: boolean; intent: string }> {
+  const s = await request<any>("GET", "/user/onboarding-status").catch(() => null);
+  return { isStaff: !!s?.isStaff, intent: s?.intent ?? "" };
+}
+export function saveIntent(intent: string) {
+  return request("PUT", "/user/search-intent", { intent });
+}
+export async function fetchSearchVisibility(userId: string): Promise<boolean> {
+  const u = await request<any>("GET", `/user/${encodeURIComponent(userId)}`).catch(() => null);
+  return u?.showInSearchEngines !== false;
+}
+export function saveSearchVisibility(userId: string, on: boolean) {
+  return request("PATCH", `/user/${encodeURIComponent(userId)}/notification-preferences`, { showInSearchEngines: on });
+}
+export type TalentAlertRow = { id: string; source: "JOB" | "SEARCH"; title: string; profileKind: "PLAYER" | "STAFF"; active: boolean; createdAt: string };
+export async function fetchTalentAlerts(): Promise<TalentAlertRow[]> {
+  const r = await request<any>("GET", "/talent-alerts").catch(() => []);
+  return Array.isArray(r) ? r : [];
+}
+export function deleteTalentAlert(id: string) {
+  return request("DELETE", `/talent-alerts/${encodeURIComponent(id)}`);
+}
+export async function fetchDeletionInfo(): Promise<{ email: string; hasPassword: boolean; isAdmin: boolean; activeSubscription: boolean } | null> {
+  return request<any>("GET", "/account/deletion-info").catch(() => null);
+}
+export function deleteAccount(body: { password?: string; confirmation?: string; reason?: string; feedback?: string }) {
+  return request("POST", "/account/delete", body);
+}
+
+// Plan de visibilidad del jugador: el valor interno de la web no es el nombre que se ve
+// (Amateur = Gratis, Semiprofesional = Amateur, Profesional = Semiprofesional, Elite = Profesional).
+export function visibilityFromTier(tier?: string | null): "free" | "amateur" | "semiprofesional" | "profesional" {
+  const v = String(tier ?? "").trim().toLowerCase().replace(/[\s_-]+/g, "");
+  if (v === "semiprofesional" || v === "semiprofessional") return "amateur";
+  if (v === "profesional" || v === "professional") return "semiprofesional";
+  if (v === "elite") return "profesional";
+  return "free";
+}

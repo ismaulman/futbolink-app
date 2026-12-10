@@ -9,6 +9,7 @@ import { NotificationPrefs, VerificationStatus } from "../data";
 import { analyticsAllowed, analyticsOn, setAnalyticsAllowed } from "../analytics";
 import i18n, { LANGUAGES } from "../i18n";
 import { COLORS, RADIUS } from "../theme";
+import { DeleteAccountButton, IntentSection, MyPlanSection, SearchVisibilityRow, TalentAlertsList } from "../components/AccountLive";
 
 type Props = {
   email: string;
@@ -25,6 +26,11 @@ type Props = {
   showTalentAlerts?: boolean;
   onChangePassword?: () => Promise<void>; // con sesión real: mail para crear una contraseña nueva
   live?: boolean;
+  // Con cuenta real: Mi plan, qué busco, Google, alertas y borrar cuenta de verdad (como la web).
+  userId?: string;
+  role?: "player" | "staff" | "agency";
+  isAdmin?: boolean;
+  onDeleted?: () => void;
 };
 
 const SUPPORT_WHATSAPP = "https://wa.me/393715851071";
@@ -91,7 +97,12 @@ export default function SettingsScreen({
   showTalentAlerts = true,
   onChangePassword,
   live,
+  userId,
+  role = "player",
+  isAdmin,
+  onDeleted,
 }: Props) {
+  const real = !!live && !!userId;
   const { t } = useTranslation();
   const [sounds, setSounds] = useState(soundsEnabled());
   const [haptics, setHaptics] = useState(hapticsEnabled());
@@ -121,6 +132,9 @@ export default function SettingsScreen({
           })}
         </View>
 
+        {real && <MyPlanSection userId={userId!} role={role} onOpenPlans={onOpenPlan} />}
+        {real && role === "staff" && <IntentSection />}
+
         {(showJobMatches || showTalentAlerts) && <Text style={styles.section}>{t("settings.notifications")}</Text>}
         {showJobMatches && (
           <ToggleRow
@@ -138,10 +152,12 @@ export default function SettingsScreen({
             onChange={(v) => onPrefsChange({ ...prefs, emailNotifyTalentAlerts: v })}
           />
         )}
+        {real && showTalentAlerts && <TalentAlertsList />}
 
+        {(analyticsOn() || real) && <Text style={styles.section}>{t("settings.privacy")}</Text>}
+        {real && <SearchVisibilityRow userId={userId!} />}
         {analyticsOn() && (
           <>
-            <Text style={styles.section}>{t("settings.privacy")}</Text>
             <ToggleRow
               title={t("settings.usageData")}
               description={t("settings.usageDataDesc")}
@@ -217,7 +233,9 @@ export default function SettingsScreen({
           <Text style={styles.linkText}>{t("profile.logout")}</Text>
         </Pressable>
 
-        {!confirmDelete ? (
+        {real ? (
+          !isAdmin && <DeleteAccountButton onDeleted={onDeleted ?? onLogout} onOpenPlan={onOpenPlan} />
+        ) : !confirmDelete ? (
           <Pressable onPress={() => setConfirmDelete(true)} style={styles.deleteLink}>
             <Text style={styles.deleteText}>{t("settings.deleteAccount")}</Text>
           </Pressable>

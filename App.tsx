@@ -823,7 +823,7 @@ export default function App() {
                 const sub = String(live.raw?.subscriptionType ?? "Amateur").toLowerCase();
                 setPlans((p) => ({
                   ...p,
-                  visibility: sub.startsWith("semi") ? "semiprofesional" : sub.startsWith("pro") || sub.startsWith("elite") ? "profesional" : "free",
+                  visibility: api.visibilityFromTier(sub),
                 }));
                 if (live.raw?.trajectoryVerifiedAt) setVerification("verified");
                 // Perfil real: se arranca vacío y se completa con lo que tiene en la web.
@@ -1686,6 +1686,13 @@ export default function App() {
         onOpenVerification={() => setOverlay("verification")}
         onLogout={logout}
         onBack={() => setOverlay(null)}
+        userId={session?.userId}
+        role={user.role as "player" | "staff" | "agency"}
+        isAdmin={!!user.admin}
+        onDeleted={() => {
+          track("account_deleted");
+          logout();
+        }}
       />
     );
   } else if (tab === "inicio") {
