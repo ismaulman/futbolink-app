@@ -100,10 +100,20 @@
           "color": "#16a34a"
         }
       ],
-      "expo-updates"
+      "expo-updates",
+      "expo-web-browser",
+      [
+        "expo-audio",
+        {
+          "microphonePermission": "FutboLink usa el micrófono para que puedas dictar tu búsqueda y la IA la arme."
+        }
+      ]
     ],
     "extra": {
-      "posthogKey": "phc_pmiMJ7VxCVP6MCkoYvv7bzcrwKEgVesx5abaXdJhaP8q"
+      "posthogKey": "phc_pmiMJ7VxCVP6MCkoYvv7bzcrwKEgVesx5abaXdJhaP8q",
+      "googleWebClientId": "",
+      "googleIosClientId": "",
+      "googleAndroidClientId": ""
     },
     "scheme": "futbolink",
     "runtimeVersion": {

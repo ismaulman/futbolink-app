@@ -1,6 +1,7 @@
 import { trackRequest } from "./analytics";
 import i18n from "./i18n";
 import { isOnline, reportServer } from "./net";
+import { Platform } from "react-native";
 // Conexión con el servidor de FutboLink (la misma API que usa futbolink.net).
 // La app no toca la base de datos: le pide las cosas al servidor como la web.
 import type { OfferDraft } from "./offerDraft";
@@ -110,6 +111,59 @@ export type Session = { token: string; userId: string; user: User; profile: Part
 
 export async function login(email: string, password: string, captchaToken: string): Promise<Session> {
   const { token: jwt } = await request<{ token: string }>("POST", "/login", { email: email.trim(), password, captchaToken });
+  return sessionFromToken(jwt);
+}
+
+// Continuar con Google (igual que la web): si el mail ya tiene cuenta entra;
+// si no, el servidor devuelve un signupToken para terminar el alta eligiendo el rol.
+export type GoogleStart =
+  | { kind: "session"; session: Session }
+  | { kind: "signup"; signupToken: string; email: string; name: string };
+
+export async function googleLogin(credential: string): Promise<GoogleStart> {
+  const r = await request<any>("POST", "/login/google", { credential });
+  if (r?.needsSignup) return { kind: "signup", signupToken: r.signupToken, email: r.email ?? "", name: r.name ?? "" };
+  return { kind: "session", session: await sessionFromToken(r.token) };
+}
+
+export async function googleComplete(signupToken: string, category: "PLAYER" | "STAFF" | "AGENCY", puesto: string): Promise<Session> {
+  const r = await request<{ token: string }>("POST", "/login/google/complete", {
+    signupToken,
+    role: category === "AGENCY" ? "AGENCY" : "PLAYER",
+    puesto: puesto.trim(),
+    termsAccepted: true,
+  });
+  return sessionFromToken(r.token);
+}
+
+// Denunciar una conversación (llega al equipo de FutboLink, como en la web).
+export async function reportThread(threadId: string, reason: string) {
+  await request("POST", `/messages/threads/${threadId}/report`, { reason: reason.slice(0, 500) || undefined });
+}
+
+// Audio → texto (Whisper en el servidor), después se arma con extractJob como en la web.
+export async function transcribeAudio(uri: string): Promise<string> {
+  const name = uri.split("/").pop() || "audio.m4a";
+  const ext = (name.split(".").pop() || "m4a").toLowerCase();
+  const type = ext === "webm" ? "audio/webm" : ext === "wav" ? "audio/wav" : ext === "mp3" ? "audio/mpeg" : "audio/mp4";
+  const form = new FormData();
+  if (Platform.OS === "web") {
+    const blob = await (await fetch(uri)).blob();
+    form.append("file", blob, name.includes(".") ? name : "audio.webm");
+  } else {
+    form.append("file", { uri, name: name.includes(".") ? name : "audio.m4a", type } as any);
+  }
+  const res = await fetch(`${API_URL}/jobs/transcribe`, {
+    method: "POST",
+    headers: token ? { Authorization: `Bearer ${token}` } : undefined,
+    body: form,
+  });
+  const data = await res.json().catch(() => null);
+  if (!res.ok) throw new ApiError(res.status, (Array.isArray(data?.message) ? data.message[0] : data?.message) || `transcribe ${res.status}`);
+  return String(data?.text ?? "").trim();
+}
+
+async function sessionFromToken(jwt: string): Promise<Session> {
   setToken(jwt);
   const payload = decodeJwt(jwt);
   const raw = await request<any>("GET", `/user/${payload.id}`);

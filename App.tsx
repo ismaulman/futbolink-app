@@ -7,7 +7,7 @@ import {
 } from "@expo-google-fonts/inter";
 import { StatusBar } from "expo-status-bar";
 import { useTranslation } from "react-i18next";
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import Celebration, { CelebrationData } from "./src/components/Celebration";
 import { ActivityIndicator, Alert, BackHandler, Linking, PanResponder, StyleSheet, View } from "react-native";
 import Text from "./src/components/AppText";
@@ -58,6 +58,7 @@ import AuthScreen from "./src/screens/AuthScreen";
 import EditProfileScreen from "./src/screens/EditProfileScreen";
 import MessagesScreen from "./src/screens/MessagesScreen";
 import ThreadScreen from "./src/screens/ThreadScreen";
+import { isBlocked, onBlockedChange } from "./src/blocked";
 import BuscarScreen from "./src/screens/BuscarScreen";
 import CandidatesScreen from "./src/screens/CandidatesScreen";
 import FoldersScreen from "./src/screens/FoldersScreen";
@@ -193,6 +194,10 @@ export default function App() {
   const [agencyApps, setAgencyApps] = useState<AgencyApplication[]>([]);
   const [folders, setFolders] = useState<Folder[]>(INITIAL_FOLDERS);
   const [threads, setThreads] = useState<Thread[]>(MOCK_THREADS);
+  // Conversaciones de usuarios bloqueados: no se muestran ni cuentan como no leídas.
+  const [blockTick, setBlockTick] = useState(0);
+  useEffect(() => onBlockedChange(() => setBlockTick((n) => n + 1)), []);
+  const visibleThreads = useMemo(() => threads.filter((th) => !isBlocked(th.withId)), [threads, blockTick]);
   const [openThreadId, setOpenThreadId] = useState<string | null>(null);
   const [profile, setProfile] = useState<Profile>(INITIAL_PROFILE);
   const profileRef = useRef(profile);
@@ -1281,6 +1286,8 @@ export default function App() {
           );
         }}
         onReload={session ? () => syncThread(openThreadData.id, false) : undefined}
+        live={!!session}
+        onBlocked={() => setOpenThreadId(null)}
         onCounterOffer={
           session
             ? async (offer, message) => {
@@ -1295,7 +1302,7 @@ export default function App() {
   } else if (overlay === "messages") {
     content = (
       <MessagesScreen
-        threads={threads}
+        threads={visibleThreads}
         onOpen={openThread}
         onBack={() => setOverlay(null)}
       />
@@ -2131,7 +2138,7 @@ export default function App() {
                 setSelectedPlayer(null);
                 setOverlay("messages");
               }}
-              unreadCount={threads.filter((th) => th.unread).length}
+              unreadCount={visibleThreads.filter((th) => th.unread).length}
               onNotifications={() => {
                 setSelectedOffer(null);
                 setSelectedPlayer(null);

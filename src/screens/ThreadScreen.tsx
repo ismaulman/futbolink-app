@@ -19,6 +19,9 @@ import CounterOfferSheet from "../components/CounterOfferSheet";
 import ProposalCard from "../components/ProposalCard";
 import { ProposalOffer } from "../proposal";
 import ScreenHeader from "../components/ScreenHeader";
+import SafetySheet from "../components/SafetySheet";
+import { isBlocked, unblockUser } from "../blocked";
+import { haptic } from "../ui/feedback";
 import { Thread } from "../data";
 import { timeAgo } from "../i18n/format";
 import { COLORS, FONT, RADIUS } from "../theme";
@@ -33,9 +36,14 @@ type Props = {
   onReload?: () => void; // recargar la conversación (después del fichaje, papeles…)
   // Con sesión real: contraoferta con las condiciones (como la web).
   onCounterOffer?: (offer: ProposalOffer, message: string) => Promise<void>;
+  live?: boolean; // sesión real: la denuncia va por el servidor
+  onBlocked?: () => void; // al bloquear, se vuelve a la lista
 };
 
-export default function ThreadScreen({ thread, onBack, onSend, onRespond, onCounter, onCounterOffer, onReload }: Props) {
+export default function ThreadScreen({ thread, onBack, onSend, onRespond, onCounter, onCounterOffer, onReload, live, onBlocked }: Props) {
+  const [safety, setSafety] = useState(false);
+  const [blocked, setBlocked] = useState(() => isBlocked(thread.withId));
+  const canModerate = thread.kind !== "SYSTEM" && !thread.withPlatform;
   const { t } = useTranslation();
   const [text, setText] = useState("");
   const [countering, setCountering] = useState(false);
@@ -79,7 +87,17 @@ export default function ThreadScreen({ thread, onBack, onSend, onRespond, onCoun
       style={styles.screen}
       behavior={Platform.OS === "ios" ? "padding" : undefined}
     >
-      <ScreenHeader title={thread.withName} onBack={onBack} />
+      <ScreenHeader
+        title={thread.withName}
+        onBack={onBack}
+        right={
+          canModerate ? (
+            <Pressable onPress={() => (haptic.tap(), setSafety(true))} hitSlop={10} accessibilityLabel={t("safety.more")}>
+              <Ionicons name="ellipsis-horizontal" size={22} color={COLORS.ink} />
+            </Pressable>
+          ) : undefined
+        }
+      />
       <View style={styles.who}>
         <ThreadAvatar name={thread.withName} uri={thread.withImg} platform={thread.withPlatform || thread.kind === "SYSTEM"} size={40} />
         <Text style={styles.whoName} numberOfLines={1}>
@@ -160,7 +178,21 @@ export default function ThreadScreen({ thread, onBack, onSend, onRespond, onCoun
         <Text style={[styles.note, styles.closed]}>{t("messages.closed")}</Text>
       )}
 
-      {showComposer && (
+      {blocked ? (
+        <View style={styles.blockedBar}>
+          <Ionicons name="ban-outline" size={18} color={COLORS.muted} />
+          <Text style={styles.blockedText}>{t("safety.blockedThread", { name: thread.withName })}</Text>
+          <Pressable
+            onPress={() => {
+              if (thread.withId) unblockUser(thread.withId);
+              setBlocked(false);
+            }}
+            hitSlop={8}
+          >
+            <Text style={styles.unblock}>{t("safety.unblock")}</Text>
+          </Pressable>
+        </View>
+      ) : showComposer && (
         <View style={styles.composer}>
           <TextInput
             value={text}
@@ -191,11 +223,28 @@ export default function ThreadScreen({ thread, onBack, onSend, onRespond, onCoun
           }}
         />
       )}
+      {canModerate && (
+        <SafetySheet
+          open={safety}
+          onClose={() => {
+            setSafety(false);
+            if (isBlocked(thread.withId)) onBlocked?.();
+          }}
+          name={thread.withName}
+          userId={thread.withId}
+          threadId={thread.iAmRecipient ? thread.id : null}
+          live={live}
+          onBlockedChange={setBlocked}
+        />
+      )}
     </KeyboardAvoidingView>
   );
 }
 
 const styles = StyleSheet.create({
+  blockedBar: { flexDirection: "row", alignItems: "center", gap: 8, paddingHorizontal: 16, paddingVertical: 14, borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: COLORS.border, backgroundColor: COLORS.surface },
+  blockedText: { flex: 1, fontSize: 13, color: COLORS.muted },
+  unblock: { fontSize: 13, fontWeight: "800", color: COLORS.primaryDark },
   who: { flexDirection: "row", alignItems: "center", gap: 10, paddingHorizontal: 16, paddingBottom: 10 },
   whoName: { flexShrink: 1, fontSize: 16, fontWeight: "700", color: COLORS.ink },
   screen: { flex: 1 },

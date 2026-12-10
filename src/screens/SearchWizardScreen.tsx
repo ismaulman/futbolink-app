@@ -10,6 +10,7 @@ import Text from "../components/AppText";
 import Crest from "../components/Crest";
 import Flag from "../components/Flag";
 import ScheduleSheet from "../components/ScheduleSheet";
+import VoiceRecorder from "../components/VoiceRecorder";
 import { CONTINENT_SHAPES } from "../continentShapes";
 import { countryCode } from "../flags";
 import { tc } from "../i18n";
@@ -337,9 +338,14 @@ export default function SearchWizardScreen({ onPublish, onBack, initial, seed, r
                 maxLength={8000}
                 style={[styles.input, styles.textarea]}
               />
-              <Text style={[styles.muted, { marginTop: 6 }]}>
-                <Ionicons name="mic-outline" size={12} color={COLORS.muted} /> {t("pw.dictateHint")}
-              </Text>
+              <View style={{ marginTop: 10 }}>
+                <VoiceRecorder
+                  live={!!live}
+                  disabled={aiBusy}
+                  onError={setAiErr}
+                  onText={(txt) => setAiText((cur) => [cur.trim(), txt].filter(Boolean).join(cur.trim() ? "\n" : "").slice(0, 8000))}
+                />
+              </View>
               {!!aiErr && <Text style={styles.error}>{aiErr}</Text>}
               <Button title={aiBusy ? g("Building") : g("AiBuild")} icon="sparkles-outline" onPress={buildWithAi} loading={aiBusy} disabled={aiText.trim().length < 8} style={{ marginTop: 12 }} />
             </Animated.View>

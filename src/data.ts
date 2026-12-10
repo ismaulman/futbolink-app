@@ -496,6 +496,7 @@ export type Thread = {
 export const MOCK_THREADS: Thread[] = [
   {
     id: "t1",
+    withId: "demo-bari-nord",
     kind: "PROPOSAL",
     subject: "Propuesta: Delantero Centro – Eccellenza",
     withName: "ASD Bari Nord",

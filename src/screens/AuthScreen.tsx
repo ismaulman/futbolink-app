@@ -21,6 +21,7 @@ import { useTranslation } from "react-i18next";
 import Text from "../components/AppText";
 import { AGENCY_PUESTOS, ROLE_KEYS, Role, STAFF_PUESTOS, User } from "../data";
 import Recaptcha from "../components/Recaptcha";
+import { GoogleAuthButton, GoogleSignup, GoogleSignupSheet, googleReady } from "../components/GoogleSignIn";
 import { ApiError, Session, login as apiLogin, requestPasswordReset } from "../api";
 import { WELCOME_CLUB_LOGOS, WELCOME_PHOTOS, WELCOME_SIGNINGS } from "../welcomeShowcase";
 import { COLORS, RADIUS, SHADOW } from "../theme";
@@ -180,8 +181,12 @@ export default function AuthScreen({ onSubmit }: Props) {
     }
   };
 
-  // Google necesita las credenciales de la plataforma; mientras tanto, entra de prueba.
-  const signInGoogle = () => enter({ name: t("auth.defaultUser"), email: "", role: "player" });
+  // Google: real cuando la app tiene sus credenciales (app publicada); si no, se avisa sin inventar nada.
+  const [gSignup, setGSignup] = useState<GoogleSignup | null>(null);
+  const googleSoon = () => {
+    haptic.tap();
+    Alert.alert(t("gsi.soonTitle"), t("gsi.soonText"));
+  };
 
   // Inicio de sesión real contra el servidor de FutboLink (pide el captcha como la web).
   const login = () => {
@@ -258,7 +263,24 @@ export default function AuthScreen({ onSubmit }: Props) {
   const SocialButtons = (
     <View style={styles.social}>
       {appleOk && <Button variant="dark" title={t("auth.apple")} icon="logo-apple" onPress={signInApple} />}
-      <Button variant="outline" title={t("auth.google")} leading={<GoogleMark />} onPress={signInGoogle} />
+      {googleReady ? (
+        <GoogleAuthButton
+          onSession={(sess) => enter(sess.user, false, sess)}
+          onSignup={setGSignup}
+          onError={(m) => m && fail(m)}
+          render={(press, gBusy) => <Button variant="outline" title={t("auth.google")} leading={<GoogleMark />} onPress={press} loading={gBusy} />}
+        />
+      ) : (
+        <Button variant="outline" title={t("auth.google")} leading={<GoogleMark />} onPress={googleSoon} />
+      )}
+      <GoogleSignupSheet
+        data={gSignup}
+        onClose={() => setGSignup(null)}
+        onDone={(sess) => {
+          setGSignup(null);
+          enter(sess.user, true, sess);
+        }}
+      />
     </View>
   );
 

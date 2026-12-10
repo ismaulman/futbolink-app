@@ -13,6 +13,7 @@ import { abbrOf } from "../components/PositionField";
 import PositionPitch from "../components/PositionPitch";
 import PhotoViewer from "../components/PhotoViewer";
 import ScreenHeader from "../components/ScreenHeader";
+import SafetySheet from "../components/SafetySheet";
 import VideoList from "../components/VideoList";
 import { Folder, Player, Role } from "../data";
 import { tc } from "../i18n";
@@ -176,6 +177,7 @@ export default function PlayerProfileScreen({
       <Ionicons name="share-outline" size={22} color={COLORS.ink} />
     </Pressable>
   ) : null;
+  const [safety, setSafety] = useState(false);
   const [tab, setTab] = useState<Tab>("info");
   const [sel, setSel] = useState<number | "ALL">("ALL");
   // El Futbolista no recluta: solo los ofertantes envían propuestas.
@@ -277,6 +279,9 @@ export default function PlayerProfileScreen({
               {shareBtn}
               <Pressable onPress={onToggleSave} hitSlop={10} accessibilityLabel={saved ? t("player.unsave") : t("player.save")}>
                 <BookmarkIcon filled={saved} size={23} />
+              </Pressable>
+              <Pressable onPress={() => (haptic.tap(), setSafety(true))} hitSlop={10} accessibilityLabel={t("safety.more")}>
+                <Ionicons name="ellipsis-horizontal" size={22} color={COLORS.ink} />
               </Pressable>
             </View>
           )
@@ -658,6 +663,7 @@ export default function PlayerProfileScreen({
           </Pressable>
         </View>
       )}
+      {!isOwn && <SafetySheet open={safety} onClose={() => setSafety(false)} name={v.name} userId={linkId} />}
     </View>
   );
 }

@@ -1,5 +1,7 @@
 import { Ionicons } from "@expo/vector-icons";
-import { useState } from "react";
+import { useEffect, useState } from "react";
+import * as WebBrowser from "expo-web-browser";
+import { blockedUsers, onBlockedChange, unblockUser } from "../blocked";
 import { Alert, Linking, Pressable, ScrollView, StyleSheet, Switch, View } from "react-native";
 import { feedback, haptic, hapticsEnabled, setHapticsEnabled, setSoundsEnabled, soundsEnabled } from "../ui/feedback";
 import { useTranslation } from "react-i18next";
@@ -80,6 +82,43 @@ function LinkRow({
       {detail ? <Text style={styles.rowDescription}>{detail}</Text> : null}
       <Ionicons name="chevron-forward" size={18} color={COLORS.subtle} />
     </Pressable>
+  );
+}
+
+// Páginas legales de la web (las mismas que pide Apple/Google): se abren dentro de la app.
+function openLegal(path: string) {
+  const url = `https://futbolink.net/${path}`;
+  WebBrowser.openBrowserAsync(url, { presentationStyle: WebBrowser.WebBrowserPresentationStyle.PAGE_SHEET }).catch(() => Linking.openURL(url).catch(() => undefined));
+}
+
+// Usuarios bloqueados: ver y desbloquear.
+function BlockedRow() {
+  const { t } = useTranslation();
+  const [open, setOpen] = useState(false);
+  const [list, setList] = useState(blockedUsers());
+  useEffect(() => onBlockedChange(() => setList([...blockedUsers()])), []);
+  return (
+    <>
+      <LinkRow icon="ban-outline" label={t("safety.blockedList")} detail={list.length ? String(list.length) : undefined} onPress={() => setOpen((o) => !o)} />
+      {open && (
+        <View style={styles.blockedBox}>
+          {list.length === 0 ? (
+            <Text style={styles.rowDescription}>{t("safety.blockedEmpty")}</Text>
+          ) : (
+            list.map((b) => (
+              <View key={b.id} style={styles.blockedItem}>
+                <Text style={[styles.rowTitle, { flex: 1 }]} numberOfLines={1}>
+                  {b.name}
+                </Text>
+                <Pressable onPress={() => (feedback.toggled(), unblockUser(b.id))} hitSlop={8}>
+                  <Text style={styles.unblock}>{t("safety.unblock")}</Text>
+                </Pressable>
+              </View>
+            ))
+          )}
+        </View>
+      )}
+    </>
   );
 }
 
@@ -223,7 +262,10 @@ export default function SettingsScreen({
         />
         <LinkRow icon="help-circle-outline" label={t("settings.help")} onPress={onOpenHelp} />
         <LinkRow icon="logo-whatsapp" label={t("settings.whatsapp")} onPress={() => Linking.openURL(SUPPORT_WHATSAPP)} />
-        <LinkRow icon="document-text-outline" label={t("settings.terms")} />
+        <BlockedRow />
+        <LinkRow icon="document-text-outline" label={t("settings.terms")} onPress={() => openLegal("terminos-y-condiciones")} />
+        <LinkRow icon="lock-closed-outline" label={t("settings.privacyPolicy")} onPress={() => openLegal("terminos-y-condiciones")} />
+        <LinkRow icon="information-circle-outline" label={t("settings.cookies")} onPress={() => openLegal("politica-de-cookies")} />
 
         <Pressable
           onPress={onLogout}
@@ -289,6 +331,9 @@ const styles = StyleSheet.create({
     borderBottomWidth: 1,
     borderBottomColor: COLORS.divider,
   },
+  blockedBox: { marginHorizontal: 4, marginBottom: 8, padding: 12, borderRadius: RADIUS.md, backgroundColor: COLORS.surface, gap: 10 },
+  blockedItem: { flexDirection: "row", alignItems: "center", gap: 10 },
+  unblock: { fontSize: 13, fontWeight: "800", color: COLORS.primaryDark },
   linkRow: {
     flexDirection: "row",
     alignItems: "center",
