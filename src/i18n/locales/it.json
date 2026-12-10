@@ -4647,5 +4647,6 @@
   "notif.repAgency": "Agenzia: {{name}}",
   "notif.repAccepted": "Hai accettato la richiesta di rappresentanza",
   "notif.repRejected": "Hai rifiutato la richiesta di rappresentanza",
-  "notif.seeProfile": "Vedi profilo"
+  "notif.seeProfile": "Vedi profilo",
+  "pp.seeMore": "Vedi di più"
 }

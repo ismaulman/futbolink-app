@@ -66,6 +66,59 @@ function Row({ label, value, last, flag, flags }: { label: string; value: string
   );
 }
 
+// Tarjeta "Trayectoria" de la pestaña Info, como la web: escudos de los últimos clubes en una
+// línea (del más viejo al actual) con el año, que se desliza para el costado. Tocar un escudo
+// muestra el club, los años y la liga.
+const yearOf = (v?: string) => (v?.match(/(\d{4})/) ?? [])[1] ?? "";
+function CareerStrip({ items, onMore }: { items: PlayerView["items"]; onMore: () => void }) {
+  const { t } = useTranslation();
+  const [sel, setSel] = useState<number | null>(null);
+  const list = items.slice(0, 6).reverse();
+  if (!list.length) return null;
+  const years = (it: (typeof list)[number]) => {
+    const [a, b] = it.period.split(/\s+[–-]\s+/);
+    const y1 = yearOf(a);
+    const y2 = it.current ? "" : yearOf(b);
+    return y1 && y2 && y1 !== y2 ? `${y1}–${y2}` : y1 || y2;
+  };
+  const picked = sel !== null ? list[sel] : null;
+  return (
+    <Card
+      title={t("pp.tabCareer")}
+      action={
+        <Pressable onPress={() => (haptic.tap(), onMore())} hitSlop={8}>
+          <Text style={styles.stripMore}>{t("pp.seeMore")}</Text>
+        </Pressable>
+      }
+    >
+      <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.strip}>
+        <View style={styles.stripLine} />
+        {list.map((it, i) => {
+          const on = sel === i;
+          return (
+            <Pressable key={it.club + i} onPress={() => (haptic.select(), setSel(on ? null : i))} style={styles.stripItem}>
+              <View style={[styles.stripCrest, on && styles.stripCrestOn, it.current && styles.stripCurrent]}>
+                <Crest name={it.club} size={40} logo={it.logo} />
+              </View>
+              <View style={[styles.stripDot, it.current && { backgroundColor: COLORS.primary }]} />
+              <Text style={[styles.stripYear, it.current && { color: COLORS.primaryDark, fontWeight: "800" }]}>{it.current ? t("career.present") : years(it)}</Text>
+            </Pressable>
+          );
+        })}
+      </ScrollView>
+      {picked && (
+        <Animated.View key={sel} entering={FadeIn.duration(180)} style={styles.stripTip}>
+          <Text style={styles.stripTipTitle}>{picked.club}</Text>
+          <View style={{ flexDirection: "row", alignItems: "center", gap: 5 }}>
+            {!!picked.leagueLogo && !!picked.league && <Crest name={picked.league} size={14} logo={picked.leagueLogo} />}
+            <Text style={styles.meta}>{[picked.period, picked.league].filter(Boolean).join(" · ")}</Text>
+          </View>
+        </Animated.View>
+      )}
+    </Card>
+  );
+}
+
 function Card({ title, children, action }: { title: string; children: React.ReactNode; action?: React.ReactNode }) {
   return (
     <Animated.View entering={FadeInDown.duration(260)} style={styles.card}>
@@ -321,6 +374,7 @@ export default function PlayerProfileScreen({
 
         {tab === "info" && (
           <View key="info">
+            <CareerStrip items={v.items} onMore={() => setTab("career")} />
             <Card title={t("pp.personal")}>
               <Row label={t("pp.birthdate")} value={v.birthday ? `${v.birthday}${v.age ? ` (${t("player.age", { count: v.age })})` : ""}` : dash} />
               <Row label={t("profile.nationality")} value={nationality || dash} flags={nationalityFlags} />
@@ -590,6 +644,17 @@ function Num({ v, l }: { v: number; l: string }) {
 }
 
 const styles = StyleSheet.create({
+  stripMore: { fontSize: 13, fontWeight: "700", color: COLORS.primaryDark },
+  strip: { alignItems: "flex-start", gap: 14, paddingHorizontal: 4, paddingTop: 4, paddingBottom: 2, minWidth: "100%", justifyContent: "space-around" },
+  stripLine: { position: "absolute", left: 24, right: 24, top: 63, height: 2, backgroundColor: COLORS.border },
+  stripItem: { alignItems: "center", width: 64 },
+  stripCrest: { width: 56, height: 56, borderRadius: 28, alignItems: "center", justifyContent: "center", backgroundColor: COLORS.white, borderWidth: 1.5, borderColor: COLORS.border },
+  stripCrestOn: { borderColor: COLORS.ink, transform: [{ scale: 1.06 }] },
+  stripCurrent: { borderColor: COLORS.primary },
+  stripDot: { width: 8, height: 8, borderRadius: 4, backgroundColor: COLORS.subtle, marginTop: 4 },
+  stripYear: { fontSize: 11, color: COLORS.muted, marginTop: 4, textAlign: "center" },
+  stripTip: { marginTop: 10, padding: 10, borderRadius: 10, backgroundColor: COLORS.surface },
+  stripTipTitle: { fontSize: 14, fontWeight: "700", color: COLORS.ink },
   leagueRow: { flexDirection: "row", alignItems: "center", gap: 6, marginTop: 2 },
   mt8: { marginTop: 8 },
   avatarWrap: { position: "relative" },

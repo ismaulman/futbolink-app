@@ -307,6 +307,19 @@ export function respondRepFromNotification(notificationId: string, status: "ACCE
   return request("POST", `/notifications/${encodeURIComponent(notificationId)}/respond-representation-request`, rejectionReason ? { status, rejectionReason } : { status });
 }
 
+// Logo de una oferta para los avisos viejos que no lo guardaron (logo de la oferta o de su club/liga).
+const jobLogoCache = new Map<string, Promise<string>>();
+export function fetchJobLogo(jobId: string): Promise<string> {
+  if (!jobLogoCache.has(jobId))
+    jobLogoCache.set(
+      jobId,
+      request<any>("GET", `/jobs/${encodeURIComponent(jobId)}`)
+        .then((j) => String(j?.imgUrl || j?.organizationPage?.logoUrl || ""))
+        .catch(() => ""),
+    );
+  return jobLogoCache.get(jobId)!;
+}
+
 export function markNotificationRead(id: string) {
   return request("PATCH", `/notifications/${encodeURIComponent(id)}/read`).catch(() => undefined);
 }

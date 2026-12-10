@@ -1,5 +1,6 @@
 import { Ionicons } from "@expo/vector-icons";
-import { ComponentProps, useState } from "react";
+import { ComponentProps, useEffect, useState } from "react";
+import Crest from "../components/Crest";
 import { ActivityIndicator, Alert, Image, Modal, Pressable, ScrollView, StyleSheet, View } from "react-native";
 import * as api from "../api";
 import { tc } from "../i18n";
@@ -32,20 +33,43 @@ const NOTIF_TINT: Partial<Record<string, string>> = {
   PROPOSAL_RECEIVED: "#FEF6E0",
 };
 
-// Imagen del aviso, como la web: logo de la oferta → foto de quien lo generó (o logo de FutboLink si
-// lo hizo el equipo) → inicial → ícono del tipo → logo de FutboLink en los avisos de la plataforma.
+// Avisos que hablan de una persona (quien se postuló, un jugador disponible, quien te pidió
+// representación…): va la foto de esa persona, no el logo de la oferta.
+const PERSON_TYPES = new Set(["APPLICATION_RECEIVED", "TALENT_MATCH", "PLAYER_AVAILABLE", "PROFILE_VIEW", "REPRESENTATION_REQUEST", "PROPOSAL_RECEIVED", "PROPOSAL_REMINDER"]);
+
+function JobLogo({ jobId, src, title }: { jobId?: string; src?: string; title: string }) {
+  const [uri, setUri] = useState<string>(src || "");
+  const [broken, setBroken] = useState(false);
+  useEffect(() => {
+    if (src || !jobId) return;
+    let alive = true;
+    api.fetchJobLogo(jobId).then((u) => alive && setUri(u));
+    return () => {
+      alive = false;
+    };
+  }, [jobId, src]);
+  if (uri && !broken) return <Image source={{ uri }} style={styles.jobImg} resizeMode="cover" onError={() => setBroken(true)} />;
+  return <Crest name={title || "?"} size={40} />;
+}
+
+// Imagen del aviso: foto de la persona en los avisos sobre alguien (al reclutador le llega la foto
+// del que se postuló), logo de la oferta en los avisos de postulaciones y ofertas (al jugador), foto
+// de quien lo generó en el resto, y el logo de FutboLink solo en los avisos del equipo o de la plataforma.
 function NotificationVisual({ item }: { item: AppNotification }) {
   const m = item.meta ?? {};
-  const photo: string | undefined = m.jobImgUrl || m.playerImgUrl || m.agentImgUrl || item.source?.imgUrl;
-  if (m.jobImgUrl) return <Image source={{ uri: m.jobImgUrl }} style={styles.jobImg} resizeMode="cover" />;
-  if (item.source?.isFutbolink || (!photo && !item.source?.name && !NOTIF_ICON[item.type]))
+  const type = item.type as string;
+  const fromFutbolink = !!item.source?.isFutbolink;
+  const personPhoto: string | undefined = m.playerImgUrl || m.agentImgUrl || (!fromFutbolink ? item.source?.imgUrl ?? undefined : undefined);
+  const personName: string = m.playerName || m.agentName || (!fromFutbolink ? item.source?.name : "") || "";
+  if (PERSON_TYPES.has(type) && (personPhoto || personName)) return <Avatar name={personName || "?"} uri={personPhoto} size={40} />;
+  if (m.jobId || m.jobImgUrl) return <JobLogo jobId={m.jobId} src={m.jobImgUrl} title={m.jobTitle || item.offer || ""} />;
+  if (personPhoto || personName) return <Avatar name={personName || "?"} uri={personPhoto} size={40} />;
+  if (fromFutbolink || !NOTIF_ICON[item.type])
     return (
       <View style={[styles.iconBubble, styles.brandBubble]}>
         <Image source={require("../../assets/futbolink-logo.png")} style={styles.brandLogo} resizeMode="contain" />
       </View>
     );
-  if (photo) return <Avatar name={item.source?.name || m.playerName || "?"} uri={photo} size={40} />;
-  if (item.source?.name) return <Avatar name={item.source.name} size={40} />;
   return (
     <View style={[styles.iconBubble, { backgroundColor: NOTIF_TINT[item.type] ?? COLORS.primarySoft }]}>
       <Ionicons name={NOTIF_ICON[item.type]} size={18} color={COLORS.primaryDark} />
