@@ -203,6 +203,7 @@ export function offerFromApi(j: any, labels: { salaryOpen: string }): Offer {
   const currency = j.currencyType || j.moneda || "";
   return {
     id: j.id,
+    ownerId: r.id ?? j.recruiterId ?? undefined,
     type: !listed.length && j.position && j.position !== "Jugador" ? "staff" : "player",
     flag: flagOf(j.nationality ?? ""),
     country: j.nationality ?? "",
@@ -802,6 +803,51 @@ export async function publishJob(d: OfferDraft): Promise<{ id: string; status: s
   return { id: created?.id ?? "", status: String(created?.status ?? "PENDING") };
 }
 
+// Cuántos perfiles coinciden con una oferta propia recién publicada (como la web). Si falla, null.
+export type JobMatchPreview = { kind: "PLAYER" | "STAFF"; position: string | null; country: string | null; total: number; notified: number; inCountry: number; status: string };
+export async function fetchJobMatchPreview(jobId: string): Promise<JobMatchPreview | null> {
+  return request<JobMatchPreview>("GET", `/jobs/${encodeURIComponent(jobId)}/match-preview`).catch(() => null);
+}
+
+// Para editar: la oferta COMPLETA del servidor pasada al formulario, sin perder nada
+// (deporte, sueldo tal cual, moneda, contrato, organización, logo…). Como EditJobOffer de la web.
+export async function fetchJobDraft(id: string): Promise<OfferDraft> {
+  const j = await request<any>("GET", `/jobs/${encodeURIComponent(id)}`);
+  const sym = Object.entries(MONEDA).find(([, v]) => v === (j.moneda ?? j.currencyType))?.[0] ?? "€";
+  const positions: string[] = Array.isArray(j.positions) ? j.positions.filter(Boolean) : [];
+  const puesto = String(j.position ?? "").trim();
+  const staff = positions.length === 0 && !!puesto && !/^jugador/i.test(puesto);
+  const countries: string[] = Array.isArray(j.countries) ? j.countries : [];
+  const extras: string[] = Array.isArray(j.extra) && j.extra.length ? j.extra : Array.isArray(j.competencies) ? j.competencies : [];
+  const yn = (v: any, def: "Si" | "No"): "Si" | "No" => (v === true || /^s/i.test(String(v ?? "")) ? "Si" : v === false || /^n/i.test(String(v ?? "")) ? "No" : def);
+  return {
+    type: staff ? "staff" : "player",
+    position: staff ? puesto : "",
+    positions: staff ? [] : positions.length ? positions : puesto ? [puesto] : [],
+    title: String(j.title ?? ""),
+    country: String(countries[0] ?? j.nationality ?? ""),
+    city: String(j.location ?? ""),
+    category: String(j.category ?? "Amateur"),
+    genre: String(j.sportGenres ?? "Masculino"),
+    salary: String(j.salary ?? ""),
+    currency: sym,
+    contract: String(j.contractDurations ?? ""),
+    minAge: j.minAge ? String(j.minAge) : "",
+    maxAge: j.maxAge ? String(j.maxAge) : "",
+    description: String(j.description ?? ""),
+    extras,
+    sport: String(j.sport ?? "Fútbol 11"),
+    contractType: String(j.contractTypes ?? ""),
+    minExperience: String(j.minExperience ?? "Amateur"),
+    euPassport: yn(j.euPassport, "No"),
+    travel: yn(j.availabilityToTravel, "No"),
+    logo: String(j.imgUrl ?? ""),
+    orgPageId: String(j.organizationPageId ?? j.organizationPage?.id ?? ""),
+    orgName: String(j.organizationPage?.name ?? ""),
+    ...(typeof j.anonymous === "boolean" ? { anonymous: j.anonymous } : {}),
+  };
+}
+
 export async function updateJob(id: string, d: OfferDraft) {
   const imgUrl = d.logo && !isRemote(d.logo) ? await uploadImage(d.logo) : d.logo;
   return request<any>("PUT", `/jobs/${encodeURIComponent(id)}`, jobBody(d, imgUrl));
@@ -911,6 +957,9 @@ export type Applicant = {
   message: string;
   user: SearchUser;
   euPassport: boolean | null;
+  agentName: string; // "" = agente libre (como la columna "Agente" de la web)
+  agentLogo: string | null;
+  paid: boolean; // jugador con plan pago: va primero (igual que la web)
 };
 
 // Al abrir la lista, los "Postulados" pasan a "En revisión" (igual que la web).
@@ -927,6 +976,9 @@ export async function fetchJobApplicants(jobId: string): Promise<Applicant[]> {
       message: a.message ?? "",
       user: searchUserFrom(a.player),
       euPassport: typeof a.player.pasaporteUe === "boolean" ? a.player.pasaporteUe : a.player.pasaporteUe ? /^s/i.test(String(a.player.pasaporteUe)) : null,
+      agentName: String(a.player.agentName ?? ""),
+      agentLogo: a.player.agentLogoUrl ?? null,
+      paid: visibilityFromTier(a.player.subscriptionType) !== "free",
     }));
 }
 
@@ -2581,7 +2633,11 @@ export async function fetchSearchVisibility(userId: string): Promise<boolean> {
 export function saveSearchVisibility(userId: string, on: boolean) {
   return request("PATCH", `/user/${encodeURIComponent(userId)}/notification-preferences`, { showInSearchEngines: on });
 }
-export type TalentAlertRow = { id: string; source: "JOB" | "SEARCH"; title: string; profileKind: "PLAYER" | "STAFF"; active: boolean; createdAt: string };
+export type TalentAlertRow = { id: string; source: "JOB" | "SEARCH"; jobId?: string | null; title: string; profileKind: "PLAYER" | "STAFF"; active: boolean; createdAt: string };
+// "Avisarme de perfiles nuevos" sobre una oferta propia (como el botón de alerta de la web).
+export function createAlertFromJob(jobId: string): Promise<TalentAlertRow> {
+  return request<TalentAlertRow>("POST", "/talent-alerts", { source: "JOB", jobId });
+}
 export async function fetchTalentAlerts(): Promise<TalentAlertRow[]> {
   const r = await request<any>("GET", "/talent-alerts").catch(() => []);
   return Array.isArray(r) ? r : [];

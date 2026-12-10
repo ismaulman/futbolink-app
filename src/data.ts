@@ -40,6 +40,7 @@ export type OfferType = "player" | "staff";
 
 // Campos alineados con la entidad Jobs de la plataforma (back/.../jobs.entity.ts).
 export type Offer = {
+  ownerId?: string; // quien la publicó (con cuenta real): si sos vos, es "Tu oferta"
   id: string;
   type: OfferType;
   flag: string;
@@ -652,6 +653,7 @@ export type MyOffer = {
   candidates: Candidate[];
   logo?: string | null;
   alerted?: number; // a cuántas personas se les avisó al publicar (como la web)
+  country?: string;
 };
 
 export const INITIAL_MY_OFFERS: MyOffer[] = [

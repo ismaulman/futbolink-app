@@ -1,6 +1,8 @@
 import { Ionicons } from "@expo/vector-icons";
 import { LinearGradient } from "expo-linear-gradient";
-import { ComponentProps, useState } from "react";
+import { ComponentProps, useEffect, useState } from "react";
+import * as api from "../api";
+import { tc } from "../i18n";
 import { Alert, Modal, Pressable, ScrollView, StyleSheet, View } from "react-native";
 import Animated, { FadeInDown, LinearTransition } from "react-native-reanimated";
 import Crest from "../components/Crest";
@@ -32,6 +34,8 @@ type Props = {
   extraTools?: Tool[];
   // Solo admin: acceso al panel de admin con lo pendiente.
   admin?: { count: number; onPress: () => void };
+  // Con cuenta real: alerta de talento por oferta ("Avisarme de perfiles nuevos", como la web).
+  live?: boolean;
 };
 
 function SheetItem({ icon, label, danger, onPress }: { icon: ComponentProps<typeof Ionicons>["name"]; label: string; danger?: boolean; onPress: () => void }) {
@@ -66,8 +70,44 @@ export default function PanelScreen({
   onOpenMatch,
   extraTools = [],
   admin,
+  live,
 }: Props) {
   const { t } = useTranslation();
+  const [alerts, setAlerts] = useState<Record<string, string>>({}); // jobId → id de la alerta
+  const [canAlerts, setCanAlerts] = useState(true);
+  useEffect(() => {
+    if (!live) return;
+    api.fetchTalentAlerts().then((rows) => setAlerts(Object.fromEntries(rows.filter((r) => r.source === "JOB" && r.jobId).map((r) => [r.jobId as string, r.id]))));
+    api.fetchRecruitEntitlements().then((e) => e && setCanAlerts(e.caps.canReceiveAlerts));
+  }, [live]);
+  const toggleAlert = async (offer: MyOffer) => {
+    setMenuFor(null);
+    if (!canAlerts) {
+      haptic.warning();
+      Alert.alert(t("panel.alertOn"), t("panel.alertNeedPlan"));
+      return;
+    }
+    const existing = alerts[offer.id];
+    try {
+      if (existing) {
+        await api.deleteTalentAlert(existing);
+        setAlerts((c) => {
+          const n = { ...c };
+          delete n[offer.id];
+          return n;
+        });
+        haptic.success();
+        Alert.alert(t("panel.alertPaused"));
+      } else {
+        const a = await api.createAlertFromJob(offer.id);
+        setAlerts((c) => ({ ...c, [offer.id]: a.id }));
+        haptic.success();
+        Alert.alert(t("panel.alertOn"), t("panel.alertCreated"));
+      }
+    } catch (e) {
+      Alert.alert(t("api.errServer"), (e as Error)?.message ?? "");
+    }
+  };
   const allCandidates = offers.flatMap((o) => o.candidates);
   // "Perfiles sin abrir": postulantes cuyo perfil todavía no abriste (como la web).
   const unopened = allCandidates.filter((c) => !c.viewed).length;
@@ -159,7 +199,9 @@ export default function PanelScreen({
                     </Text>
                     <View style={styles.rowLine}>
                       <Text style={[styles.pill, tone]}>{t("myStatus." + offer.status)}</Text>
-                      <Text style={styles.rowMeta}>
+                      {!!alerts[offer.id] && <Ionicons name="notifications" size={13} color={COLORS.primaryDark} />}
+                      <Text style={styles.rowMeta} numberOfLines={1}>
+                        {offer.country ? `${tc(offer.country)} · ` : ""}
                         {timeAgo(t, offer.postedHoursAgo)}
                         {offer.alerted ? ` · ${t("panel.alerted", { count: offer.alerted })}` : ""}
                       </Text>
@@ -208,6 +250,9 @@ export default function PanelScreen({
                   if (o) onEditOffer(o);
                 }}
               />
+            )}
+            {live && menuFor && (
+              <SheetItem icon={alerts[menuFor.id] ? "notifications" : "notifications-outline"} label={alerts[menuFor.id] ? t("panel.alertActive") : t("panel.alertOn")} onPress={() => menuFor && toggleAlert(menuFor)} />
             )}
             {onDeleteOffer && <SheetItem icon="trash-outline" label={t("panel.delete")} danger onPress={() => menuFor && askDelete(menuFor)} />}
           </Pressable>

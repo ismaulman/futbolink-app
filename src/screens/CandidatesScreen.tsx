@@ -1,6 +1,7 @@
 import { Ionicons } from "@expo/vector-icons";
 import { useEffect, useMemo, useState } from "react";
 import Flag from "../components/Flag";
+import Crest from "../components/Crest";
 import { ActivityIndicator, Pressable, ScrollView, StyleSheet, TextInput, View } from "react-native";
 import Animated, { FadeInDown, LinearTransition } from "react-native-reanimated";
 import * as api from "../api";
@@ -61,6 +62,9 @@ type Row = {
   canRepresent: boolean;
   player?: Player;
   user?: api.SearchUser;
+  agentName?: string;
+  agentLogo?: string | null;
+  paid?: boolean;
 };
 
 const RANK: Record<ApplicationStatus, number> = { PENDING: 0, IN_REVIEW: 1, PROFILE_VIEWED: 2, INTERESTED: 3 };
@@ -179,6 +183,9 @@ export default function CandidatesScreen({
             message: a.message,
             canRepresent: su.isPlayer,
             user: su,
+            agentName: a.agentName,
+            agentLogo: a.agentLogo,
+            paid: a.paid,
           };
         })
       : offer.candidates.flatMap((candidate) => {
@@ -205,7 +212,8 @@ export default function CandidatesScreen({
               ]
             : [];
         });
-    return list.sort((a, b) => (b.score ?? -1) - (a.score ?? -1));
+    // Como la web: primero los jugadores con plan; dentro de cada grupo, por compatibilidad.
+    return list.sort((a, b) => Number(!!b.paid) - Number(!!a.paid) || (b.score ?? -1) - (a.score ?? -1));
   }, [live, applicants, offer.candidates, offerDetail]);
 
   const setStatus = (appId: string, status: ApplicationStatus) =>
@@ -331,6 +339,14 @@ export default function CandidatesScreen({
                     <Text style={styles.meta} numberOfLines={1}>
                       {[r.role ? tc(r.role) : "", r.age > 0 ? t("player.age", { count: r.age }) : ""].filter(Boolean).join(" · ")}
                     </Text>
+                    {live && r.canRepresent && (
+                      <View style={styles.metaRow}>
+                        {r.agentName ? <Crest name={r.agentName} logo={r.agentLogo ?? null} size={14} /> : <Ionicons name="person-outline" size={12} color={COLORS.muted} />}
+                        <Text style={styles.meta} numberOfLines={1}>
+                          {r.agentName || t("apps.freeAgent")}
+                        </Text>
+                      </View>
+                    )}
                     <View style={styles.metaRow}>
                       {!!r.country && <Flag country={r.country} size={13} />}
                       <Text style={styles.meta}>

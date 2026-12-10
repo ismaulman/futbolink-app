@@ -90,7 +90,7 @@ export function offerToDraft(offer: Offer | null | undefined, my?: MyOffer): Off
     city,
     category: offer.category,
     genre: offer.sportGenres,
-    salary: salary.replace(/[^0-9]/g, ""),
+    salary: salary.trim(),
     currency,
     contract: offer.contractDuration,
     minAge: offer.minAge ? String(offer.minAge) : "",

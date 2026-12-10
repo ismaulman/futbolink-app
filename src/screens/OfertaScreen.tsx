@@ -1,6 +1,7 @@
 import { Ionicons } from "@expo/vector-icons";
 import { ComponentProps, useEffect, useState } from "react";
-import { ActivityIndicator, Image, Pressable, ScrollView, StyleSheet, View } from "react-native";
+import { ActivityIndicator, Alert, Image, Pressable, ScrollView, StyleSheet, View } from "react-native";
+import AgencyApplySheet from "../components/AgencyApplySheet";
 import Animated, { FadeIn } from "react-native-reanimated";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { useTranslation } from "react-i18next";
@@ -28,6 +29,10 @@ type Props = {
   onOpenClub?: (club: Club) => void;
   onOpenLeague?: (league: League) => void;
   onOpenCountry?: (country: string) => void;
+  // Es tu oferta: en vez de postularte, ves postulantes, la editás o la borrás (como la web).
+  own?: { onApplicants: () => void; onEdit: () => void; onDelete: () => Promise<void> };
+  // Agencia (con cuenta real): "Postular jugadores" de su cartera.
+  agency?: { myId: string; onOpenPortfolio?: () => void };
 };
 
 function Info({ icon, label, value, accent }: { icon: IconName; label: string; value: string; accent?: boolean }) {
@@ -46,7 +51,9 @@ function Info({ icon, label, value, accent }: { icon: IconName; label: string; v
 
 // Detalle de oferta como /jobs/[id] de la web: logo grande, destacada, país y liga
 // enlazados, datos con íconos, traducción, requisitos y descripción.
-export default function OfertaScreen({ offer, applied, live, onBack, onApply, onOpenClub, onOpenLeague, onOpenCountry }: Props) {
+export default function OfertaScreen({ offer, applied, live, onBack, onApply, onOpenClub, onOpenLeague, onOpenCountry, own, agency }: Props) {
+  const [agencyOpen, setAgencyOpen] = useState(false);
+  const [deleting, setDeleting] = useState(false);
   const { t, i18n } = useTranslation();
   const insets = useSafeAreaInsets();
   const [org, setOrg] = useState<{ club?: Club; league?: League }>({});
@@ -119,6 +126,16 @@ export default function OfertaScreen({ offer, applied, live, onBack, onApply, on
       </View>
 
       <ScrollView contentContainerStyle={styles.content} showsVerticalScrollIndicator={false}>
+        {own && (
+          <Animated.View entering={FadeIn} style={styles.ownBox}>
+            <Ionicons name="ribbon-outline" size={20} color={COLORS.primaryDark} />
+            <View style={styles.flex}>
+              <Text style={styles.ownKicker}>{t("offer.ownOfferKicker")}</Text>
+              <Text style={styles.ownTitle}>{t("offer.ownOfferTitle")}</Text>
+              <Text style={styles.ownText}>{t("offer.ownOfferText")}</Text>
+            </View>
+          </Animated.View>
+        )}
         <Animated.View entering={FadeIn.duration(300)} style={styles.hero}>
           {offer.logo && !logoBroken ? (
             <Image source={{ uri: offer.logo }} style={styles.logo} resizeMode="contain" onError={() => setLogoBroken(true)} />
@@ -210,11 +227,72 @@ export default function OfertaScreen({ offer, applied, live, onBack, onApply, on
       </ScrollView>
 
       <View style={[styles.footer, { paddingBottom: insets.bottom + 12 }]}>
-        <Pressable onPress={onApply} disabled={applied} style={({ pressed }) => [styles.applyButton, applied && styles.appliedButton, pressed && styles.pressed]}>
-          <Ionicons name={applied ? "checkmark-circle" : "paper-plane-outline"} size={18} color={applied ? COLORS.primaryDark : COLORS.white} />
-          <Text style={[styles.applyText, applied && styles.appliedText]}>{applied ? t("offer.appliedFull") : t("offer.applyNow")}</Text>
-        </Pressable>
+        {own ? (
+          <View style={styles.ownActions}>
+            <Pressable
+              onPress={() =>
+                Alert.alert(t("panel.deleteTitle"), t("panel.deleteText", { title: offer.title }), [
+                  { text: t("apps.cancel"), style: "cancel" },
+                  {
+                    text: t("panel.delete"),
+                    style: "destructive",
+                    onPress: async () => {
+                      setDeleting(true);
+                      try {
+                        await own.onDelete();
+                        haptic.success();
+                      } catch (e) {
+                        setDeleting(false);
+                        Alert.alert(t("api.errServer"), (e as Error)?.message ?? "");
+                      }
+                    },
+                  },
+                ])
+              }
+              disabled={deleting}
+              style={[styles.iconBtn, { borderColor: "#FECACA" }]}
+              accessibilityLabel={t("panel.delete")}
+            >
+              {deleting ? <ActivityIndicator size="small" color={COLORS.danger} /> : <Ionicons name="trash-outline" size={20} color={COLORS.danger} />}
+            </Pressable>
+            <Pressable onPress={() => (haptic.tap(), own.onEdit())} style={[styles.iconBtn, { flex: 1, flexDirection: "row", gap: 6 }]}>
+              <Ionicons name="create-outline" size={19} color={COLORS.ink} />
+              <Text style={styles.editText}>{t("panel.edit")}</Text>
+            </Pressable>
+            <Pressable onPress={() => (haptic.tap(), own.onApplicants())} style={({ pressed }) => [styles.applyButton, { flex: 1.6 }, pressed && styles.pressed]}>
+              <Ionicons name="people-outline" size={18} color={COLORS.white} />
+              <Text style={styles.applyText}>{t("panel.applicants")}</Text>
+            </Pressable>
+          </View>
+        ) : agency ? (
+          <Pressable onPress={() => (haptic.tap(), setAgencyOpen(true))} style={({ pressed }) => [styles.applyButton, pressed && styles.pressed]}>
+            <Ionicons name="people-outline" size={18} color={COLORS.white} />
+            <Text style={styles.applyText}>{t("ao.title")}</Text>
+          </Pressable>
+        ) : (
+          <Pressable onPress={onApply} disabled={applied} style={({ pressed }) => [styles.applyButton, applied && styles.appliedButton, pressed && styles.pressed]}>
+            <Ionicons name={applied ? "checkmark-circle" : "paper-plane-outline"} size={18} color={applied ? COLORS.primaryDark : COLORS.white} />
+            <Text style={[styles.applyText, applied && styles.appliedText]}>{applied ? t("offer.appliedFull") : t("offer.applyNow")}</Text>
+          </Pressable>
+        )}
       </View>
+      {agency && (
+        <AgencyApplySheet
+          open={agencyOpen}
+          myId={agency.myId}
+          jobId={offer.id}
+          jobTitle={offer.title}
+          onClose={() => setAgencyOpen(false)}
+          onOpenPortfolio={
+            agency.onOpenPortfolio
+              ? () => {
+                  setAgencyOpen(false);
+                  agency.onOpenPortfolio?.();
+                }
+              : undefined
+          }
+        />
+      )}
     </View>
   );
 }
@@ -255,4 +333,11 @@ const styles = StyleSheet.create({
   appliedButton: { backgroundColor: COLORS.primarySoft },
   applyText: { fontSize: 16, fontWeight: "700", color: COLORS.white },
   appliedText: { color: COLORS.primaryDark },
+  ownBox: { flexDirection: "row", alignItems: "flex-start", gap: 10, padding: 14, marginBottom: 6, borderRadius: RADIUS.md, backgroundColor: COLORS.primarySoft, borderWidth: 1, borderColor: COLORS.primaryBorder },
+  ownKicker: { fontSize: 11, fontWeight: "800", color: COLORS.primaryDark, textTransform: "uppercase", letterSpacing: 0.6 },
+  ownTitle: { fontSize: 15, fontWeight: "700", color: COLORS.ink, marginTop: 2 },
+  ownText: { fontSize: 13, color: COLORS.muted, lineHeight: 18, marginTop: 2 },
+  ownActions: { flexDirection: "row", gap: 8 },
+  iconBtn: { width: 52, height: 52, borderRadius: RADIUS.sm, borderWidth: 1.5, borderColor: COLORS.border, alignItems: "center", justifyContent: "center", backgroundColor: COLORS.white },
+  editText: { fontSize: 15, fontWeight: "700", color: COLORS.ink },
 });

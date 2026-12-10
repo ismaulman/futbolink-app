@@ -9,7 +9,9 @@ import { StatusBar } from "expo-status-bar";
 import { useTranslation } from "react-i18next";
 import { useCallback, useEffect, useRef, useState } from "react";
 import Celebration, { CelebrationData } from "./src/components/Celebration";
-import { Alert, BackHandler, Linking, PanResponder, StyleSheet, View } from "react-native";
+import { ActivityIndicator, Alert, BackHandler, Linking, PanResponder, StyleSheet, View } from "react-native";
+import Text from "./src/components/AppText";
+import Button from "./src/ui/Button";
 import * as api from "./src/api";
 import { identify, resetAnalytics, screen as trackScreen, track } from "./src/analytics";
 import * as ScreenOrientation from "expo-screen-orientation";
@@ -106,6 +108,7 @@ import PaisesScreen from "./src/screens/PaisesScreen";
 import MercadoScreen from "./src/screens/MercadoScreen";
 import { Club, League, clubByName, leagueByName } from "./src/orgs";
 import ScreenHeader from "./src/components/ScreenHeader";
+import PublishedSheet, { PublishedInfo } from "./src/components/PublishedSheet";
 import OnboardingScreen, { onboardingSteps } from "./src/screens/OnboardingScreen";
 import { ClubNeeds, INITIAL_REPORTS, MAX_COMPARE, ScoutReport } from "./src/scouting";
 import { INITIAL_SENT_PROPOSALS } from "./src/proposals";
@@ -140,6 +143,18 @@ export default function App() {
   const [ownAgent, setOwnAgent] = useState<{ id: string; name: string; imgUrl: string | null; url: string } | null>(null);
   const [editingOfferId, setEditingOfferId] = useState<string | null>(null);
   const [publishSeed, setPublishSeed] = useState<Partial<OfferDraft> | null>(null); // oferta armada desde el Recruit Match
+  // Editar con cuenta real: se trae la oferta completa del servidor antes de abrir el formulario
+  // (si no, al guardar se podían pisar el deporte, el sueldo u otros datos).
+  const [editDraft, setEditDraft] = useState<{ id: string; draft: OfferDraft | null; error: boolean } | null>(null);
+  useEffect(() => {
+    if (!session || !editingOfferId) return setEditDraft(null);
+    if (editDraft?.id === editingOfferId && (editDraft.draft || !editDraft.error)) return;
+    setEditDraft({ id: editingOfferId, draft: null, error: false });
+    api
+      .fetchJobDraft(editingOfferId)
+      .then((draft) => setEditDraft((c) => (c?.id === editingOfferId ? { ...c, draft } : c)))
+      .catch(() => setEditDraft((c) => (c?.id === editingOfferId ? { ...c, error: true } : c)));
+  }, [session, editingOfferId]);
   const [repRequests, setRepRequests] = useState<RepRequest[]>(INITIAL_REP_REQUESTS);
   const [repAgentId, setRepAgentId] = useState<string | null>(null);
   const [buscarQuery, setBuscarQuery] = useState("");
@@ -193,6 +208,7 @@ export default function App() {
   const [clubNeeds, setClubNeeds] = useState<ClubNeeds | null>(null);
   const [editStart, setEditStart] = useState<"photo" | null>(null);
   const [celebrate, setCelebrate] = useState<CelebrationData | null>(null);
+  const [published, setPublished] = useState<PublishedInfo | null>(null); // pantalla final de "publicar oferta"
   const [onboarding, setOnboarding] = useState(false);
   const allOffersRef = useRef<Offer[]>([]);
   const [selectedLeague, setSelectedLeague] = useState<League | null>(null);
@@ -203,6 +219,14 @@ export default function App() {
   const endCelebrate = useCallback(() => setCelebrate(null), []);
 
   const apply = (offerId: string) => {
+    // Como la web: tu propia oferta no se postula, y la agencia postula jugadores de su cartera.
+    // En los dos casos se abre la oferta, que ya muestra los botones que corresponden.
+    const target = allOffersRef.current.find((x) => x.id === offerId);
+    if (target && ((session && (target.ownerId === session.userId || user?.role === "agency")) || myOffers.some((o) => o.id === offerId))) {
+      haptic.tap();
+      setSelectedOffer(target);
+      return;
+    }
     if (session && !appliedIds.includes(offerId) && liveOffers?.some((o) => o.id === offerId)) {
       // Postulación real: la recibe quien publicó la oferta, igual que en la web.
       api
@@ -259,6 +283,7 @@ export default function App() {
             postedHoursAgo: x.offer.postedHoursAgo,
             // Estado real de cada postulante (como el panel de la web).
             logo: x.offer.logo,
+            country: x.offer.country,
             alerted: dash.alerted[x.offer.id] ?? 0,
             candidates: (dash.byJob[x.offer.id] ?? []).map((c) => ({
               playerId: c.playerId,
@@ -485,6 +510,17 @@ export default function App() {
   };
 
   // Al abrir la lista de postulantes, los que estaban "Postulados" pasan a "En revisión".
+  // Borrar una oferta propia (DELETE /jobs/:id, como "Eliminar" en la web).
+  const deleteMyOffer = async (id: string) => {
+    if (session) {
+      await api.deleteJob(id);
+      reloadMyJobs();
+      api.fetchOffers({ salaryOpen: t("api.salaryOpen") }).then(setLiveOffers).catch(() => undefined);
+    }
+    setMyOffers((c) => c.filter((x) => x.id !== id));
+    setPublishedOffers((c) => c.filter((x) => x.id !== id));
+  };
+
   const openOfferCandidates = (offer: MyOffer) => {
     setMyOffers((current) =>
       current.map((o) =>
@@ -1005,6 +1041,39 @@ export default function App() {
           setCountryStart(c);
           setOverlay("countries");
         }}
+        own={
+          (session && selectedOffer.ownerId === session.userId) || myOffers.some((o) => o.id === selectedOffer.id)
+            ? {
+                onApplicants: () => {
+                  const mine = myOffers.find((o) => o.id === selectedOffer.id) ?? ({ id: selectedOffer.id, title: selectedOffer.title, type: selectedOffer.type, status: "ACTIVE", postedHoursAgo: 0, candidates: [] } as MyOffer);
+                  if (!myOffers.some((o) => o.id === mine.id)) setMyOffers((c) => [mine, ...c]);
+                  setSelectedOffer(null);
+                  openOfferCandidates(mine);
+                },
+                onEdit: () => {
+                  setActiveOfferId(selectedOffer.id);
+                  setEditingOfferId(selectedOffer.id);
+                  setSelectedOffer(null);
+                  setOverlay("publish");
+                },
+                onDelete: async () => {
+                  await deleteMyOffer(selectedOffer.id);
+                  setSelectedOffer(null);
+                },
+              }
+            : undefined
+        }
+        agency={
+          session && user.role === "agency"
+            ? {
+                myId: session.userId,
+                onOpenPortfolio: () => {
+                  setSelectedOffer(null);
+                  setOverlay("portfolio");
+                },
+              }
+            : undefined
+        }
       />
     );
   } else if (selectedClub || selectedLeague) {
@@ -1129,8 +1198,27 @@ export default function App() {
         requirements: [],
       };
     };
-    const editing = editingOfferId ? myOffers.find((o) => o.id === editingOfferId) : undefined;
-    content = (
+    const editing = editingOfferId ? myOffers.find((o) => o.id === editingOfferId) ?? ({ id: editingOfferId } as MyOffer) : undefined;
+    const liveEdit = !!(session && editing);
+    content = liveEdit && !editDraft?.draft ? (
+      <View style={{ flex: 1 }}>
+        <ScreenHeader
+          title={t("publish.editTitle")}
+          onBack={() => {
+            setOverlay(activeOfferId ? "candidates" : null);
+            setEditingOfferId(null);
+          }}
+        />
+        {editDraft?.error ? (
+          <View style={{ alignItems: "center", padding: 28, gap: 14 }}>
+            <Text style={{ color: COLORS.muted, textAlign: "center" }}>{t("api.errServer")}</Text>
+            <Button title={t("adm.retry")} variant="outline" onPress={() => setEditDraft(null)} />
+          </View>
+        ) : (
+          <ActivityIndicator color={COLORS.primary} style={{ marginTop: 40 }} />
+        )}
+      </View>
+    ) : (
       <PublishOfferScreen
         onBack={() => {
           setOverlay(editing ? "candidates" : publishSeed ? "match" : null);
@@ -1138,9 +1226,9 @@ export default function App() {
           setPublishError(null);
           setPublishSeed(null);
         }}
-        initial={editing ? offerToDraft(publishedOffers.find((o) => o.id === editing.id), editing) : undefined}
+        initial={editing ? (liveEdit && editDraft?.draft ? editDraft.draft : offerToDraft(publishedOffers.find((o) => o.id === editing.id), editing)) : undefined}
         seed={editing ? undefined : publishSeed ?? undefined}
-        key={publishSeed ? "seed" : "plain"}
+        key={editing ? "edit-" + editing.id : publishSeed ? "seed" : "plain"}
         reusable={myOffers.map((m) => ({
           id: m.id,
           title: m.title,
@@ -1168,10 +1256,12 @@ export default function App() {
                 if (r.status === "SCHEDULED") {
                   setCelebrate({ title: t("adm.doneScheduled"), subtitle: draft.scheduledAt ? new Date(draft.scheduledAt).toLocaleString(i18n.language, { weekday: "long", day: "numeric", month: "long", hour: "2-digit", minute: "2-digit" }) : "" });
                 } else if (r.status === "OPEN") {
-                  setCelebrate({ title: t("publish.doneLive"), subtitle: t("publish.doneLiveSub") });
+                  setPublished({ jobId: (r as any).id ?? "", inReview: false });
                   api.fetchOffers({ salaryOpen: t("api.salaryOpen") }).then(setLiveOffers).catch(() => undefined);
                 } else if (r.status !== "SAME") {
-                  setCelebrate({ title: t("publish.doneReview"), subtitle: t("publish.doneReviewSub") });
+                  setPublished({ jobId: (r as any).id ?? "", inReview: true });
+                } else {
+                  setCelebrate({ title: t("panel.saved") });
                 }
                 setOverlay(editing ? "candidates" : null);
                 if (!editing && !adminMode) setTab("panel");
@@ -1783,15 +1873,8 @@ export default function App() {
           setEditingOfferId(o.id);
           setOverlay("publish");
         }}
-        onDeleteOffer={async (o) => {
-          if (session) {
-            await api.deleteJob(o.id);
-            reloadMyJobs();
-            api.fetchOffers({ salaryOpen: t("api.salaryOpen") }).then(setLiveOffers).catch(() => undefined);
-          }
-          setMyOffers((c) => c.filter((x) => x.id !== o.id));
-          setPublishedOffers((c) => c.filter((x) => x.id !== o.id));
-        }}
+        onDeleteOffer={(o) => deleteMyOffer(o.id)}
+        live={!!session}
         onOpenFolders={() => setOverlay(session ? "board" : "folders")}
         liveBoard={!!session}
         onOpenMatch={() => setOverlay("match")}
@@ -1928,6 +2011,23 @@ export default function App() {
         </SafeAreaView>
         {!adminMode && overlay !== "edit" && overlay !== "publish" && !((overlay === "pages" || overlay === "reports" || overlay === "myClub" || overlay === "portfolio" || overlay === "admin" || overlay === "news") && pagesWizard && !selectedClub && !selectedLeague && !selectedPlayer) && <TabBar active={tab} onChange={changeTab} showPanel={canRecruit} />}
         <Celebration data={celebrate} onDone={endCelebrate} />
+        <PublishedSheet
+          info={published}
+          onClose={() => setPublished(null)}
+          onOpenPanel={() => {
+            setPublished(null);
+            setOverlay(null);
+            setTab("panel");
+          }}
+          onOpenMatch={
+            session && (user?.role === "agency" || (user?.role === "staff" && (user.intent === "RECRUIT" || user.intent === "BOTH")))
+              ? () => {
+                  setPublished(null);
+                  setOverlay("match");
+                }
+              : undefined
+          }
+        />
       </View>
     </SafeAreaProvider>
   );

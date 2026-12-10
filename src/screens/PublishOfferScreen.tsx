@@ -137,8 +137,8 @@ export default function PublishOfferScreen({
     pay: !!draft.salary.trim() && minAge > 0 && maxAge > 0 && minAge <= maxAge,
     reqs: true,
     benefits: draft.extras.length > 0,
-    description: true,
-    logo: !requireLogo || !!draft.logo,
+    description: !!draft.description.trim(), // la web no deja publicar sin descripción
+    logo: !requireLogo || !!draft.logo || !!draft.orgPageId, // logo o una organización elegida (pone su logo)
     review: true,
   };
   const required = STEPS.filter((k) => !OPTIONAL.includes(k) && k !== "review");
