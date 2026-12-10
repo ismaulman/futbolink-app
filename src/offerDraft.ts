@@ -26,6 +26,10 @@ export type OfferDraft = {
   logo: string;
   orgPageId: string; // página de liga/club/organización elegida (pone su logo)
   orgName: string;
+  // Búsqueda nueva de la web (8 pasos): mercados por continente, pie hábil y para cuándo.
+  markets?: string[]; // NA, CA, SA, EU, AS, AF, OC (vacío = todos)
+  foot?: string; // Derecho | Izquierdo | Ambidiestro
+  joinBy?: string; // NOW | NEXT_SEASON | FLEXIBLE
   // Solo admin (como "Programar oferta" del panel de la web).
   anonymous?: boolean; // publicar sin mostrar quién busca (se ve la liga/organización)
   scheduledAt?: string; // ISO: se publica sola en esa fecha y hora

@@ -84,7 +84,7 @@ import CandidatesBoardScreen from "./src/screens/CandidatesBoardScreen";
 import AgencyPortfolioScreen from "./src/screens/AgencyPortfolioScreen";
 import PortfolioScreen from "./src/screens/PortfolioScreen";
 import PanelScreen from "./src/screens/PanelScreen";
-import PublishOfferScreen from "./src/screens/PublishOfferScreen";
+import SearchWizardScreen from "./src/screens/SearchWizardScreen";
 import ProposalsScreen from "./src/screens/ProposalsScreen";
 import InviteScreen from "./src/screens/InviteScreen";
 import ReviewScreen from "./src/screens/ReviewScreen";
@@ -1219,7 +1219,7 @@ export default function App() {
         )}
       </View>
     ) : (
-      <PublishOfferScreen
+      <SearchWizardScreen
         onBack={() => {
           setOverlay(editing ? "candidates" : publishSeed ? "match" : null);
           setEditingOfferId(null);
@@ -1234,9 +1234,8 @@ export default function App() {
           title: m.title,
           draft: offerToDraft(publishedOffers.find((o) => o.id === m.id), m),
         }))}
-        defaultLogo={session ? (profile.photoUri && /^https?:/.test(profile.photoUri) ? profile.photoUri : undefined) : undefined}
+        role={user.role as "player" | "staff" | "agency"}
         busy={publishBusy}
-        requireLogo={!!session}
         live={!!session}
         error={publishError}
         admin={adminMode}

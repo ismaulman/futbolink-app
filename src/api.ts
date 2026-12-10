@@ -789,6 +789,9 @@ function jobBody(d: OfferDraft, imgUrl: string) {
     competencies: d.extras,
     ...(d.extras.length ? { extra: d.extras } : {}),
     ...(d.anonymous !== undefined ? { anonymous: d.anonymous } : {}),
+    ...(isPlayer && d.foot ? { preferredFoot: d.foot } : {}),
+    ...(d.joinBy ? { joinBy: d.joinBy } : {}),
+    ...(d.markets ? { markets: d.markets } : {}),
   };
 }
 
@@ -845,6 +848,9 @@ export async function fetchJobDraft(id: string): Promise<OfferDraft> {
     orgPageId: String(j.organizationPageId ?? j.organizationPage?.id ?? ""),
     orgName: String(j.organizationPage?.name ?? ""),
     ...(typeof j.anonymous === "boolean" ? { anonymous: j.anonymous } : {}),
+    markets: Array.isArray(j.markets) ? j.markets.map(String) : [],
+    foot: ["Derecho", "Izquierdo", "Ambidiestro"].includes(j.preferredFoot) ? j.preferredFoot : "",
+    joinBy: ["NOW", "NEXT_SEASON", "FLEXIBLE"].includes(j.joinBy) ? j.joinBy : "",
   };
 }
 
@@ -903,8 +909,36 @@ export async function extractJob(text: string): Promise<ExtractResult> {
     ...(f.maxAge ? { maxAge: String(f.maxAge) } : {}),
     ...(f.euPassport ? { euPassport: f.euPassport === "No" ? "No" : "Si" } : {}),
     ...(Array.isArray(f.competencies ?? f.extra) ? { extras: (f.competencies ?? f.extra) as string[] } : {}),
+    ...(["Derecho", "Izquierdo", "Ambidiestro"].includes(f.preferredFoot) ? { foot: f.preferredFoot } : {}),
+    ...(["NOW", "NEXT_SEASON", "FLEXIBLE"].includes(f.joinBy) ? { joinBy: f.joinBy } : {}),
+    ...(Array.isArray(f.markets) ? { markets: f.markets.filter((m: string) => ["NA", "CA", "SA", "EU", "AS", "AF", "OC"].includes(m)) } : {}),
+    ...(typeof f.anonymous === "boolean" ? { anonymous: f.anonymous } : {}),
   };
   return { draft, missing: Array.isArray(r?.blockingMissing) ? r.blockingMissing.map(String) : [], question: r?.followUpQuestion ?? "" };
+}
+
+// Liga o club elegido en la búsqueda: nombre, logo, su liga y datos para saber el nivel (como la web).
+export type OfferOrg = { id: string; type: string; name: string; logo: string; country: string; genre: string; league: { name: string; logo: string; country: string; division: string | null; category: string | null; leagueTier: string | null } | null };
+export async function fetchOfferOrg(id: string): Promise<OfferOrg | null> {
+  const p = await request<any>("GET", `/organization-pages/${encodeURIComponent(id)}`).catch(() => null);
+  if (!p?.id) return null;
+  let lg: any = p.type === "LEAGUE" ? p : p.league ?? null;
+  if (!lg && p.leagueId) lg = await request<any>("GET", `/organization-pages/${encodeURIComponent(p.leagueId)}`).catch(() => null);
+  return {
+    id: String(p.id),
+    type: String(p.type ?? ""),
+    name: String(p.name ?? ""),
+    logo: String(p.logoUrl ?? ""),
+    country: String(p.country ?? ""),
+    genre: String(p.genre ?? ""),
+    league: lg ? { name: String(lg.name ?? ""), logo: String(lg.logoUrl ?? ""), country: String(lg.country ?? p.country ?? ""), division: lg.division ?? null, category: lg.category ?? null, leagueTier: lg.leagueTier ?? null } : null,
+  };
+}
+// Sueldo habitual de la liga (ofertas y propuestas de la misma categoría), para el presupuesto.
+export type SalaryRef = { league: string; reference: { n: number; p25: number; median: number; p75: number } | null };
+export async function fetchSalaryReference(orgId: string): Promise<SalaryRef | null> {
+  const r = await request<any>("GET", `/market/salary-reference/proposal?org=${encodeURIComponent(orgId)}`).catch(() => null);
+  return r ? { league: String(r.league ?? ""), reference: r.reference ?? null } : null;
 }
 
 // Páginas de liga, club u organización de un país (para poner su logo en la oferta).
