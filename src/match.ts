@@ -115,3 +115,26 @@ export function offerMatch(player: Player, offer: Offer | null): number | null {
   const cap = scores.experience === undefined ? 100 : Math.min(100, Math.round(50 + scores.experience * 0.5));
   return Math.min(100, weighted, cap);
 }
+
+// Igual que offerMatch, pero con el detalle de cada criterio para "Tu compatibilidad" en la oferta.
+export type OfferMatchItem = { key: "primary" | "secondary" | "experience" | "euPassport" | "age"; status: "match" | "partial" | "miss" };
+export function offerMatchDetail(player: Player, offer: Offer | null): { score: number; items: OfferMatchItem[] } | null {
+  const score = offerMatch(player, offer);
+  if (score === null || !offer) return null;
+  const items: OfferMatchItem[] = [];
+  const primary = offer.positions.includes(player.position);
+  const secondary = !!player.secondaryPosition && offer.positions.includes(player.secondaryPosition);
+  items.push({ key: "primary", status: primary ? "match" : "miss" });
+  if (player.secondaryPosition) items.push({ key: "secondary", status: secondary ? "match" : "miss" });
+  const required = (offer.minExperience || offer.category) as keyof typeof CATEGORY_RANK;
+  if (CATEGORY_RANK[required] && CATEGORY_RANK[player.category]) {
+    const gap = CATEGORY_RANK[required] - CATEGORY_RANK[player.category];
+    items.push({ key: "experience", status: gap <= 0 ? "match" : gap === 1 ? "partial" : "miss" });
+  }
+  if (offer.euPassport === "Si") items.push({ key: "euPassport", status: (player.euPassport ?? EU_COUNTRIES.includes(player.country)) ? "match" : "miss" });
+  if ((offer.minAge !== null || offer.maxAge !== null) && player.age > 0) {
+    const ok = (offer.minAge === null || player.age >= offer.minAge) && (offer.maxAge === null || player.age <= offer.maxAge);
+    items.push({ key: "age", status: ok ? "match" : "miss" });
+  }
+  return { score, items };
+}

@@ -1,4 +1,5 @@
 import { Ionicons } from "@expo/vector-icons";
+import Svg, { Polygon } from "react-native-svg";
 import { useState } from "react";
 import { Image, Pressable, StyleSheet, View } from "react-native";
 import Animated, { useAnimatedStyle, useSharedValue, withSequence, withSpring, withTiming } from "react-native-reanimated";
@@ -8,6 +9,7 @@ import { tc } from "../i18n";
 import { timeAgo } from "../i18n/format";
 import { COLORS, RADIUS, SHADOW } from "../theme";
 import PressableScale from "../ui/PressableScale";
+import { haptic } from "../ui/feedback";
 import Text from "./AppText";
 import Flag from "./Flag";
 
@@ -26,28 +28,41 @@ export function FeaturedSeal({ size = 18 }: { size?: number }) {
   return <Ionicons name="checkmark-circle" size={size} color="#F2B01E" />;
 }
 
-// Guardar con un pequeño "pop" y un anillo, como el botón de la web.
-export function SaveButton({ saved, onPress, size = 38 }: { saved: boolean; onPress: () => void; size?: number }) {
+// Guardar como en Instagram/TikTok: el marcador de trazo fino, sin fondo; al guardar se
+// rellena de negro con un "pop".
+export function BookmarkIcon({ filled, size = 24, color = COLORS.ink }: { filled: boolean; size?: number; color?: string }) {
+  return (
+    <Svg width={size} height={size} viewBox="0 0 24 24">
+      <Polygon
+        points="20 21 12 13.44 4 21 4 3 20 3 20 21"
+        fill={filled ? color : "none"}
+        stroke={color}
+        strokeWidth={2}
+        strokeLinecap="round"
+        strokeLinejoin="round"
+      />
+    </Svg>
+  );
+}
+
+export function SaveButton({ saved, onPress, size = 24 }: { saved: boolean; onPress: () => void; size?: number }) {
   const scale = useSharedValue(1);
-  const ring = useSharedValue(0);
   const iconStyle = useAnimatedStyle(() => ({ transform: [{ scale: scale.value }] }));
-  const ringStyle = useAnimatedStyle(() => ({ opacity: 1 - ring.value, transform: [{ scale: 0.6 + ring.value * 0.8 }] }));
   return (
     <Pressable
       onPress={() => {
-        if (!saved) {
-          scale.value = withSequence(withSpring(1.35, { damping: 6, stiffness: 400 }), withSpring(1));
-          ring.value = 0;
-          ring.value = withTiming(1, { duration: 450 });
-        }
+        scale.value = saved
+          ? withSequence(withTiming(0.85, { duration: 90 }), withSpring(1))
+          : withSequence(withSpring(1.3, { damping: 6, stiffness: 420 }), withSpring(1));
+        haptic.select();
         onPress();
       }}
-      hitSlop={8}
-      style={[styles.saveBtn, { width: size, height: size, borderRadius: size / 2 }]}
+      hitSlop={12}
+      accessibilityRole="button"
+      style={styles.saveBtn}
     >
-      <Animated.View pointerEvents="none" style={[styles.ring, { borderRadius: size / 2 }, ringStyle]} />
       <Animated.View style={iconStyle}>
-        <Ionicons name={saved ? "bookmark" : "bookmark-outline"} size={size * 0.5} color={saved ? COLORS.primary : COLORS.ink} />
+        <BookmarkIcon filled={saved} size={size} />
       </Animated.View>
     </Pressable>
   );
@@ -135,7 +150,7 @@ const styles = StyleSheet.create({
   countryRow: { flexDirection: "row", alignItems: "center", gap: 6, marginTop: 5 },
   country: { fontSize: 13, fontWeight: "500", color: COLORS.muted },
   meta: { fontSize: 13, color: COLORS.muted, marginTop: 2 },
-  saveBtn: { alignItems: "center", justifyContent: "center", backgroundColor: COLORS.surface },
+  saveBtn: { width: 32, height: 32, alignItems: "center", justifyContent: "center" },
   ring: { ...StyleSheet.absoluteFill, borderWidth: 2, borderColor: COLORS.primary },
   bottom: { flexDirection: "row", alignItems: "center", gap: 12, marginTop: 12, paddingTop: 12, borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: COLORS.border },
   salary: { fontSize: 16, fontWeight: "700", color: COLORS.primaryDark },

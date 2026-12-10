@@ -8,6 +8,7 @@ import { useTranslation } from "react-i18next";
 import Text from "../components/AppText";
 import Avatar from "../components/Avatar";
 import Crest from "../components/Crest";
+import { BookmarkIcon } from "../components/OfferCard";
 import { abbrOf } from "../components/PositionField";
 import PositionPitch from "../components/PositionPitch";
 import PhotoViewer from "../components/PhotoViewer";
@@ -275,7 +276,7 @@ export default function PlayerProfileScreen({
             <View style={{ flexDirection: "row", alignItems: "center", gap: 14 }}>
               {shareBtn}
               <Pressable onPress={onToggleSave} hitSlop={10} accessibilityLabel={saved ? t("player.unsave") : t("player.save")}>
-                <Ionicons name={saved ? "bookmark" : "bookmark-outline"} size={22} color={saved ? COLORS.primary : COLORS.ink} />
+                <BookmarkIcon filled={saved} size={23} />
               </Pressable>
             </View>
           )

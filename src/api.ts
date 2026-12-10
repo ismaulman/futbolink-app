@@ -868,6 +868,23 @@ export async function fetchJobMatchPreview(jobId: string): Promise<JobMatchPrevi
   return request<JobMatchPreview>("GET", `/jobs/${encodeURIComponent(jobId)}/match-preview`).catch(() => null);
 }
 
+// Detalle de oferta, como la web: cuenta la visita y trae visitas y veces guardada.
+export function recordJobView(jobId: string) {
+  request("POST", `/market/view/${encodeURIComponent(jobId)}`).catch(() => undefined);
+}
+export async function fetchJobStats(jobId: string): Promise<{ saves: number; views: number } | null> {
+  return request<{ saves: number; views: number }>("GET", `/market/job-stats/${encodeURIComponent(jobId)}`).catch(() => null);
+}
+// "Enviar a un amigo": le llega a Mensajes con un botón para ver la oferta (como la web).
+export type ShareRecipient = { id: string; name: string; imgUrl: string | null; puesto: string | null };
+export async function searchShareRecipients(q: string): Promise<ShareRecipient[]> {
+  const r = await request<any[]>("GET", `/messages/share-offer/users?q=${encodeURIComponent(q.trim().length < 2 ? "" : q.trim())}`).catch(() => []);
+  return (Array.isArray(r) ? r : []).map((u: any) => ({ id: String(u.id), name: String(u.name ?? ""), imgUrl: u.imgUrl ?? null, puesto: u.puesto ?? null }));
+}
+export function shareOfferToUser(jobId: string, recipientId: string, note?: string) {
+  return request("POST", "/messages/share-offer", note?.trim() ? { jobId, recipientId, note: note.trim() } : { jobId, recipientId });
+}
+
 // Para editar: la oferta COMPLETA del servidor pasada al formulario, sin perder nada
 // (deporte, sueldo tal cual, moneda, contrato, organización, logo…). Como EditJobOffer de la web.
 export async function fetchJobDraft(id: string): Promise<OfferDraft> {

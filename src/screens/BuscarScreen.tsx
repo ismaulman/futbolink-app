@@ -1,4 +1,5 @@
 import { Ionicons } from "@expo/vector-icons";
+import { BookmarkIcon } from "../components/OfferCard";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { ActivityIndicator, FlatList, Modal, Pressable, ScrollView, StyleSheet, Switch, TextInput, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
@@ -369,7 +370,7 @@ export default function BuscarScreen({ initialQuery = "", live, savedIds, onOpen
                 </Text>
               </View>
               <Pressable onPress={() => onToggleSave(item.id)} hitSlop={10}>
-                <Ionicons name={savedIds.includes(item.id) ? "bookmark" : "bookmark-outline"} size={20} color={savedIds.includes(item.id) ? COLORS.primary : COLORS.muted} />
+                <BookmarkIcon filled={savedIds.includes(item.id)} size={21} />
               </Pressable>
             </Pressable>
           )}

@@ -3,14 +3,16 @@ import { ComponentProps, useEffect, useState } from "react";
 import { ActivityIndicator, Alert, Image, Pressable, ScrollView, Share, StyleSheet, View } from "react-native";
 import { shareLinks } from "../deepLinks";
 import AgencyApplySheet from "../components/AgencyApplySheet";
+import { MatchCard, ReportOfferSheet, ShareFriendSheet, ShareOfferCard } from "../components/OfferExtras";
+import * as api from "../api";
 import Animated, { FadeIn } from "react-native-reanimated";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { useTranslation } from "react-i18next";
 import Text from "../components/AppText";
 import Crest from "../components/Crest";
 import Flag from "../components/Flag";
-import { FeaturedSeal } from "../components/OfferCard";
-import { Offer } from "../data";
+import { FeaturedSeal, SaveButton } from "../components/OfferCard";
+import { Offer, Player } from "../data";
 import { tc } from "../i18n";
 import { timeAgo } from "../i18n/format";
 import { loadOfferTranslation, loadOrgPage } from "../liveData";
@@ -34,6 +36,9 @@ type Props = {
   own?: { onApplicants: () => void; onEdit: () => void; onDelete: () => Promise<void> };
   // Agencia (con cuenta real): "Postular jugadores" de su cartera.
   agency?: { myId: string; onOpenPortfolio?: () => void };
+  saved?: boolean; // guardada (marcador, como Instagram/TikTok)
+  onToggleSave?: () => void;
+  me?: Player | null; // jugador que mira: "Tu compatibilidad" (como la web)
 };
 
 function Info({ icon, label, value, accent }: { icon: IconName; label: string; value: string; accent?: boolean }) {
@@ -52,7 +57,16 @@ function Info({ icon, label, value, accent }: { icon: IconName; label: string; v
 
 // Detalle de oferta como /jobs/[id] de la web: logo grande, destacada, país y liga
 // enlazados, datos con íconos, traducción, requisitos y descripción.
-export default function OfertaScreen({ offer, applied, live, onBack, onApply, onOpenClub, onOpenLeague, onOpenCountry, own, agency }: Props) {
+export default function OfertaScreen({ offer, applied, live, onBack, onApply, onOpenClub, onOpenLeague, onOpenCountry, own, agency, saved, onToggleSave, me }: Props) {
+  const [friendOpen, setFriendOpen] = useState(false);
+  const [reportOpen, setReportOpen] = useState(false);
+  const [stats, setStats] = useState<{ saves: number; views: number } | null>(null);
+  // Como la web: cuenta la visita (si no es tuya) y muestra visitas y veces guardada.
+  useEffect(() => {
+    if (!live) return;
+    if (!own) api.recordJobView(offer.id);
+    api.fetchJobStats(offer.id).then(setStats);
+  }, [live, offer.id]);
   const [agencyOpen, setAgencyOpen] = useState(false);
   const [deleting, setDeleting] = useState(false);
   const { t, i18n } = useTranslation();
@@ -119,6 +133,11 @@ export default function OfertaScreen({ offer, applied, live, onBack, onApply, on
           <Ionicons name="chevron-back" size={24} color={COLORS.ink} />
         </Pressable>
         <View style={{ flex: 1 }} />
+        {onToggleSave && !own && (
+          <View style={[styles.back, { marginRight: 2 }]}>
+            <SaveButton saved={!!saved} onPress={onToggleSave} />
+          </View>
+        )}
         {live && (
           <Pressable
             onPress={() => {
@@ -167,6 +186,30 @@ export default function OfertaScreen({ offer, applied, live, onBack, onApply, on
           </View>
         )}
         <Text style={styles.title}>{title}</Text>
+        <View style={styles.metaRow}>
+          <Ionicons name="time-outline" size={13} color={COLORS.muted} />
+          <Text style={styles.metaText}>
+            {t("jd.publishedPrefixLabel")} {timeAgo(t, offer.postedHoursAgo).replace(/^./, (c) => c.toLowerCase())}
+          </Text>
+          {!!stats && stats.views > 0 && (
+            <>
+              <Text style={styles.metaDot}>·</Text>
+              <Ionicons name="eye-outline" size={13} color={COLORS.muted} />
+              <Text style={styles.metaText}>
+                {stats.views} {t("jd.offerViewsLabel")}
+              </Text>
+            </>
+          )}
+          {!!stats && stats.saves > 0 && (
+            <>
+              <Text style={styles.metaDot}>·</Text>
+              <Ionicons name="bookmark-outline" size={12} color={COLORS.muted} />
+              <Text style={styles.metaText}>
+                {stats.saves} {t("jd.offerSavesLabel")}
+              </Text>
+            </>
+          )}
+        </View>
 
         {/* País, club y liga: enlazados como en la web */}
         <View style={styles.links}>
@@ -193,8 +236,9 @@ export default function OfertaScreen({ offer, applied, live, onBack, onApply, on
         <View style={styles.salaryBox}>
           <Ionicons name="cash-outline" size={20} color={COLORS.primaryDark} />
           <Text style={styles.salary}>{offer.salary || t("api.salaryOpen")}</Text>
-          <Text style={styles.posted}>{timeAgo(t, offer.postedHoursAgo)}</Text>
         </View>
+
+        {me !== undefined && !own && !agency && <MatchCard player={me} offer={offer} />}
 
         <View style={styles.card}>
           {rows
@@ -239,6 +283,15 @@ export default function OfertaScreen({ offer, applied, live, onBack, onApply, on
               <Text style={styles.body}>{description}</Text>
             </View>
           </>
+        )}
+
+        <ShareOfferCard offer={offer} onFriend={live ? () => setFriendOpen(true) : undefined} />
+
+        {!own && (
+          <Pressable onPress={() => (haptic.tap(), setReportOpen(true))} style={styles.report} hitSlop={6}>
+            <Ionicons name="flag-outline" size={14} color={COLORS.muted} />
+            <Text style={styles.reportText}>{t("jd.reportSuspiciousLabel")}</Text>
+          </Pressable>
         )}
       </ScrollView>
 
@@ -286,12 +339,24 @@ export default function OfertaScreen({ offer, applied, live, onBack, onApply, on
             <Text style={styles.applyText}>{t("ao.title")}</Text>
           </Pressable>
         ) : (
+          <>
+          {!applied && (
+            <View style={styles.interestRow}>
+              <Text style={styles.interestKicker}>{t("jd.interestedInOfferLabel")}</Text>
+              <View style={styles.oppBadge}>
+                <Text style={styles.oppText}>{t("jd.opportunityBadge")}</Text>
+              </View>
+            </View>
+          )}
           <Pressable onPress={onApply} disabled={applied} style={({ pressed }) => [styles.applyButton, applied && styles.appliedButton, pressed && styles.pressed]}>
             <Ionicons name={applied ? "checkmark-circle" : "paper-plane-outline"} size={18} color={applied ? COLORS.primaryDark : COLORS.white} />
             <Text style={[styles.applyText, applied && styles.appliedText]}>{applied ? t("offer.appliedFull") : t("offer.applyNow")}</Text>
           </Pressable>
+          </>
         )}
       </View>
+      {live && <ShareFriendSheet open={friendOpen} offer={offer} onClose={() => setFriendOpen(false)} />}
+      <ReportOfferSheet open={reportOpen} offer={offer} onClose={() => setReportOpen(false)} />
       {agency && (
         <AgencyApplySheet
           open={agencyOpen}
@@ -314,6 +379,15 @@ export default function OfertaScreen({ offer, applied, live, onBack, onApply, on
 }
 
 const styles = StyleSheet.create({
+  metaRow: { flexDirection: "row", alignItems: "center", justifyContent: "center", flexWrap: "wrap", gap: 4, marginTop: 6 },
+  metaText: { fontSize: 12, color: COLORS.muted },
+  metaDot: { fontSize: 12, color: COLORS.subtle, marginHorizontal: 2 },
+  report: { flexDirection: "row", alignItems: "center", justifyContent: "center", gap: 6, marginTop: 22, paddingVertical: 8 },
+  reportText: { fontSize: 13, color: COLORS.muted, textDecorationLine: "underline" },
+  interestRow: { flexDirection: "row", alignItems: "center", justifyContent: "space-between", marginBottom: 8 },
+  interestKicker: { fontSize: 13, fontWeight: "600", color: COLORS.muted },
+  oppBadge: { paddingHorizontal: 9, paddingVertical: 3, borderRadius: 999, backgroundColor: COLORS.primarySoft },
+  oppText: { fontSize: 11, fontWeight: "800", color: COLORS.primaryDark },
   flex: { flex: 1, minWidth: 0 },
   pressed: { opacity: 0.85 },
   screen: { flex: 1, backgroundColor: COLORS.surface },

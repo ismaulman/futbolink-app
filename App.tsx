@@ -1153,6 +1153,9 @@ export default function App() {
       <OfertaScreen
         offer={selectedOffer}
         live={!!session}
+        saved={savedIds.includes(selectedOffer.id)}
+        onToggleSave={() => toggleSave(selectedOffer.id)}
+        me={user.role === "player" ? viewOfProfile(user, profile, verification === "verified", t("career.present")) : undefined}
         applied={appliedIds.includes(selectedOffer.id)}
         onBack={() => setSelectedOffer(null)}
         onApply={() => apply(selectedOffer.id)}
