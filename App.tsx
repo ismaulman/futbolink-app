@@ -75,7 +75,7 @@ import OrgPageScreen from "./src/screens/OrgPageScreen";
 import OrgPagesScreen from "./src/screens/OrgPagesScreen";
 import PlanScreen from "./src/screens/PlanScreen";
 import VerificationScreen from "./src/screens/VerificationScreen";
-import LiveMatchScreen from "./src/screens/LiveMatchScreen";
+import LiveMatchScreen, { resetMatchMemo } from "./src/screens/LiveMatchScreen";
 import SendProposalSheet from "./src/components/SendProposalSheet";
 import PlayerRepresentationScreen from "./src/screens/PlayerRepresentationScreen";
 import CandidatesBoardScreen from "./src/screens/CandidatesBoardScreen";
@@ -139,6 +139,7 @@ export default function App() {
   const [ownSeasons, setOwnSeasons] = useState<Season[]>([]);
   const [ownAgent, setOwnAgent] = useState<{ id: string; name: string; imgUrl: string | null; url: string } | null>(null);
   const [editingOfferId, setEditingOfferId] = useState<string | null>(null);
+  const [publishSeed, setPublishSeed] = useState<Partial<OfferDraft> | null>(null); // oferta armada desde el Recruit Match
   const [repRequests, setRepRequests] = useState<RepRequest[]>(INITIAL_REP_REQUESTS);
   const [repAgentId, setRepAgentId] = useState<string | null>(null);
   const [buscarQuery, setBuscarQuery] = useState("");
@@ -579,6 +580,7 @@ export default function App() {
   const logout = () => {
     track("logout");
     resetAnalytics();
+    resetMatchMemo();
     api.logout();
     restoreMockOrgs();
     restoreMockGrowth();
@@ -1131,11 +1133,14 @@ export default function App() {
     content = (
       <PublishOfferScreen
         onBack={() => {
-          setOverlay(editing ? "candidates" : null);
+          setOverlay(editing ? "candidates" : publishSeed ? "match" : null);
           setEditingOfferId(null);
           setPublishError(null);
+          setPublishSeed(null);
         }}
         initial={editing ? offerToDraft(publishedOffers.find((o) => o.id === editing.id), editing) : undefined}
+        seed={editing ? undefined : publishSeed ?? undefined}
+        key={publishSeed ? "seed" : "plain"}
         reusable={myOffers.map((m) => ({
           id: m.id,
           title: m.title,
@@ -1158,6 +1163,8 @@ export default function App() {
                 feedback.success();
                 reloadMyJobs();
                 setEditingOfferId(null);
+                if (publishSeed && !editing) api.matchEvent("OFFER_PUBLISHED", (r as any).id);
+                setPublishSeed(null);
                 if (r.status === "SCHEDULED") {
                   setCelebrate({ title: t("adm.doneScheduled"), subtitle: draft.scheduledAt ? new Date(draft.scheduledAt).toLocaleString(i18n.language, { weekday: "long", day: "numeric", month: "long", hour: "2-digit", minute: "2-digit" }) : "" });
                 } else if (r.status === "OPEN") {
@@ -1282,6 +1289,12 @@ export default function App() {
         key={matchInitial ? "club-" + matchInitial.position : "free"}
         initial={matchInitial}
         onOpenUser={openSearchUser}
+        onPublishOffer={(seed) => {
+          setPublishSeed(seed);
+          setEditingOfferId(null);
+          setPublishError(null);
+          setOverlay("publish");
+        }}
         onBack={() => {
           setOverlay(matchInitial ? "myClub" : null);
           setMatchInitial(null);

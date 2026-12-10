@@ -1302,43 +1302,132 @@ export type MatchQuery = {
   profileKind: "FOOTBALLER" | "STAFF";
   minAge?: number;
   maxAge?: number;
-  citizenshipMode?: string;
+  citizenshipMode?: string; // EU_ONLY | EU_AND_NON_EU | NATIONALITIES
+  nationalities?: string[]; // "*" = todas (no filtra)
+  leagueId?: string;
   leagueLevel?: number;
-  availabilityType?: string;
+  availabilityType?: string; // IMMEDIATE | WITHIN_3_MONTHS | BY_DATE
+  availableBy?: string; // AAAA-MM-DD con BY_DATE
+  budgetMin?: string;
   budgetMax?: string;
   offset?: number;
   limit?: number;
+  // Solo para elegir ligas en la app: NO viajan al servidor (no los acepta).
   genre?: string;
   sport?: string;
+  leagueCountry?: string;
 };
 export type MatchRow = {
   user: SearchUser;
   score: number | null;
-  breakdown: { key: string; status: "match" | "partial" | "miss" | "unknown"; points: number; weight: number }[];
+  breakdown: { key: string; status: "match" | "partial" | "miss" | "unknown"; points: number; weight: number; label?: string }[];
   league: string;
+  clubLogo: string | null;
+  salary: string | null; // tramo de pretensión (valor de SALARY_RANGES)
+  marketValue: string | null;
 };
-export type MatchResponse = { rows: MatchRow[]; total: number; locked: boolean };
+export type MatchCriteria = Record<string, unknown> & { position?: string; profileKind?: string };
+export type MatchResponse = { rows: MatchRow[]; total: number; locked: boolean; offset: number; criteria: MatchCriteria | null };
+const isStaffPuesto = (p?: string | null) => {
+  const v = String(p ?? "").trim().toLowerCase();
+  return !!v && v !== "jugador";
+};
 const matchRows = (r: any): MatchResponse => ({
   total: Number(r?.total ?? 0),
+  offset: Number(r?.offset ?? 0),
+  criteria: r?.criteria ?? null,
   locked: !!r?.compatibilityLocked,
   rows: (Array.isArray(r?.results) ? r.results : [])
     .filter((x: any) => x?.player?.id)
-    .map((x: any) => ({
-      user: searchUserFrom(x.player),
-      score: typeof x.score === "number" ? x.score : null,
-      breakdown: Array.isArray(x.breakdown) ? x.breakdown : [],
-      league: [x.player.currentLeagueName, x.player.currentLeagueCountry].filter(Boolean).join(" · "),
-    })),
+    .map((x: any) => {
+      const pl = x.player;
+      // La búsqueda no trae el rol: todos son perfiles de jugador/staff (como hace la web).
+      const user = searchUserFrom({ ...pl, role: "PLAYER", puesto: isStaffPuesto(pl.puesto) ? pl.puesto : "Jugador" });
+      const tray = Array.isArray(pl.trayectorias) ? pl.trayectorias : [];
+      const cur = tray.find((t: any) => !t.fechaFinalizacion) ?? tray[0];
+      if (cur?.club && !user.club) user.club = cur.club;
+      return {
+        user,
+        score: typeof x.score === "number" ? x.score : null,
+        breakdown: Array.isArray(x.breakdown) ? x.breakdown : [],
+        league: [pl.currentLeagueName, pl.currentLeagueCountry].filter(Boolean).join(" · "),
+        clubLogo: cur?.clubPageLogo ?? null,
+        salary: pl.expectedSalary ?? null,
+        marketValue: pl.marketValue ?? null,
+      };
+    }),
 });
-export async function matchSearch(q: MatchQuery): Promise<MatchResponse> {
-  const qs = Object.entries({ limit: 20, ...q, source: "MANUAL" })
-    .filter(([, v]) => v !== undefined && v !== "" && v !== null)
-    .map(([k, v]) => `${k}=${encodeURIComponent(String(v))}`)
+const MATCH_UI_ONLY = new Set(["genre", "sport", "leagueCountry"]);
+export async function matchSearch(q: MatchQuery, source: "AI" | "MANUAL" = "MANUAL"): Promise<MatchResponse> {
+  const qs = Object.entries({ limit: 20, ...q, source })
+    .filter(([k, v]) => !MATCH_UI_ONLY.has(k) && v !== undefined && v !== "" && v !== null)
+    .filter(([, v]) => !Array.isArray(v) || (v.length > 0 && !v.includes("*")))
+    .map(([k, v]) => `${k}=${encodeURIComponent(Array.isArray(v) ? v.join(",") : String(v))}`)
     .join("&");
   return matchRows(await request<any>("GET", `/recruit-match/search?${qs}`));
 }
 export async function matchFeatured(kind: "FOOTBALLER" | "STAFF"): Promise<MatchResponse> {
   return matchRows(await request<any>("GET", `/recruit-match/featured?profileKind=${kind}`));
+}
+// Chat con IA: convierte lo que escribe el reclutador en filtros (no busca).
+export type MatchParse = {
+  reply: string;
+  filters: Partial<MatchQuery>;
+  league: { leagueId: string; name: string; leagueCountry?: string; division?: string; leagueLevel?: number; logoUrl?: string | null } | null;
+};
+export async function matchParse(message: string, history: { role: "user" | "assistant"; content: string }[], current: Record<string, unknown>): Promise<MatchParse> {
+  const r = await request<any>("POST", "/recruit-match/parse", { message, history, current });
+  return { reply: String(r?.reply ?? ""), filters: r?.filters ?? {}, league: r?.league ?? null };
+}
+export function matchProfileView(playerId: string) {
+  request("POST", "/recruit-match/profile-view", { playerId }).catch(() => undefined);
+}
+export function matchEvent(type: "ALERT_SAVED" | "OFFER_PUBLISHED", jobId?: string) {
+  request("POST", "/recruit-match/events", jobId ? { type, jobId } : { type }).catch(() => undefined);
+}
+export async function createAlertFromSearch(criteria: MatchCriteria, profileKind: "PLAYER" | "STAFF") {
+  return request("POST", "/talent-alerts", { source: "SEARCH", criteria, profileKind });
+}
+// Ligas para "Liga mínima": países con ligas y las ligas de un país (género y deporte).
+export type FilterLeague = { id: string; name: string; division: string | null; logoUrl: string | null };
+export async function fetchLeagueCountries(): Promise<string[]> {
+  const r = await request<any>("GET", "/organization-pages/league-countries");
+  return Array.isArray(r) ? r.map(String) : [];
+}
+export async function fetchLeaguesForFilter(country: string, genre?: string, sport?: string): Promise<FilterLeague[]> {
+  const qs = [`country=${encodeURIComponent(country)}`, genre ? `genre=${encodeURIComponent(genre)}` : "", sport ? `sport=${encodeURIComponent(sport)}` : ""].filter(Boolean).join("&");
+  const r = await request<any>("GET", `/organization-pages/leagues-for-filter?${qs}`);
+  return (Array.isArray(r) ? r : []).map((l: any) => ({ id: String(l.id), name: String(l.name ?? ""), division: l.division ?? null, logoUrl: l.logoUrl ?? null }));
+}
+// Qué incluye el plan Recruit de quien busca (filtros, topes, compatibilidad, alertas).
+export type RecruitCaps = {
+  canSearch: boolean;
+  maxResults: number | null;
+  allowedFilters: string[];
+  canSeeCompatibility: boolean;
+  canViewContacts: boolean;
+  canUseShortlist: boolean;
+  canReceiveAlerts: boolean;
+};
+export type RecruitEntitlements = { tier: string; expiresAt: string | null; credits: number | null; caps: RecruitCaps };
+export async function fetchRecruitEntitlements(): Promise<RecruitEntitlements | null> {
+  const e = await request<any>("GET", "/recruit-entitlements/me").catch(() => null);
+  if (!e?.capabilities) return null;
+  const c = e.capabilities;
+  return {
+    tier: String(e.plan?.tier ?? "FREE"),
+    expiresAt: e.plan?.expiresAt ?? null,
+    credits: e.credits ? Number(e.credits.balance ?? e.credits.remaining ?? 0) : null,
+    caps: {
+      canSearch: c.canSearch !== false,
+      maxResults: typeof c.maxResults === "number" ? c.maxResults : null,
+      allowedFilters: Array.isArray(c.allowedFilters) ? c.allowedFilters : [],
+      canSeeCompatibility: !!c.canSeeCompatibility,
+      canViewContacts: !!c.canViewContacts,
+      canUseShortlist: !!c.canUseShortlist,
+      canReceiveAlerts: !!c.canReceiveAlerts,
+    },
+  };
 }
 
 // ---------------------------------------------------------------- mis páginas (club, agencia…), como /pages/mine de la web

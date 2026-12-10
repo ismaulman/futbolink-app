@@ -90,7 +90,7 @@ export default function LiveMyClubScreen({ onOpenUser, onOpenMatch, onOpenPage, 
           setSuggest({});
           return;
         }
-        setSuggest((s) => ({ ...s, [pos]: { rows: [], total: 0, locked: false } }));
+        setSuggest((s) => ({ ...s, [pos]: { rows: [], total: 0, locked: false, offset: 0, criteria: null } }));
       }
     }
   }, []);

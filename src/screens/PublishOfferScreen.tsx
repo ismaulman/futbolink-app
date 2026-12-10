@@ -44,6 +44,7 @@ type Props = {
   requireLogo?: boolean; // con sesión real, como en la web
   live?: boolean; // memoria del ofertante, IA y páginas de organizaciones
   admin?: boolean; // admin: anónima, nivel y programar la publicación (como en el panel de la web)
+  seed?: Partial<OfferDraft>; // oferta nueva ya cargada (p. ej. "Publicar esta búsqueda" del Recruit Match)
 };
 
 // Mismos pasos que el asistente de la web (Perfil, Posición, Ubicación, Condiciones, Presentación),
@@ -81,13 +82,14 @@ export default function PublishOfferScreen({
   requireLogo,
   live,
   admin,
+  seed,
 }: Props) {
   const { t, i18n } = useTranslation();
   const insets = useSafeAreaInsets();
   const editing = !!initial;
-  const [draft, setDraft] = useState<OfferDraft>(initial ?? { ...EMPTY_DRAFT, logo: defaultLogo ?? "", ...(admin ? { anonymous: true, tier: "BASIC" as const } : {}) });
+  const [draft, setDraft] = useState<OfferDraft>(initial ?? { ...EMPTY_DRAFT, logo: defaultLogo ?? "", ...(admin ? { anonymous: true, tier: "BASIC" as const } : {}), ...seed });
   const [schedOpen, setSchedOpen] = useState(false);
-  const [mode, setMode] = useState<Mode>(editing ? "wizard" : "chooser");
+  const [mode, setMode] = useState<Mode>(editing || seed ? "wizard" : "chooser");
   const [step, setStep] = useState(editing ? STEPS.indexOf("review") : 0);
   const [dir, setDir] = useState<1 | -1>(1);
   const [titleEdited, setTitleEdited] = useState(!!initial?.title);
