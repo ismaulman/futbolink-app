@@ -4630,5 +4630,22 @@
   "sw.DupError": "Non siamo riusciti a caricare quella ricerca.",
   "sw.AiError": "Non siamo riusciti a creare la ricerca. Riprova.",
   "pw.dictateHint": "Per dettarlo, tocca il microfono della tastiera.",
-  "pw.noReusable": "Non hai ancora pubblicato ricerche da duplicare."
+  "pw.noReusable": "Non hai ancora pubblicato ricerche da duplicare.",
+  "rr.rejectReasonTitle": "Perché rifiuti?",
+  "rr.rejectReasonHint": "Facoltativo. Aiuta a migliorare le prossime richieste.",
+  "rr.rejectReasonSkip": "Rifiuta senza motivo",
+  "rr.rejectReasonCancel": "Annulla",
+  "rr.rejectReason_ALREADY_HAS_AGENT": "Ho già un agente",
+  "rr.rejectReason_DONT_KNOW_AGENT": "Non conosco questo agente",
+  "rr.rejectReason_NOT_INTERESTED": "Non mi interessa",
+  "rr.rejectReason_NOT_NOW": "Non è il momento",
+  "rr.rejectReason_DOES_NOT_FIT": "Non si adatta al mio portafoglio",
+  "rr.rejectReason_OTHER": "Altro motivo",
+  "notif.accept": "Accetta",
+  "notif.reject": "Rifiuta",
+  "notif.repTitle": "Richiesta di rappresentanza",
+  "notif.repAgency": "Agenzia: {{name}}",
+  "notif.repAccepted": "Hai accettato la richiesta di rappresentanza",
+  "notif.repRejected": "Hai rifiutato la richiesta di rappresentanza",
+  "notif.seeProfile": "Vedi profilo"
 }

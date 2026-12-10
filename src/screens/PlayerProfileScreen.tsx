@@ -525,7 +525,12 @@ export default function PlayerProfileScreen({
                           </View>
                         )}
                       </View>
-                      <Text style={styles.meta}>{[it.league, it.category ? tc(it.category) : ""].filter(Boolean).join(" · ")}</Text>
+                      {(!!it.league || !!it.category) && (
+                        <View style={styles.leagueRow}>
+                          {!!it.league && !!it.leagueLogo && <Crest name={it.league} size={16} logo={it.leagueLogo} />}
+                          <Text style={[styles.meta, { marginTop: 0 }]}>{[it.league, it.category ? tc(it.category) : ""].filter(Boolean).join(" · ")}</Text>
+                        </View>
+                      )}
                       <Text style={styles.meta}>
                         {it.period}
                         {it.country ? "  ·  " : ""}{!!it.country && <Flag country={it.country} size={12} />}{it.country ? ` ${tc(it.country)}` : ""}
@@ -585,6 +590,7 @@ function Num({ v, l }: { v: number; l: string }) {
 }
 
 const styles = StyleSheet.create({
+  leagueRow: { flexDirection: "row", alignItems: "center", gap: 6, marginTop: 2 },
   mt8: { marginTop: 8 },
   avatarWrap: { position: "relative" },
   camera: { position: "absolute", right: 0, bottom: 0, width: 26, height: 26, borderRadius: 13, backgroundColor: COLORS.primary, borderWidth: 2, borderColor: COLORS.white, alignItems: "center", justifyContent: "center" },

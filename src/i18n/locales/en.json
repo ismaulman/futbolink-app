@@ -4630,5 +4630,22 @@
   "sw.DupError": "We couldn't load that search.",
   "sw.AiError": "We couldn't build the search. Try again.",
   "pw.dictateHint": "To dictate it, tap the microphone on your keyboard.",
-  "pw.noReusable": "You haven't published searches to duplicate yet."
+  "pw.noReusable": "You haven't published searches to duplicate yet.",
+  "rr.rejectReasonTitle": "Why are you declining?",
+  "rr.rejectReasonHint": "Optional. It helps make future requests better.",
+  "rr.rejectReasonSkip": "Decline without a reason",
+  "rr.rejectReasonCancel": "Cancel",
+  "rr.rejectReason_ALREADY_HAS_AGENT": "I already have an agent",
+  "rr.rejectReason_DONT_KNOW_AGENT": "I don't know this agent",
+  "rr.rejectReason_NOT_INTERESTED": "I'm not interested",
+  "rr.rejectReason_NOT_NOW": "Not the right time",
+  "rr.rejectReason_DOES_NOT_FIT": "Doesn't fit my portfolio",
+  "rr.rejectReason_OTHER": "Other reason",
+  "notif.accept": "Accept",
+  "notif.reject": "Reject",
+  "notif.repTitle": "Representation request",
+  "notif.repAgency": "Agency: {{name}}",
+  "notif.repAccepted": "You accepted the representation request",
+  "notif.repRejected": "You rejected the representation request",
+  "notif.seeProfile": "View profile"
 }

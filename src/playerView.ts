@@ -19,7 +19,7 @@ export type Season = {
   goalsConceded: number;
 };
 
-export type CareerItem = { club: string; league: string; country: string; category: string; period: string; current: boolean; logo?: string | null };
+export type CareerItem = { club: string; league: string; country: string; category: string; period: string; current: boolean; logo?: string | null; leagueLogo?: string | null };
 
 export type PlayerView = Player & {
   birthday: string;
@@ -126,6 +126,7 @@ export function viewOfProfile(user: User, profile: Profile, verified: boolean, p
     period: `${monthYear(c.start)} – ${c.end ? monthYear(c.end) : presentLabel}`,
     current: !c.end,
     logo: c.logo ?? null,
+    leagueLogo: c.ligaPageLogo ?? null,
   }));
   const current = items.find((i) => i.current);
   const lg = current ? leagueByName(current.league, current.country) : undefined;

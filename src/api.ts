@@ -302,6 +302,11 @@ export async function fetchNotifications(audience: "seeker" | "offerer") {
         : undefined,
     }));
 }
+// Aceptar o rechazar una solicitud de representación desde el aviso (como la web).
+export function respondRepFromNotification(notificationId: string, status: "ACCEPTED" | "REJECTED", rejectionReason?: string | null) {
+  return request("POST", `/notifications/${encodeURIComponent(notificationId)}/respond-representation-request`, rejectionReason ? { status, rejectionReason } : { status });
+}
+
 export function markNotificationRead(id: string) {
   return request("PATCH", `/notifications/${encodeURIComponent(id)}/read`).catch(() => undefined);
 }

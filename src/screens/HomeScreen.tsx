@@ -38,6 +38,9 @@ type Props = {
   onOpenTryouts?: () => void;
   onOpenReview?: () => void;
   onSearchPlayers?: () => void; // quien recluta: buscador avanzado
+  // Los avisos del Inicio también se tocan (abren lo que corresponde) y la representación se responde ahí mismo.
+  onOpenNotification?: (n: AppNotification) => void;
+  onRepDone?: (n: AppNotification, status: "ACCEPTED" | "REJECTED") => void;
 };
 
 function Stat({ value, label }: { value: number; label: string }) {
@@ -185,7 +188,7 @@ export default function HomeScreen(props: Props) {
       </View>
       {feed.length === 0 && <Text style={styles.empty}>{t("notif.empty")}</Text>}
       {feed.slice(0, 4).map((item) => (
-        <NotificationRow key={item.id} item={item} />
+        <NotificationRow key={item.id} item={item} onPress={props.onOpenNotification} onRepDone={props.onRepDone} viewerIsPlayer={props.user.role !== "agency"} />
       ))}
 
       <PressableScale onPress={props.onOpenPlan} style={[styles.card, styles.planCard]}>

@@ -460,6 +460,11 @@ export default function App() {
   };
 
   // Tocar un aviso: se marca como leído y lleva a lo que corresponde (como la web).
+  // Representación respondida desde el aviso: queda leída (la web la marca igual).
+  const repAnswered = (n: AppNotification) => {
+    setNotifications((c) => c.map((x) => (x.id === n.id ? { ...x, read: true } : x)));
+  };
+
   const openNotification = (n: AppNotification) => {
     setNotifications((c) => c.map((x) => (x.id === n.id ? { ...x, read: true } : x)));
     if (session && !n.read) api.markNotificationRead(n.id);
@@ -1672,6 +1677,8 @@ export default function App() {
           if (session) api.markAllNotificationsRead();
         }}
         onOpen={openNotification}
+        onRepDone={repAnswered}
+        viewerIsPlayer={user.role !== "agency"}
         onBack={() => setOverlay(null)}
       />
     );
@@ -1829,6 +1836,8 @@ export default function App() {
             : undefined
         }
         onOpenReview={() => setOverlay("review")}
+        onOpenNotification={openNotification}
+        onRepDone={repAnswered}
       />
     );
   } else if (tab === "explorar") {

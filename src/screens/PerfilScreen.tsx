@@ -2,6 +2,7 @@ import { Ionicons } from "@expo/vector-icons";
 import { Image, Pressable, ScrollView, StyleSheet, View } from "react-native";
 import Text from "../components/AppText";
 import Avatar from "../components/Avatar";
+import Crest from "../components/Crest";
 import PressableScale from "../ui/PressableScale";
 import { Tool } from "../components/ToolRow";
 import { LANGUAGES, SOCIAL_NETWORKS, ageFrom, flagOf } from "../playerProfile";
@@ -255,14 +256,17 @@ export default function PerfilScreen({ user, profile, appliedCount, onEdit, onSe
           <View style={styles.list}>
             {sortCareer(profile.career).map((item) => (
               <View key={item.id} style={styles.careerRow}>
-                <View style={styles.careerDot} />
+                <Crest name={item.club} size={36} logo={item.logo} />
                 <View style={styles.careerBody}>
                   <Text style={styles.careerClub}>{item.club}</Text>
-                  <Text style={styles.careerDetail}>
-                    {[item.league, item.category].filter(Boolean).join(" · ")}
-                    {item.league || item.category ? " · " : ""}
-                    {item.start} – {item.end || t("career.present")}
-                  </Text>
+                  <View style={{ flexDirection: "row", alignItems: "center", gap: 5 }}>
+                    {!!item.league && !!item.ligaPageLogo && <Crest name={item.league} size={14} logo={item.ligaPageLogo} />}
+                    <Text style={[styles.careerDetail, { flexShrink: 1 }]}>
+                      {[item.league, item.category ? tc(item.category) : ""].filter(Boolean).join(" · ")}
+                      {item.league || item.category ? " · " : ""}
+                      {item.start} – {item.end || t("career.present")}
+                    </Text>
+                  </View>
                 </View>
               </View>
             ))}

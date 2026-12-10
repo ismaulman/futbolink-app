@@ -1,6 +1,9 @@
 import { Ionicons } from "@expo/vector-icons";
-import { ComponentProps } from "react";
-import { Image, Pressable, ScrollView, StyleSheet, View } from "react-native";
+import { ComponentProps, useState } from "react";
+import { ActivityIndicator, Alert, Image, Modal, Pressable, ScrollView, StyleSheet, View } from "react-native";
+import * as api from "../api";
+import { tc } from "../i18n";
+import { feedback, haptic } from "../ui/feedback";
 import { useTranslation } from "react-i18next";
 import Text from "../components/AppText";
 import ScreenHeader from "../components/ScreenHeader";
@@ -57,10 +60,86 @@ export const notificationTarget = (item: AppNotification) => {
 };
 
 // Una fila de aviso (se usa acá y en el Inicio).
-export function NotificationRow({ item, onPress }: { item: AppNotification; onPress?: (n: AppNotification) => void }) {
+// Solicitud de representación: Aceptar / Rechazar (con motivo) dentro del aviso, como la web.
+function RepActions({ item, viewerIsPlayer, onDone }: { item: AppNotification; viewerIsPlayer: boolean; onDone: (n: AppNotification, status: "ACCEPTED" | "REJECTED") => void }) {
+  const { t } = useTranslation();
+  const m = item.meta ?? {};
+  const [busy, setBusy] = useState<"" | "ACCEPTED" | "REJECTED">("");
+  const [asking, setAsking] = useState(false);
+  const reasons = viewerIsPlayer ? ["ALREADY_HAS_AGENT", "DONT_KNOW_AGENT", "NOT_INTERESTED", "NOT_NOW", "OTHER"] : ["DOES_NOT_FIT", "NOT_NOW", "NOT_INTERESTED", "OTHER"];
+  const send = async (status: "ACCEPTED" | "REJECTED", reason?: string | null) => {
+    setAsking(false);
+    setBusy(status);
+    try {
+      await api.respondRepFromNotification(item.id, status, reason);
+      feedback.success();
+      onDone(item, status);
+      Alert.alert(status === "ACCEPTED" ? t("notif.repAccepted") : t("notif.repRejected"));
+    } catch (e) {
+      haptic.error();
+      Alert.alert(t("api.errServer"), (e as Error)?.message ?? "");
+    } finally {
+      setBusy("");
+    }
+  };
+  return (
+    <View style={styles.repBox}>
+      {m.initiatedByPlayer === true && !!m.playerName && (
+        <View style={styles.repPlayer}>
+          <Avatar name={m.playerName} uri={m.playerImgUrl ?? undefined} size={34} />
+          <View style={{ flex: 1 }}>
+            <Text style={styles.repName}>{m.playerName}</Text>
+            <Text style={styles.time}>{[m.playerPosition ? tc(m.playerPosition) : "", m.playerNationality ? tc(m.playerNationality) : ""].filter(Boolean).join(" · ")}</Text>
+          </View>
+        </View>
+      )}
+      {!!m.recruiterAgency && <Text style={styles.extra}>{t("notif.repAgency", { name: m.recruiterAgency })}</Text>}
+      <View style={styles.repBtns}>
+        <Pressable onPress={() => (haptic.tap(), send("ACCEPTED"))} disabled={!!busy} style={[styles.repBtn, styles.repAccept]}>
+          {busy === "ACCEPTED" ? <ActivityIndicator size="small" color={COLORS.white} /> : <Text style={styles.repAcceptText}>{t("notif.accept")}</Text>}
+        </Pressable>
+        <Pressable onPress={() => (haptic.tap(), setAsking(true))} disabled={!!busy} style={styles.repBtn}>
+          {busy === "REJECTED" ? <ActivityIndicator size="small" color={COLORS.ink} /> : <Text style={styles.repRejectText}>{t("notif.reject")}</Text>}
+        </Pressable>
+      </View>
+      <Modal visible={asking} transparent animationType="fade" onRequestClose={() => setAsking(false)}>
+        <Pressable style={styles.backdrop} onPress={() => setAsking(false)}>
+          <Pressable style={styles.sheet} onPress={() => undefined}>
+            <Text style={styles.sheetTitle}>{t("rr.rejectReasonTitle")}</Text>
+            <Text style={[styles.time, { marginBottom: 10 }]}>{t("rr.rejectReasonHint")}</Text>
+            {reasons.map((r) => (
+              <Pressable key={r} onPress={() => send("REJECTED", r)} style={styles.reason}>
+                <Text style={styles.text}>{t(`rr.rejectReason_${r}`)}</Text>
+              </Pressable>
+            ))}
+            <Pressable onPress={() => send("REJECTED", null)} style={{ paddingVertical: 12 }}>
+              <Text style={styles.cta}>{t("rr.rejectReasonSkip")}</Text>
+            </Pressable>
+            <Pressable onPress={() => setAsking(false)} style={{ paddingVertical: 8 }}>
+              <Text style={styles.time}>{t("rr.rejectReasonCancel")}</Text>
+            </Pressable>
+          </Pressable>
+        </Pressable>
+      </Modal>
+    </View>
+  );
+}
+
+export function NotificationRow({
+  item,
+  onPress,
+  onRepDone,
+  viewerIsPlayer = true,
+}: {
+  item: AppNotification;
+  onPress?: (n: AppNotification) => void;
+  onRepDone?: (n: AppNotification, status: "ACCEPTED" | "REJECTED") => void;
+  viewerIsPlayer?: boolean;
+}) {
   const { t } = useTranslation();
   const m = item.meta ?? {};
   const go = !!onPress && notificationTarget(item);
+  const repPending = (item.type as string) === "REPRESENTATION_REQUEST" && !!m.requestId && !item.read && !!onRepDone;
   const body = (
     <>
       <NotificationVisual item={item} />
@@ -72,9 +151,10 @@ export function NotificationRow({ item, onPress }: { item: AppNotification; onPr
             {m.jobTitle}
           </Text>
         )}
+        {repPending && <RepActions item={item} viewerIsPlayer={viewerIsPlayer} onDone={onRepDone!} />}
         <View style={styles.footRow}>
           <Text style={styles.time}>{timeAgo(t, item.hoursAgo)}</Text>
-          {go && <Text style={styles.cta}>{m.ctaLabel || t("notif.open")} ›</Text>}
+          {go && <Text style={styles.cta}>{repPending && !viewerIsPlayer ? t("notif.seeProfile") : m.ctaLabel || t("notif.open")} ›</Text>}
         </View>
       </View>
       {!item.read && <View style={styles.dot} />}
@@ -93,9 +173,11 @@ type Props = {
   onMarkAllRead: () => void;
   onBack: () => void;
   onOpen?: (n: AppNotification) => void;
+  onRepDone?: (n: AppNotification, status: "ACCEPTED" | "REJECTED") => void;
+  viewerIsPlayer?: boolean;
 };
 
-export default function NotificationsScreen({ items, onMarkAllRead, onBack, onOpen }: Props) {
+export default function NotificationsScreen({ items, onMarkAllRead, onBack, onOpen, onRepDone, viewerIsPlayer }: Props) {
   const { t } = useTranslation();
   const hasUnread = items.some((n) => !n.read);
   return (
@@ -114,7 +196,7 @@ export default function NotificationsScreen({ items, onMarkAllRead, onBack, onOp
       <ScrollView contentContainerStyle={styles.content}>
         {items.length === 0 && <Text style={styles.time}>{t("notif.empty")}</Text>}
         {items.map((item) => (
-          <NotificationRow key={item.id} item={item} onPress={onOpen} />
+          <NotificationRow key={item.id} item={item} onPress={onOpen} onRepDone={onRepDone} viewerIsPlayer={viewerIsPlayer} />
         ))}
       </ScrollView>
     </View>
@@ -122,6 +204,18 @@ export default function NotificationsScreen({ items, onMarkAllRead, onBack, onOp
 }
 
 const styles = StyleSheet.create({
+  repBox: { marginTop: 10, gap: 8 },
+  repPlayer: { flexDirection: "row", alignItems: "center", gap: 10, padding: 10, borderRadius: 12, backgroundColor: COLORS.surface },
+  repName: { fontSize: 14, fontWeight: "700", color: COLORS.ink },
+  repBtns: { flexDirection: "row", gap: 8 },
+  repBtn: { flex: 1, height: 38, borderRadius: 19, borderWidth: 1.5, borderColor: COLORS.border, alignItems: "center", justifyContent: "center", backgroundColor: COLORS.white },
+  repAccept: { backgroundColor: COLORS.primary, borderColor: COLORS.primary },
+  repAcceptText: { fontSize: 14, fontWeight: "700", color: COLORS.white },
+  repRejectText: { fontSize: 14, fontWeight: "700", color: COLORS.ink },
+  backdrop: { flex: 1, backgroundColor: "rgba(0,0,0,0.35)", justifyContent: "flex-end" },
+  sheet: { backgroundColor: COLORS.white, borderTopLeftRadius: 20, borderTopRightRadius: 20, padding: 20, paddingBottom: 34 },
+  sheetTitle: { fontSize: 18, fontWeight: "800", color: COLORS.ink, marginBottom: 4 },
+  reason: { paddingVertical: 13, borderBottomWidth: StyleSheet.hairlineWidth, borderBottomColor: COLORS.border },
   iconBubble: { width: 40, height: 40, borderRadius: 20, alignItems: "center", justifyContent: "center" },
   brandBubble: { backgroundColor: COLORS.white, borderWidth: StyleSheet.hairlineWidth, borderColor: COLORS.border },
   brandLogo: { width: 22, height: 24 },

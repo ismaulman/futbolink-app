@@ -4630,5 +4630,22 @@
   "sw.DupError": "Não conseguimos carregar essa busca.",
   "sw.AiError": "Não conseguimos montar a busca. Tente de novo.",
   "pw.dictateHint": "Para ditar, toque no microfone do teclado.",
-  "pw.noReusable": "Você ainda não publicou buscas para duplicar."
+  "pw.noReusable": "Você ainda não publicou buscas para duplicar.",
+  "rr.rejectReasonTitle": "Por que você está recusando?",
+  "rr.rejectReasonHint": "Opcional. Ajuda a melhorar as próximas solicitações.",
+  "rr.rejectReasonSkip": "Recusar sem informar o motivo",
+  "rr.rejectReasonCancel": "Cancelar",
+  "rr.rejectReason_ALREADY_HAS_AGENT": "Já tenho agente",
+  "rr.rejectReason_DONT_KNOW_AGENT": "Não conheço este agente",
+  "rr.rejectReason_NOT_INTERESTED": "Não tenho interesse",
+  "rr.rejectReason_NOT_NOW": "Agora não é o momento",
+  "rr.rejectReason_DOES_NOT_FIT": "Não combina com minha carteira",
+  "rr.rejectReason_OTHER": "Outro motivo",
+  "notif.accept": "Aceitar",
+  "notif.reject": "Recusar",
+  "notif.repTitle": "Pedido de representação",
+  "notif.repAgency": "Agência: {{name}}",
+  "notif.repAccepted": "Você aceitou o pedido de representação",
+  "notif.repRejected": "Você recusou o pedido de representação",
+  "notif.seeProfile": "Ver perfil"
 }
