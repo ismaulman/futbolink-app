@@ -25,6 +25,7 @@ import { API_URL } from "../api";
 import { timeAgo } from "../i18n/format";
 import { COLORS, FONT, RADIUS, SHADOW } from "../theme";
 import { haptic } from "../ui/feedback";
+import { track } from "../analytics";
 
 // Noticias de la web (/News) con diseño de app: categorías arriba, destacadas en carrusel,
 // feed de publicaciones y la noticia con foto a pantalla completa. Mismos datos y reglas
@@ -310,6 +311,7 @@ function Article({ item, all, isAdmin, onOpen, onBack, onOpenMarket }: { item: N
       .then((r) => (r.ok ? r.json() : null))
       .then((d) => d?.id && setFull((cur) => ({ ...cur, ...d })))
       .catch(() => undefined);
+    track("news_opened", { category: item.category ?? "" });
     // Visita: una por noticia mientras la app está abierta; las del admin no suman (como en la web).
     if (!isAdmin && !viewed.has(item.id)) {
       viewed.add(item.id);

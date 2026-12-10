@@ -4091,5 +4091,10 @@
   "ce.t_NATIONAL_TEAM": "Selección",
   "ce.t_FEDERATION": "Federación",
   "ce.t_TOURNAMENT_ORGANIZER": "Torneo",
-  "ce.t_AGENCY": "Agencia"
+  "ce.t_AGENCY": "Agencia",
+  "settings.privacy": "Privacidad",
+  "settings.usageData": "Compartir datos de uso",
+  "settings.usageDataDesc": "Nos ayuda a mejorar la app: qué pantallas se usan y si algo falla. Nunca vendemos tus datos.",
+  "adm.appMetrics": "Métricas de la app",
+  "adm.appMetricsSub": "Usuarios, retención y pantallas (PostHog)"
 }

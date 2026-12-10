@@ -38,6 +38,7 @@ import Input from "../ui/Input";
 import PressableScale from "../ui/PressableScale";
 import { feedback, haptic } from "../ui/feedback";
 import { parseVideo } from "../video";
+import { track } from "../analytics";
 
 type Props = {
   name: string;
@@ -161,6 +162,7 @@ export default function EditProfileScreen({ name, role, profile, onSave, onBack,
   };
 
   const save = (close = true) => {
+    track("profile_progress", { percent, career_clubs: draft.career.length });
     onSave(draftName.trim().length >= 2 ? draftName.trim() : name, draft);
     if (close) onBack();
   };

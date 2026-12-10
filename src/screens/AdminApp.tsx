@@ -38,6 +38,7 @@ import { AdminMetrics, AdminSupport, AdminVerifications } from "./AdminExtraScre
 import { PendingOffers, TodayTasks } from "./AdminScreen";
 import NoticiasScreen from "./NoticiasScreen";
 import ClubLoadScreen from "./ClubLoadScreen";
+import { screen as trackScreen } from "../analytics";
 
 type Icon = ComponentProps<typeof Ionicons>["name"];
 type Tab = "hoy" | "ofertas" | "soporte" | "mas";
@@ -157,6 +158,7 @@ export default function AdminApp({ userName, onOpenOffer, onOpenUser, onPublish,
   const [sub, setSubState] = useState<Sub>(lastPlace.sub);
   const setTab = (v: Tab) => ((lastPlace.tab = v), setTabState(v));
   const setSub = (v: Sub) => ((lastPlace.sub = v), setSubState(v));
+  useEffect(() => trackScreen(`admin_${sub ?? tab}`), [sub, tab]);
   const [plus, setPlus] = useState(false);
   const [hideBar, setHideBar] = useState(false);
   const feed = useAdminFeed(a, t("api.salaryOpen"));
@@ -706,6 +708,7 @@ function MoreTab({ onGo, onLogout }: { onGo: (s: Sub) => void; onLogout: () => v
         { icon: "cash-outline", title: a("sales"), sub: a("salesSub"), go: () => onGo("sales") },
         { icon: "shield-checkmark-outline", title: a("verifs"), sub: a("verifsSub"), go: () => onGo("verifs") },
         { icon: "stats-chart-outline", title: a("metrics"), sub: a("metricsSub"), go: () => onGo("metrics") },
+        { icon: "phone-portrait-outline", title: a("appMetrics"), sub: a("appMetricsSub"), go: () => Linking.openURL("https://eu.posthog.com"), ext: true },
         { icon: "newspaper-outline", title: a("newsPage"), sub: a("newsPageSub"), go: () => onGo("news") },
       ],
     },

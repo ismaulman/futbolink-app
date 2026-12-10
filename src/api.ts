@@ -1,3 +1,4 @@
+import { trackRequest } from "./analytics";
 // Conexión con el servidor de FutboLink (la misma API que usa futbolink.net).
 // La app no toca la base de datos: le pide las cosas al servidor como la web.
 import type { OfferDraft } from "./offerDraft";
@@ -54,6 +55,7 @@ async function request<T>(method: "GET" | "POST" | "PUT" | "PATCH" | "DELETE", p
       const msg = Array.isArray(data?.message) ? data.message.join(", ") : (data?.message ?? `HTTP ${res.status}`);
       throw new ApiError(res.status, String(msg), data);
     }
+    trackRequest(method, path);
     return data as T;
   } finally {
     clearTimeout(timer);

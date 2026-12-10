@@ -6,6 +6,7 @@ import { useTranslation } from "react-i18next";
 import Text from "../components/AppText";
 import ScreenHeader from "../components/ScreenHeader";
 import { NotificationPrefs, VerificationStatus } from "../data";
+import { analyticsAllowed, analyticsOn, setAnalyticsAllowed } from "../analytics";
 import i18n, { LANGUAGES } from "../i18n";
 import { COLORS, RADIUS } from "../theme";
 
@@ -94,6 +95,7 @@ export default function SettingsScreen({
   const { t } = useTranslation();
   const [sounds, setSounds] = useState(soundsEnabled());
   const [haptics, setHaptics] = useState(hapticsEnabled());
+  const [usageOn, setUsageOn] = useState(analyticsAllowed());
   const [confirmDelete, setConfirmDelete] = useState(false);
   const [pwSent, setPwSent] = useState(false);
 
@@ -135,6 +137,21 @@ export default function SettingsScreen({
             value={prefs.emailNotifyTalentAlerts}
             onChange={(v) => onPrefsChange({ ...prefs, emailNotifyTalentAlerts: v })}
           />
+        )}
+
+        {analyticsOn() && (
+          <>
+            <Text style={styles.section}>{t("settings.privacy")}</Text>
+            <ToggleRow
+              title={t("settings.usageData")}
+              description={t("settings.usageDataDesc")}
+              value={usageOn}
+              onChange={(v) => {
+                setAnalyticsAllowed(v);
+                setUsageOn(v);
+              }}
+            />
+          </>
         )}
 
         <Text style={styles.section}>{t("settings.feel")}</Text>

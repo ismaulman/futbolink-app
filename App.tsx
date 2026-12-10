@@ -11,6 +11,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import Celebration, { CelebrationData } from "./src/components/Celebration";
 import { Alert, BackHandler, PanResponder, StyleSheet, View } from "react-native";
 import * as api from "./src/api";
+import { identify, resetAnalytics, screen as trackScreen, track } from "./src/analytics";
 import * as ScreenOrientation from "expo-screen-orientation";
 import { findClubByName, loadLiveGrowth, loadLiveOrgs, loadOrgPage, restoreMockGrowth, restoreMockOrgs } from "./src/liveData";
 import Animated, { FadeIn, SlideInLeft, SlideInRight } from "react-native-reanimated";
@@ -521,7 +522,28 @@ export default function App() {
     setTab(next);
   };
 
+  // Analítica: qué pantalla está mirando (para saber qué se usa y dónde se van).
+  useEffect(() => {
+    if (!user) return trackScreen("login");
+    const name = selectedOffer
+      ? "offer_detail"
+      : selectedPlayer
+        ? "player_profile"
+        : selectedClub
+          ? "club_page"
+          : selectedLeague
+            ? "league_page"
+            : session && user.admin
+              ? overlay === "publish" ? "admin_publish" : "admin"
+              : overlay
+                ? `overlay_${overlay}`
+                : `tab_${tab}`;
+    trackScreen(name, { role: user.role });
+  }, [user, session, tab, overlay, selectedOffer, selectedPlayer, selectedClub, selectedLeague]);
+
   const logout = () => {
+    track("logout");
+    resetAnalytics();
     api.logout();
     restoreMockOrgs();
     restoreMockGrowth();
@@ -751,6 +773,17 @@ export default function App() {
               setUser(next);
               if (live) {
                 setSession({ userId: live.userId });
+                identify(live.userId, {
+                  name: next.name,
+                  email: next.email,
+                  role: live.raw?.role,
+                  app_role: next.role,
+                  puesto: next.puesto,
+                  plan: live.raw?.subscriptionType ?? "Amateur",
+                  nationality: next.nationality,
+                  admin: !!next.admin,
+                  is_new: !!isNew,
+                });
                 // Plan y verificación reales (en la web "Amateur" es el plan gratis).
                 const sub = String(live.raw?.subscriptionType ?? "Amateur").toLowerCase();
                 setPlans((p) => ({

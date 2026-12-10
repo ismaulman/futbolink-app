@@ -15,6 +15,7 @@ import { COLORS, FONT, RADIUS, SHADOW } from "../theme";
 import Button from "../ui/Button";
 import PressableScale from "../ui/PressableScale";
 import { haptic } from "../ui/feedback";
+import { track } from "../analytics";
 
 type Props = {
   onOpenUser: (u: api.SearchUser) => void;
@@ -98,7 +99,7 @@ export default function LiveMatchScreen({ onOpenUser, onBack, initial }: Props) 
           </View>
           <Text style={styles.lockTitle}>{rm("lockedTitle")}</Text>
           <Text style={styles.lockBody}>{rm("lockedBody")}</Text>
-          <Button title={rm("seePlans")} icon="open-outline" onPress={() => Linking.openURL("https://futbolink.net/manager-subscription")} style={{ alignSelf: "stretch", marginTop: 18 }} />
+          <Button title={rm("seePlans")} icon="open-outline" onPress={() => (track("plans_web_opened", { from: "scouting" }), 0) || Linking.openURL("https://futbolink.net/manager-subscription")} style={{ alignSelf: "stretch", marginTop: 18 }} />
         </View>
       </View>
     );

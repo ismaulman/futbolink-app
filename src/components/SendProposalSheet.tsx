@@ -14,6 +14,7 @@ import Avatar from "./Avatar";
 import Crest from "./Crest";
 import ProposalCard from "./ProposalCard";
 import Text from "./AppText";
+import { track } from "../analytics";
 
 type Org = { id?: string; name: string; logoUrl?: string };
 type Props = {
@@ -168,7 +169,7 @@ export default function SendProposalSheet({ visible, recipient, myClub, onClose,
         <Text style={styles.h1c}>{t(`mp.blocked${cap(blocked)}Title`)}</Text>
         <Text style={styles.leadc}>{t(`mp.blocked${cap(blocked)}Text`)}</Text>
         {(blocked === "NO_PLAN" || blocked === "LIMIT") && (
-          <Button title={t("plan.manageWeb")} icon="open-outline" variant="outline" onPress={() => Linking.openURL("https://futbolink.net/manager-subscription")} style={{ alignSelf: "stretch", marginTop: 20 }} />
+          <Button title={t("plan.manageWeb")} icon="open-outline" variant="outline" onPress={() => (track("plans_web_opened", { from: "proposals" }), 0) || Linking.openURL("https://futbolink.net/manager-subscription")} style={{ alignSelf: "stretch", marginTop: 20 }} />
         )}
       </View>
     );

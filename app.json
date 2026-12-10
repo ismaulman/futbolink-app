@@ -27,9 +27,13 @@
         "expo-image-picker",
         {
           "photosPermission": "FutboLink usa tus fotos para tu foto de perfil.",
-          "cameraPermission": "FutboLink usa la c\u00e1mara para sacar tu foto de perfil."
+          "cameraPermission": "FutboLink usa la cámara para sacar tu foto de perfil."
         }
-      ]
-    ]
+      ],
+      "expo-localization"
+    ],
+    "extra": {
+      "posthogKey": ""
+    }
   }
 }

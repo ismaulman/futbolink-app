@@ -12,6 +12,7 @@ import {
   VisibilityPlan,
 } from "../data";
 import { COLORS, RADIUS } from "../theme";
+import { track } from "../analytics";
 
 type Props = {
   role: Role;
@@ -73,7 +74,7 @@ export default function PlanScreen({ role, plans, onChange, onBack, live }: Prop
           </>
         )}
 
-        <Pressable onPress={() => Linking.openURL(WEB_PLANS_URL)} style={styles.web}>
+        <Pressable onPress={() => (track("plans_web_opened", { from: "plan_screen" }), Linking.openURL(WEB_PLANS_URL))} style={styles.web}>
           <Ionicons name="open-outline" size={18} color={COLORS.ink} />
           <Text style={styles.webText}>{t("plan.manageWeb")}</Text>
         </Pressable>

@@ -4106,5 +4106,10 @@
   "ce.t_NATIONAL_TEAM": "National team",
   "ce.t_FEDERATION": "Federation",
   "ce.t_TOURNAMENT_ORGANIZER": "Tournament",
-  "ce.t_AGENCY": "Agency"
+  "ce.t_AGENCY": "Agency",
+  "settings.privacy": "Privacy",
+  "settings.usageData": "Share usage data",
+  "settings.usageDataDesc": "Helps us improve the app: which screens are used and whether something fails. We never sell your data.",
+  "adm.appMetrics": "App metrics",
+  "adm.appMetricsSub": "Users, retention and screens (PostHog)"
 }
