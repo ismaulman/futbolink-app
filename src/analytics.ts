@@ -16,12 +16,18 @@ if (KEY.startsWith("phc_") && Platform.OS !== "web") {
       host: HOST,
       captureAppLifecycleEvents: true, // instalaciones, aperturas, actualizaciones → retención y activos
       persistence: "file",
+      flushInterval: 10000, // manda cada 10 segundos
+      maxBatchSize: 20,
       errorTracking: { autocapture: { uncaughtExceptions: true, unhandledRejections: true, console: false } },
     });
     client.register({ client: "app" });
-  } catch {
+    console.log("[analytics] PostHog activo");
+  } catch (e) {
+    console.warn("[analytics] no se pudo iniciar PostHog", e);
     client = null;
   }
+} else {
+  console.log(`[analytics] apagado (${Platform.OS === "web" ? "en la web no se mide" : "falta la clave en app.json"})`);
 }
 
 export const analyticsOn = () => !!client;
@@ -48,6 +54,7 @@ export function identify(userId: string, props: Record<string, unknown>) {
   try {
     const clean = Object.fromEntries(Object.entries(props).filter(([, v]) => v !== undefined && v !== null && v !== ""));
     client?.identify(userId, clean as any);
+    client?.flush();
   } catch {}
 }
 
