@@ -1,4 +1,6 @@
 import { trackRequest } from "./analytics";
+import i18n from "./i18n";
+import { isOnline, reportServer } from "./net";
 // Conexión con el servidor de FutboLink (la misma API que usa futbolink.net).
 // La app no toca la base de datos: le pide las cosas al servidor como la web.
 import type { OfferDraft } from "./offerDraft";
@@ -34,7 +36,9 @@ async function request<T>(method: "GET" | "POST" | "PUT" | "PATCH" | "DELETE", p
   const controller = new AbortController();
   const timer = setTimeout(() => controller.abort(), 20000);
   try {
-    const res = await fetch(`${API_URL}${path}`, {
+    let res: Response;
+    try {
+      res = await fetch(`${API_URL}${path}`, {
       method,
       headers: {
         Accept: "application/json",
@@ -44,6 +48,14 @@ async function request<T>(method: "GET" | "POST" | "PUT" | "PATCH" | "DELETE", p
       body: body ? JSON.stringify(body) : undefined,
       signal: controller.signal,
     });
+    } catch (e) {
+      // No llegó al servidor: sin internet, servidor caído o tardó demasiado. Mensaje claro, no el técnico.
+      const timedOut = (e as any)?.name === "AbortError";
+      reportServer(false);
+      const msg = !isOnline() ? i18n.t("net.errOffline") : timedOut ? i18n.t("net.errTimeout") : i18n.t("net.errServer");
+      throw new ApiError(0, msg, { code: !isOnline() ? "OFFLINE" : timedOut ? "TIMEOUT" : "NETWORK" });
+    }
+    reportServer(res.status < 500);
     const text = await res.text();
     let data: any = null;
     try {
@@ -52,11 +64,29 @@ async function request<T>(method: "GET" | "POST" | "PUT" | "PATCH" | "DELETE", p
       data = text;
     }
     if (!res.ok) {
-      const msg = Array.isArray(data?.message) ? data.message.join(", ") : (data?.message ?? `HTTP ${res.status}`);
+      const raw = Array.isArray(data?.message) ? data.message.join(", ") : data?.message;
+      // Errores del servidor sin explicación (500, 502…): un mensaje entendible en vez de "HTTP 502".
+      const msg = raw && !/^internal server error$/i.test(String(raw)) ? raw : res.status >= 500 ? i18n.t("net.errServer") : `HTTP ${res.status}`;
       throw new ApiError(res.status, String(msg), data);
     }
     trackRequest(method, path);
     return data as T;
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
+// ¿Responde el servidor? (para el aviso de "FutboLink no responde": reintentar y volver solo).
+export async function pingServer(): Promise<boolean> {
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), 8000);
+  try {
+    const res = await fetch(`${API_URL}/organization-pages/top-leagues`, { signal: controller.signal });
+    reportServer(res.status < 500);
+    return res.status < 500;
+  } catch {
+    reportServer(false);
+    return false;
   } finally {
     clearTimeout(timer);
   }
@@ -318,6 +348,14 @@ export function fetchJobLogo(jobId: string): Promise<string> {
         .catch(() => ""),
     );
   return jobLogoCache.get(jobId)!;
+}
+
+// Teléfono para los avisos con la app cerrada (push). Si el servidor todavía no lo tiene, no pasa nada.
+export function registerPushToken(token: string, platform: string) {
+  return request("POST", "/notifications/push-token", { token, platform }).catch(() => undefined);
+}
+export function unregisterPushToken(token: string) {
+  return request("DELETE", `/notifications/push-token/${encodeURIComponent(token)}`).catch(() => undefined);
 }
 
 export function markNotificationRead(id: string) {

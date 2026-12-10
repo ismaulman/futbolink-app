@@ -4633,5 +4633,18 @@
   "notif.repAccepted": "Aceptaste la solicitud de representación",
   "notif.repRejected": "Rechazaste la solicitud de representación",
   "notif.seeProfile": "Ver perfil",
-  "pp.seeMore": "Ver más"
+  "pp.seeMore": "Ver más",
+  "net.errOffline": "No tenés conexión a internet. Revisá el wifi o los datos y probá de nuevo.",
+  "net.errTimeout": "FutboLink está tardando en responder. Probá de nuevo en un momento.",
+  "net.errServer": "No pudimos conectar con FutboLink. Probá de nuevo en un momento.",
+  "net.offlineBanner": "Sin conexión a internet",
+  "net.offlineSub": "Lo que ves puede no estar actualizado.",
+  "net.serverBanner": "FutboLink no responde",
+  "net.serverSub": "Lo estamos intentando de nuevo.",
+  "net.retry": "Reintentar",
+  "net.back": "Conexión recuperada",
+  "common.share": "Compartir",
+  "upd.ready": "Hay una versión nueva de la app",
+  "upd.now": "Actualizar",
+  "upd.later": "Después"
 }

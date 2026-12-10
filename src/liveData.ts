@@ -155,6 +155,13 @@ export async function loadOrgPage(id: string): Promise<{ club?: Club; league?: L
   return { club, league };
 }
 
+// Página de liga o club por su dirección (futbolink.net/pages/<slug>), para abrir links.
+export async function loadOrgBySlug(slug: string): Promise<{ club?: Club; league?: League }> {
+  const p = await get(`/organization-pages/slug/${encodeURIComponent(slug)}`);
+  if (!p?.id) return {};
+  return loadOrgPage(p.id);
+}
+
 // Traducción de la oferta como la web (/jobs/:id/translation).
 export async function loadOfferTranslation(jobId: string, lang: string): Promise<{ title: string; description: string; same: boolean }> {
   return get(`/jobs/${jobId}/translation?lang=${encodeURIComponent(lang)}`);

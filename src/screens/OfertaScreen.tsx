@@ -1,6 +1,7 @@
 import { Ionicons } from "@expo/vector-icons";
 import { ComponentProps, useEffect, useState } from "react";
-import { ActivityIndicator, Alert, Image, Pressable, ScrollView, StyleSheet, View } from "react-native";
+import { ActivityIndicator, Alert, Image, Pressable, ScrollView, Share, StyleSheet, View } from "react-native";
+import { shareLinks } from "../deepLinks";
 import AgencyApplySheet from "../components/AgencyApplySheet";
 import Animated, { FadeIn } from "react-native-reanimated";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
@@ -117,6 +118,21 @@ export default function OfertaScreen({ offer, applied, live, onBack, onApply, on
         <Pressable onPress={onBack} hitSlop={10} style={styles.back}>
           <Ionicons name="chevron-back" size={24} color={COLORS.ink} />
         </Pressable>
+        <View style={{ flex: 1 }} />
+        {live && (
+          <Pressable
+            onPress={() => {
+              haptic.tap();
+              const url = shareLinks.offer(offer.id);
+              Share.share({ message: `${offer.title} · FutboLink\n${url}`, url }).catch(() => undefined);
+            }}
+            hitSlop={8}
+            style={[styles.back, { marginRight: 4 }]}
+            accessibilityLabel={t("common.share")}
+          >
+            <Ionicons name="share-outline" size={22} color={COLORS.ink} />
+          </Pressable>
+        )}
         {live && (
           <Pressable onPress={translate} hitSlop={8} style={[styles.translate, showTr && styles.translateOn]}>
             {trLoading ? <ActivityIndicator size="small" color={COLORS.primaryDark} /> : <Ionicons name="language-outline" size={16} color={COLORS.primaryDark} />}

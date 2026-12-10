@@ -8,7 +8,17 @@
     "userInterfaceStyle": "light",
     "ios": {
       "supportsTablet": true,
-      "usesAppleSignIn": true
+      "usesAppleSignIn": true,
+      "bundleIdentifier": "net.futbolink.app",
+      "associatedDomains": [
+        "applinks:futbolink.net",
+        "applinks:www.futbolink.net"
+      ],
+      "infoPlist": {
+        "UIBackgroundModes": [
+          "remote-notification"
+        ]
+      }
     },
     "android": {
       "adaptiveIcon": {
@@ -17,7 +27,60 @@
         "backgroundImage": "./assets/android-icon-background.png",
         "monochromeImage": "./assets/android-icon-monochrome.png"
       },
-      "predictiveBackGestureEnabled": false
+      "predictiveBackGestureEnabled": false,
+      "package": "net.futbolink.app",
+      "intentFilters": [
+        {
+          "action": "VIEW",
+          "autoVerify": true,
+          "data": [
+            {
+              "scheme": "https",
+              "host": "futbolink.net",
+              "pathPrefix": "/jobs"
+            },
+            {
+              "scheme": "https",
+              "host": "futbolink.net",
+              "pathPrefix": "/user-viewer"
+            },
+            {
+              "scheme": "https",
+              "host": "futbolink.net",
+              "pathPrefix": "/pages"
+            },
+            {
+              "scheme": "https",
+              "host": "futbolink.net",
+              "pathPrefix": "/fichajes"
+            },
+            {
+              "scheme": "https",
+              "host": "futbolink.net",
+              "pathPrefix": "/News"
+            },
+            {
+              "scheme": "https",
+              "host": "futbolink.net",
+              "pathPrefix": "/recruit-match"
+            },
+            {
+              "scheme": "https",
+              "host": "futbolink.net",
+              "pathPrefix": "/r"
+            },
+            {
+              "scheme": "https",
+              "host": "www.futbolink.net",
+              "pathPrefix": "/jobs"
+            }
+          ],
+          "category": [
+            "BROWSABLE",
+            "DEFAULT"
+          ]
+        }
+      ]
     },
     "web": {
       "favicon": "./assets/favicon.png"
@@ -30,10 +93,21 @@
           "cameraPermission": "FutboLink usa la cámara para sacar tu foto de perfil."
         }
       ],
-      "expo-localization"
+      "expo-localization",
+      [
+        "expo-notifications",
+        {
+          "color": "#16a34a"
+        }
+      ],
+      "expo-updates"
     ],
     "extra": {
       "posthogKey": "phc_pmiMJ7VxCVP6MCkoYvv7bzcrwKEgVesx5abaXdJhaP8q"
+    },
+    "scheme": "futbolink",
+    "runtimeVersion": {
+      "policy": "appVersion"
     }
   }
 }

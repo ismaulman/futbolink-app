@@ -15,7 +15,7 @@ import Button from "./src/ui/Button";
 import * as api from "./src/api";
 import { identify, resetAnalytics, screen as trackScreen, track } from "./src/analytics";
 import * as ScreenOrientation from "expo-screen-orientation";
-import { findClubByName, loadLiveGrowth, loadLiveOrgs, loadOrgPage, restoreMockGrowth, restoreMockOrgs } from "./src/liveData";
+import { findClubByName, loadLiveGrowth, loadLiveOrgs, loadOrgBySlug, loadOrgPage, restoreMockGrowth, restoreMockOrgs } from "./src/liveData";
 import Animated, { FadeIn, SlideInLeft, SlideInRight } from "react-native-reanimated";
 import { feedback, haptic } from "./src/ui/feedback";
 import { SafeAreaProvider, SafeAreaView } from "react-native-safe-area-context";
@@ -108,6 +108,11 @@ import PaisesScreen from "./src/screens/PaisesScreen";
 import MercadoScreen from "./src/screens/MercadoScreen";
 import { Club, League, clubByName, leagueByName } from "./src/orgs";
 import ScreenHeader from "./src/components/ScreenHeader";
+import NetBanner from "./src/components/NetBanner";
+import UpdateBanner from "./src/components/UpdateBanner";
+import { onBackOnline } from "./src/net";
+import { parseLink } from "./src/deepLinks";
+import { registerPush, setBadge, startPush, unregisterPush } from "./src/push";
 import PublishedSheet, { PublishedInfo } from "./src/components/PublishedSheet";
 import OnboardingScreen, { onboardingSteps } from "./src/screens/OnboardingScreen";
 import { ClubNeeds, INITIAL_REPORTS, MAX_COMPARE, ScoutReport } from "./src/scouting";
@@ -465,6 +470,68 @@ export default function App() {
     setNotifications((c) => c.map((x) => (x.id === n.id ? { ...x, read: true } : x)));
   };
 
+  // Abrir un link de futbolink.net (o futbolink://) dentro de la app, como lo abriría la web.
+  // Devuelve false si no es una ruta que la app conozca.
+  const openLink = (url: string): boolean => {
+    const l = parseLink(url);
+    if (!l) return false;
+    const fail = () => undefined;
+    switch (l.kind) {
+      case "offer":
+        if (session) api.fetchJobById(l.id, t("api.salaryOpen")).then(setSelectedOffer).catch(fail);
+        else {
+          const local = allOffersRef.current.find((o) => o.id === l.id);
+          if (local) setSelectedOffer(local);
+        }
+        return true;
+      case "user":
+        openUserById(l.id);
+        return true;
+      case "page":
+        loadOrgBySlug(l.slug)
+          .then((r) => {
+            if (r.club) setSelectedClub(r.club);
+            else if (r.league) setSelectedLeague(r.league);
+          })
+          .catch(fail);
+        return true;
+      case "signings":
+        setOverlay("signings");
+        return true;
+      case "news":
+        setOverlay("news");
+        return true;
+      case "market":
+        setOverlay(null);
+        setTab("mercado");
+        return true;
+      case "match":
+        setOverlay("match");
+        return true;
+      case "settings":
+        setOverlay("settings");
+        return true;
+      case "plans":
+        setOverlay("plan");
+        return true;
+      case "board":
+        setOverlay(session ? "board" : "folders");
+        return true;
+      case "proposals":
+        setOverlay("proposals");
+        return true;
+      case "invite":
+        setOverlay("invite");
+        return true;
+      case "home":
+        setOverlay(null);
+        setTab("inicio");
+        return true;
+    }
+  };
+  const openLinkRef = useRef(openLink);
+  openLinkRef.current = openLink;
+
   const openNotification = (n: AppNotification) => {
     setNotifications((c) => c.map((x) => (x.id === n.id ? { ...x, read: true } : x)));
     if (session && !n.read) api.markNotificationRead(n.id);
@@ -481,12 +548,7 @@ export default function App() {
       if (mine) return openOfferCandidates(mine);
     }
     if (m.path) {
-      const path = String(m.path).split("?")[0].toLowerCase();
-      if (path.startsWith("/mercado") || path === "/jobs") return (setOverlay(null), setTab("mercado"));
-      if (path.startsWith("/fichajes")) return setOverlay("signings");
-      if (path.startsWith("/news")) return setOverlay("news");
-      if (path.startsWith("/configuracion")) return setOverlay("settings");
-      if (path.startsWith("/subs") || path.startsWith("/manager-subscription")) return setOverlay("plan");
+      if (openLink(String(m.path))) return;
       return void Linking.openURL(`https://futbolink.net${m.path}`).catch(() => undefined);
     }
     if (m.isSigningOffer || m.isSigningApproved || m.signingId) return setOverlay("signings");
@@ -620,6 +682,7 @@ export default function App() {
 
   const logout = () => {
     track("logout");
+    unregisterPush();
     resetAnalytics();
     resetMatchMemo();
     api.logout();
@@ -789,6 +852,66 @@ export default function App() {
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [session]);
+  // Links que llegan de afuera (futbolink.net/… o futbolink://…): si todavía no entró, se guardan
+  // y se abren apenas inicia sesión.
+  const pendingLink = useRef<string | null>(null);
+  useEffect(() => {
+    Linking.getInitialURL()
+      .then((u) => {
+        if (u && parseLink(u)) pendingLink.current = u;
+      })
+      .catch(() => undefined);
+    const sub = Linking.addEventListener("url", ({ url }) => {
+      if (!parseLink(url)) return;
+      if (userRef.current) openLinkRef.current(url);
+      else pendingLink.current = url;
+    });
+    return () => sub.remove();
+  }, []);
+  const userRef = useRef(user);
+  userRef.current = user;
+  useEffect(() => {
+    if (!user || !pendingLink.current) return;
+    const u = pendingLink.current;
+    pendingLink.current = null;
+    setTimeout(() => openLinkRef.current(u), 600);
+  }, [user, session]);
+
+  // Avisos con la app cerrada: al entrar se pide permiso y se registra el teléfono; tocar el aviso
+  // abre lo mismo que tocarlo en la lista de avisos.
+  useEffect(() => {
+    if (!session) return;
+    startPush((d) => {
+      if (d.threadId) {
+        setOverlay("messages");
+        setOpenThreadId(String(d.threadId));
+        return;
+      }
+      if (d.path && openLinkRef.current(String(d.path))) return;
+      if (d.jobId) openLinkRef.current(`/jobs/${d.jobId}`);
+      else if (d.playerId) openLinkRef.current(`/user-viewer/${d.playerId}`);
+      else setOverlay("notifications");
+    });
+    const id = setTimeout(() => registerPush(), 2500);
+    return () => clearTimeout(id);
+  }, [session]);
+  useEffect(() => {
+    setBadge(notifications.filter((n) => !n.read).length);
+  }, [notifications]);
+
+  // Volvió la conexión: se recargan solos las ofertas, los avisos y mis búsquedas.
+  useEffect(() => {
+    if (!session) return;
+    return onBackOnline(() => {
+      api.fetchOffers({ salaryOpen: t("api.salaryOpen") }).then(setLiveOffers).catch(() => undefined);
+      api
+        .fetchNotifications(user?.role === "agency" ? "offerer" : "seeker")
+        .then((list) => setNotifications(list as AppNotification[]))
+        .catch(() => undefined);
+      if (user?.role !== "player") reloadMyJobs();
+    });
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [session, user?.role]);
   // Mensajes en vivo: con una conversación abierta se revisa cada 8 s; si no, la lista cada 30 s.
   useEffect(() => {
     if (!session) return;
@@ -845,6 +968,7 @@ export default function App() {
     return (
       <SafeAreaProvider>
         <StatusBar style="dark" />
+        <NetBanner />
         <View style={styles.root}>
           <AuthScreen
             onSubmit={(next, isNew, live) => {
@@ -1932,6 +2056,7 @@ export default function App() {
   } else {
     content = (
       <PerfilScreen
+        shareId={session?.userId}
         ownView={
           user.role === "player" || (user.role === "staff" && !canRecruit)
             ? {
@@ -2019,6 +2144,8 @@ export default function App() {
         </SafeAreaView>
         {!adminMode && overlay !== "edit" && overlay !== "publish" && !((overlay === "pages" || overlay === "reports" || overlay === "myClub" || overlay === "portfolio" || overlay === "admin" || overlay === "news") && pagesWizard && !selectedClub && !selectedLeague && !selectedPlayer) && <TabBar active={tab} onChange={changeTab} showPanel={canRecruit} />}
         <Celebration data={celebrate} onDone={endCelebrate} />
+        <NetBanner />
+        <UpdateBanner />
         <PublishedSheet
           info={published}
           onClose={() => setPublished(null)}

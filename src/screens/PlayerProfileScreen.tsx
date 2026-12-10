@@ -1,7 +1,8 @@
 import { Ionicons } from "@expo/vector-icons";
 import { useMemo, useState } from "react";
 import Flag from "../components/Flag";
-import { Image, Linking, Pressable, ScrollView, StyleSheet, View } from "react-native";
+import { Image, Linking, Pressable, ScrollView, Share, StyleSheet, View } from "react-native";
+import { shareLinks } from "../deepLinks";
 import Animated, { FadeIn, FadeInDown } from "react-native-reanimated";
 import { useTranslation } from "react-i18next";
 import Text from "../components/AppText";
@@ -34,6 +35,7 @@ type Props = {
   onToggleFolder: (folderId: string) => void;
   onBack: () => void;
   onEdit?: () => void;
+  shareId?: string; // id real del perfil propio (para compartir el link de la web)
   // Herramientas de scouting (ofertantes): comparar y escribir un informe.
   inCompare?: boolean;
   onToggleCompare?: () => void;
@@ -146,6 +148,7 @@ export default function PlayerProfileScreen({
   onToggleFolder,
   onBack,
   onEdit,
+  shareId,
   inCompare,
   onToggleCompare,
   onWriteReport,
@@ -159,6 +162,19 @@ export default function PlayerProfileScreen({
   const [viewer, setViewer] = useState<number | null>(null);
   const { t } = useTranslation();
   const v = useMemo(() => view ?? viewOfPlayer(player), [view, player]);
+  // Compartir el perfil con el link de la web (se abre en cualquier lado; con la app, en la app).
+  const linkId = isOwn ? shareId : /^[0-9a-f-]{36}$/i.test(String(v.id)) ? String(v.id) : undefined;
+  const share = () => {
+    if (!linkId) return;
+    haptic.tap();
+    const url = shareLinks.user(linkId);
+    Share.share({ message: `${v.name} · FutboLink\n${url}`, url }).catch(() => undefined);
+  };
+  const shareBtn = linkId ? (
+    <Pressable onPress={share} hitSlop={10} accessibilityLabel={t("common.share")}>
+      <Ionicons name="share-outline" size={22} color={COLORS.ink} />
+    </Pressable>
+  ) : null;
   const [tab, setTab] = useState<Tab>("info");
   const [sel, setSel] = useState<number | "ALL">("ALL");
   // El Futbolista no recluta: solo los ofertantes envían propuestas.
@@ -230,11 +246,14 @@ export default function PlayerProfileScreen({
           <Text style={styles.embedTitle} numberOfLines={1}>
             {t("pp.myProfile")}
           </Text>
-          {onSettings && (
-            <Pressable onPress={onSettings} hitSlop={10} accessibilityLabel={t("profile.settings")}>
-              <Ionicons name="settings-outline" size={24} color={COLORS.ink} />
-            </Pressable>
-          )}
+          <View style={{ flexDirection: "row", alignItems: "center", gap: 16 }}>
+            {shareBtn}
+            {onSettings && (
+              <Pressable onPress={onSettings} hitSlop={10} accessibilityLabel={t("profile.settings")}>
+                <Ionicons name="settings-outline" size={24} color={COLORS.ink} />
+              </Pressable>
+            )}
+          </View>
         </View>
       ) : (
         <ScreenHeader
@@ -242,15 +261,23 @@ export default function PlayerProfileScreen({
         onBack={onBack}
         right={
           isOwn ? (
-            onEdit ? (
-              <Pressable onPress={onEdit} hitSlop={10}>
-                <Text style={styles.editLink}>{t("profile.edit")}</Text>
-              </Pressable>
+            onEdit || shareBtn ? (
+              <View style={{ flexDirection: "row", alignItems: "center", gap: 14 }}>
+                {shareBtn}
+                {onEdit && (
+                  <Pressable onPress={onEdit} hitSlop={10}>
+                    <Text style={styles.editLink}>{t("profile.edit")}</Text>
+                  </Pressable>
+                )}
+              </View>
             ) : undefined
           ) : (
-            <Pressable onPress={onToggleSave} hitSlop={10} accessibilityLabel={saved ? t("player.unsave") : t("player.save")}>
-              <Ionicons name={saved ? "bookmark" : "bookmark-outline"} size={22} color={saved ? COLORS.primary : COLORS.ink} />
-            </Pressable>
+            <View style={{ flexDirection: "row", alignItems: "center", gap: 14 }}>
+              {shareBtn}
+              <Pressable onPress={onToggleSave} hitSlop={10} accessibilityLabel={saved ? t("player.unsave") : t("player.save")}>
+                <Ionicons name={saved ? "bookmark" : "bookmark-outline"} size={22} color={saved ? COLORS.primary : COLORS.ink} />
+              </Pressable>
+            </View>
           )
         }
       />

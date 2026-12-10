@@ -17,6 +17,7 @@ import { useTranslation } from "react-i18next";
 import { tc } from "../i18n";
 
 type Props = {
+  shareId?: string; // id real (con cuenta) para compartir el perfil
   user: User;
   profile: Profile;
   appliedCount: number;
@@ -55,7 +56,7 @@ function InfoRow({ label, value }: { label: string; value: string }) {
 
 // Perfil estilo Instagram/LinkedIn: avatar + números arriba, datos en listas
 // planas con divisores finos, sin cajas ni negritas pesadas.
-export default function PerfilScreen({ user, profile, appliedCount, onEdit, onSettings, verified, onVerify, onOpenPages, onOpenCV, onOpenRepresentation, extraTools = [], ownView, onChangePhoto, onOpenCurrentClub }: Props) {
+export default function PerfilScreen({ user, profile, appliedCount, onEdit, onSettings, verified, onVerify, onOpenPages, onOpenCV, onOpenRepresentation, extraTools = [], ownView, onChangePhoto, onOpenCurrentClub, shareId }: Props) {
   const { t } = useTranslation();
   const tiles = (
     [
@@ -85,6 +86,7 @@ export default function PerfilScreen({ user, profile, appliedCount, onEdit, onSe
         embedded
         onSettings={onSettings}
         onEdit={onEdit}
+        shareId={shareId}
         viewerRole="player"
         saved={false}
         proposalSent={false}
