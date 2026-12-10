@@ -59,7 +59,8 @@ export function forYou(
 
   const matches = scored
     .filter((s) => s.reasons.includes("position") || s.reasons.includes("secondaryPosition"))
-    .sort((a, b) => b.score - a.score || a.offer.postedHoursAgo - b.offer.postedHoursAgo);
+    // Las más recientes primero (pedido de Ismael); entre las del mismo momento, la que más coincide.
+    .sort((a, b) => a.offer.postedHoursAgo - b.offer.postedHoursAgo || b.score - a.score);
   if (matches.length > 0) return { items: matches, fallback: false };
 
   // Sin ofertas para su posición: lo último de su país.
