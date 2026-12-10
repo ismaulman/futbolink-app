@@ -55,7 +55,7 @@ export function clubFrom(p: any): Club {
 
 const typeOf = (v: string): SigningType => (v === "CESION" || v === "LIBRE" || v === "BAJA" ? v : "TRASPASO");
 
-function signingFrom(f: any): Signing {
+export function signingFrom(f: any): Signing {
   return {
     id: f.id,
     playerName: f.playerName ?? "",
@@ -233,4 +233,12 @@ export function restoreMockGrowth() {
   Object.assign(YEAR_REVIEW.recruiter, MOCK_GROWTH.YEAR_REVIEW.recruiter);
   Object.assign(PLATFORM_YEAR, MOCK_GROWTH.PLATFORM_YEAR);
   Object.assign(MY_REFERRALS, JSON.parse(JSON.stringify(MOCK_GROWTH.MY_REFERRALS)));
+}
+
+// Ligas o clubes de un país (la lista general solo trae las primeras páginas).
+export async function loadOrgsOfCountry(type: "LEAGUE" | "CLUB", country: string): Promise<any[]> {
+  const res = await get(`/organization-pages?type=${type}&country=${encodeURIComponent(country)}&limit=200`);
+  const list = uniqueById<any>(res?.data ?? []);
+  if (type === "LEAGUE") return list.map(leagueFrom);
+  return list.map(clubFrom).sort((a: any, b: any) => Number(!!b.logo) - Number(!!a.logo) || a.name.localeCompare(b.name));
 }

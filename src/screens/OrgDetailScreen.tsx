@@ -1,4 +1,4 @@
-import { loadClubsOfLeague, loadLeagueStats } from "../liveData";
+import { loadClubsOfLeague, loadLeagueStats, signingFrom } from "../liveData";
 import { Ionicons } from "@expo/vector-icons";
 import Flag from "../components/Flag";
 import { LinearGradient } from "expo-linear-gradient";
@@ -6,6 +6,7 @@ import { useEffect, useState } from "react";
 import { Image, ScrollView, StyleSheet, View } from "react-native";
 import Animated, { FadeIn, FadeInDown } from "react-native-reanimated";
 import { useTranslation } from "react-i18next";
+import * as api from "../api";
 import Text from "../components/AppText";
 import Crest from "../components/Crest";
 import OfferCard from "../components/OfferCard";
@@ -54,7 +55,25 @@ export default function OrgDetailScreen(props: Props) {
 
   const clubLeague = club ? leagueById(club.leagueId) : undefined;
   const orgOffers = league ? offersOfLeague(league, offers) : club ? offersOfClub(club, offers) : [];
-  const signings = league ? signingsOfLeague(league) : club ? signingsOfClub(club) : [];
+  const localSignings = league ? signingsOfLeague(league) : club ? signingsOfClub(club) : [];
+  // Con sesión: los fichajes reales de esta liga o este club (no solo los últimos cargados).
+  const [liveSignings, setLiveSignings] = useState<typeof localSignings | null>(null);
+  useEffect(() => {
+    if (!props.live || (!league && !club)) return;
+    let alive = true;
+    api
+      .fetchSignings(league ? { window: "all", league: league.name } : { window: "all", q: club!.name })
+      .then((r) => {
+        if (!alive) return;
+        const rows = league ? r.items : r.items.filter((x) => x.toClubName === club!.name || x.fromClubName === club!.name);
+        setLiveSignings(rows.map(signingFrom));
+      })
+      .catch(() => {});
+    return () => {
+      alive = false;
+    };
+  }, [props.live, league, club]);
+  const signings = liveSignings ?? localSignings;
   const [liveClubs, setLiveClubs] = useState<Club[] | null>(null);
   useEffect(() => {
     if (!props.live || !league) return;
@@ -197,7 +216,7 @@ export default function OrgDetailScreen(props: Props) {
             (clubs.length ? (
               clubs.map((c) => (
                 <PressableScale key={c.id} onPress={() => props.onOpenClub(c)} scaleTo={0.98} style={styles.row}>
-                  <Crest name={c.name} size={42} />
+                  <Crest name={c.name} logo={c.logo} size={42} />
                   <View style={styles.flex}>
                     <Text style={styles.rowTitle}>{c.name}</Text>
                     <Text style={styles.rowMeta}>{c.city}</Text>

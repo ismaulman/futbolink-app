@@ -814,6 +814,8 @@ export type AppNotification = {
   who?: string; // nombre de persona u organización
   offer?: string; // título de oferta
   message?: string; // texto real del servidor (avisos de la web)
+  meta?: Record<string, any>; // datos del aviso de la web (oferta, jugador, propuesta, a dónde lleva)
+  source?: { id?: string; name?: string; imgUrl?: string; isFutbolink?: boolean }; // quién lo generó
 };
 
 export const INITIAL_NOTIFICATIONS: AppNotification[] = [

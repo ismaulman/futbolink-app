@@ -9,7 +9,7 @@ import { StatusBar } from "expo-status-bar";
 import { useTranslation } from "react-i18next";
 import { useCallback, useEffect, useRef, useState } from "react";
 import Celebration, { CelebrationData } from "./src/components/Celebration";
-import { Alert, BackHandler, PanResponder, StyleSheet, View } from "react-native";
+import { Alert, BackHandler, Linking, PanResponder, StyleSheet, View } from "react-native";
 import * as api from "./src/api";
 import { identify, resetAnalytics, screen as trackScreen, track } from "./src/analytics";
 import * as ScreenOrientation from "expo-screen-orientation";
@@ -431,6 +431,41 @@ export default function App() {
     );
     setOpenThreadId(thread.id);
     if (session) syncThread(thread.id, false);
+  };
+
+  // Tocar un aviso: se marca como leído y lleva a lo que corresponde (como la web).
+  const openNotification = (n: AppNotification) => {
+    setNotifications((c) => c.map((x) => (x.id === n.id ? { ...x, read: true } : x)));
+    if (session && !n.read) api.markNotificationRead(n.id);
+    const m = n.meta ?? {};
+    const type = n.type as string;
+    if (m.threadId) {
+      setOverlay("messages");
+      setOpenThreadId(String(m.threadId));
+      if (session) syncThread(String(m.threadId), false);
+      return;
+    }
+    if (type === "APPLICATION_RECEIVED" && m.jobId) {
+      const mine = myOffers.find((o) => o.id === m.jobId);
+      if (mine) return openOfferCandidates(mine);
+    }
+    if (m.path) {
+      const path = String(m.path).split("?")[0].toLowerCase();
+      if (path.startsWith("/mercado") || path === "/jobs") return (setOverlay(null), setTab("mercado"));
+      if (path.startsWith("/fichajes")) return setOverlay("signings");
+      if (path.startsWith("/news")) return setOverlay("news");
+      if (path.startsWith("/configuracion")) return setOverlay("settings");
+      if (path.startsWith("/subs") || path.startsWith("/manager-subscription")) return setOverlay("plan");
+      return void Linking.openURL(`https://futbolink.net${m.path}`).catch(() => undefined);
+    }
+    if (m.isSigningOffer || m.isSigningApproved || m.signingId) return setOverlay("signings");
+    if (type === "REPRESENTATION_REQUEST" && user?.role === "player") return setOverlay("representation");
+    if (m.playerId && user?.role !== "player") return openUserById(String(m.playerId));
+    if (m.jobId && session)
+      return void api
+        .fetchJobById(String(m.jobId), t("api.salaryOpen"))
+        .then(setSelectedOffer)
+        .catch(() => undefined);
   };
 
   const toggleCandidate = (playerId: string, field: "interested" | "shortlisted") => {
@@ -1456,7 +1491,7 @@ export default function App() {
     content = <GuidesScreen onBack={() => setOverlay(null)} />;
   } else if (overlay === "leagues" || overlay === "clubs") {
     content = (
-      <LeaguesScreen mode={overlay} onOpenLeague={setSelectedLeague} onOpenClub={setSelectedClub} onBack={() => setOverlay(null)} />
+      <LeaguesScreen live={!!session} mode={overlay} onOpenLeague={setSelectedLeague} onOpenClub={setSelectedClub} onBack={() => setOverlay(null)} />
     );
   } else if (overlay === "news") {
     content = (
@@ -1471,7 +1506,7 @@ export default function App() {
     content = (
       <View style={styles.content}>
         <ScreenHeader title={t("hub." + overlay)} onBack={() => setOverlay(null)} />
-        {overlay === "signings" && <FichajesScreen />}
+        {overlay === "signings" && <FichajesScreen onOpenPlayer={openUserById} />}
         {overlay === "countries" && (
           <PaisesScreen
             offers={allOffers}
@@ -1530,9 +1565,11 @@ export default function App() {
     content = (
       <NotificationsScreen
         items={notifications.filter((n) => n.audience === myAudience)}
-        onMarkAllRead={() =>
-          setNotifications((c) => c.map((n) => (n.audience === myAudience ? { ...n, read: true } : n)))
-        }
+        onMarkAllRead={() => {
+          setNotifications((c) => c.map((n) => (n.audience === myAudience ? { ...n, read: true } : n)));
+          if (session) api.markAllNotificationsRead();
+        }}
+        onOpen={openNotification}
         onBack={() => setOverlay(null)}
       />
     );

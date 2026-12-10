@@ -290,7 +290,22 @@ export async function fetchNotifications(audience: "seeker" | "offerer") {
       read: !!n.read,
       audience,
       message: n.message ?? "",
+      meta: n.metadata && typeof n.metadata === "object" ? n.metadata : undefined,
+      source: n.sourceUser
+        ? {
+            id: n.sourceUser.id,
+            name: [n.sourceUser.name, n.sourceUser.lastname].filter(Boolean).join(" "),
+            imgUrl: n.sourceUser.imgUrl || undefined,
+            isFutbolink: !!n.sourceUser.isFutbolink,
+          }
+        : undefined,
     }));
+}
+export function markNotificationRead(id: string) {
+  return request("PATCH", `/notifications/${encodeURIComponent(id)}/read`).catch(() => undefined);
+}
+export function markAllNotificationsRead() {
+  return request("PATCH", "/notifications/read/all").catch(() => undefined);
 }
 
 // ---------------------------------------------------------------- estadísticas (como la web: /scouting)
@@ -2360,4 +2375,83 @@ export async function fetchCareerLeagues(country: string): Promise<CareerLeague[
 export async function fetchPageSlug(id: string): Promise<string | undefined> {
   const r = await request<any>("GET", `/organization-pages/${encodeURIComponent(id)}`).catch(() => null);
   return r?.slug || undefined;
+}
+
+// ---------------------------------------------------------------- fichajes (como futbolink.net/fichajes)
+export type SigningType = "TRASPASO" | "CESION" | "LIBRE" | "BAJA";
+export type LiveSigning = {
+  id: string;
+  playerId?: string | null;
+  playerName: string;
+  playerPosition?: string | null;
+  playerAge: number;
+  playerImgUrl?: string | null;
+  playerNationality?: string | null;
+  playerSecondNationality?: string | null;
+  fromClubName?: string | null;
+  fromLogo?: string | null;
+  fromCountry?: string | null;
+  fromLeague?: string | null;
+  fromLeagueLogo?: string | null;
+  toClubName: string;
+  toLogo?: string | null;
+  toCountry?: string | null;
+  toLeague?: string | null;
+  toLeagueLogo?: string | null;
+  fromClubSlug?: string | null;
+  toClubSlug?: string | null;
+  agencyUserId?: string | null;
+  type: SigningType;
+  signingDate: string;
+  window: string;
+  agencyName?: string | null;
+  agencyImgUrl?: string | null;
+  viewsCount: number;
+  likesCount?: number;
+  liked?: boolean;
+  recentLikers?: { id: string; imgUrl?: string | null; name?: string | null }[];
+};
+export type SigningsSummary = {
+  windows: string[];
+  currentWindow: string | null;
+  week: number;
+  windowCount: number;
+  agencies: number;
+  countries: string[];
+  leagues: { country: string | null; league: string }[];
+  positions: string[];
+};
+export type SigningsQuery = { window?: string; country?: string; league?: string; position?: string; q?: string; tab?: "latest" | "views" | "loans" | "free"; page?: number };
+
+export async function fetchSigningsSummary(window?: string): Promise<SigningsSummary> {
+  return request<SigningsSummary>("GET", `/fichajes/summary${window ? `?window=${encodeURIComponent(window)}` : ""}`);
+}
+export async function fetchSignings(qy: SigningsQuery): Promise<{ items: LiveSigning[]; total: number }> {
+  const qs = new URLSearchParams();
+  if (qy.window && qy.window !== "all") qs.set("window", qy.window);
+  if (qy.country) qs.set("country", qy.country);
+  if (qy.league) qs.set("league", qy.league);
+  if (qy.position) qs.set("position", qy.position);
+  if (qy.q) qs.set("q", qy.q);
+  if (qy.tab === "views") qs.set("sort", "views");
+  if (qy.tab === "loans") qs.set("type", "CESION");
+  if (qy.tab === "free") qs.set("type", "LIBRE");
+  qs.set("page", String(qy.page ?? 1));
+  qs.set("limit", "20");
+  const r = await request<any>("GET", `/fichajes?${qs}`);
+  return { items: Array.isArray(r?.items) ? r.items : [], total: Number(r?.total) || 0 };
+}
+export async function fetchSigningsTopWeek(): Promise<LiveSigning[]> {
+  const r = await request<any>("GET", "/fichajes/top-week");
+  return Array.isArray(r) ? r : [];
+}
+export async function fetchSigningsRanking(window: string): Promise<{ agencyUserId?: string | null; agencyImgUrl?: string | null; name: string; count: number }[]> {
+  const r = await request<any>("GET", `/fichajes/ranking?window=${encodeURIComponent(window)}`);
+  return Array.isArray(r?.items) ? r.items : [];
+}
+export function likeSigning(id: string) {
+  return request<{ liked?: boolean; likesCount?: number }>("POST", `/fichajes/${encodeURIComponent(id)}/like`);
+}
+export function viewSigning(id: string) {
+  return request<any>("POST", `/fichajes/${encodeURIComponent(id)}/view`).catch(() => undefined);
 }

@@ -183,7 +183,7 @@ export default function OnboardingScreen({ user, profile, onDone }: Props) {
                       scaleTo={0.99}
                       style={[styles.row, n < clubsInCountry.length - 1 && styles.divider]}
                     >
-                      <Crest name={c.name} size={36} />
+                      <Crest name={c.name} logo={c.logo} size={36} />
                       <View style={styles.flex}>
                         <Text style={styles.rowTitle}>{c.name}</Text>
                         <Text style={styles.rowMeta}>
@@ -241,9 +241,13 @@ export default function OnboardingScreen({ user, profile, onDone }: Props) {
                   scaleTo={0.99}
                   style={[styles.row, n < leaguesInCountry.length - 1 && styles.divider]}
                 >
-                  <View style={styles.leagueIcon}>
-                    <Ionicons name="trophy-outline" size={18} color={COLORS.primaryDark} />
-                  </View>
+                  {l.logo ? (
+                    <Crest name={l.name} logo={l.logo} size={36} />
+                  ) : (
+                    <View style={styles.leagueIcon}>
+                      <Ionicons name="trophy-outline" size={18} color={COLORS.primaryDark} />
+                    </View>
+                  )}
                   <View style={styles.flex}>
                     <Text style={styles.rowTitle}>{l.name}</Text>
                     <Text style={styles.rowMeta}>{l.division}</Text>

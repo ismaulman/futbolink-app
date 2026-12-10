@@ -71,9 +71,13 @@ export default function ExploreHubScreen({ onOpenSection, onOpenLeague, onOpenCl
         <View>
           {results.leagues.map((l) => (
             <PressableScale key={l.id} onPress={() => onOpenLeague(l)} style={styles.result} scaleTo={0.98}>
-              <View style={styles.tileIcon}>
-                <Ionicons name="trophy-outline" size={18} color={COLORS.primaryDark} />
-              </View>
+              {l.logo ? (
+                <Crest name={l.name} logo={l.logo} size={36} />
+              ) : (
+                <View style={styles.tileIcon}>
+                  <Ionicons name="trophy-outline" size={18} color={COLORS.primaryDark} />
+                </View>
+              )}
               <View style={styles.flex}>
                 <Text style={styles.resultTitle}>{l.name}</Text>
                 <Text style={styles.resultMeta}>
@@ -84,7 +88,7 @@ export default function ExploreHubScreen({ onOpenSection, onOpenLeague, onOpenCl
           ))}
           {results.clubs.map((c) => (
             <PressableScale key={c.id} onPress={() => onOpenClub(c)} style={styles.result} scaleTo={0.98}>
-              <Crest name={c.name} size={36} />
+              <Crest name={c.name} logo={c.logo} size={36} />
               <View style={styles.flex}>
                 <Text style={styles.resultTitle}>{c.name}</Text>
                 <Text style={styles.resultMeta}>
@@ -126,9 +130,13 @@ export default function ExploreHubScreen({ onOpenSection, onOpenLeague, onOpenCl
             renderItem={({ item }) => (
               <PressableScale onPress={() => onOpenLeague(item)} scaleTo={0.96} style={styles.leagueCard}>
                 <View style={styles.leagueTop}>
-                  <View style={styles.tileIcon}>
-                    <Ionicons name="trophy-outline" size={18} color={COLORS.primaryDark} />
-                  </View>
+                  {item.logo ? (
+                    <Crest name={item.name} logo={item.logo} size={36} />
+                  ) : (
+                    <View style={styles.tileIcon}>
+                      <Ionicons name="trophy-outline" size={18} color={COLORS.primaryDark} />
+                    </View>
+                  )}
                   <Flag country={item.country} size={26} />
                 </View>
                 <Text style={styles.leagueName}>{item.name}</Text>
