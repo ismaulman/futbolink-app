@@ -46,6 +46,7 @@ export function BookmarkIcon({ filled, size = 24, color = COLORS.ink }: { filled
 }
 
 export function SaveButton({ saved, onPress, size = 24 }: { saved: boolean; onPress: () => void; size?: number }) {
+  const { t } = useTranslation();
   const scale = useSharedValue(1);
   const iconStyle = useAnimatedStyle(() => ({ transform: [{ scale: scale.value }] }));
   return (
@@ -59,6 +60,7 @@ export function SaveButton({ saved, onPress, size = 24 }: { saved: boolean; onPr
       }}
       hitSlop={12}
       accessibilityRole="button"
+      accessibilityLabel={saved ? t("offer.unsave") : t("offer.save")}
       style={styles.saveBtn}
     >
       <Animated.View style={iconStyle}>

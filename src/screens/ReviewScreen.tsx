@@ -1,6 +1,7 @@
 import { Ionicons } from "@expo/vector-icons";
-import { useState } from "react";
-import { Pressable, ScrollView, Share, StyleSheet, View } from "react-native";
+import { useEffect, useState } from "react";
+import * as api from "../api";
+import { ActivityIndicator, Pressable, ScrollView, Share, StyleSheet, View } from "react-native";
 import { useTranslation } from "react-i18next";
 import Text from "../components/AppText";
 import ScreenHeader from "../components/ScreenHeader";
@@ -8,7 +9,7 @@ import { Role } from "../data";
 import { MONTH_REVIEW, PLATFORM_YEAR, PlayerNumbers, RecruiterNumbers, YEAR_REVIEW } from "../growth";
 import { COLORS, RADIUS } from "../theme";
 
-type Props = { role: Role; name: string; onBack: () => void };
+type Props = { role: Role; name: string; onBack: () => void; live?: boolean };
 type Stat = { value: number; label: string };
 type Slide = { key: string; kicker: string; title: string; big?: string; text?: string; stats?: Stat[] };
 
@@ -16,18 +17,33 @@ const fmt = (n: number) => n.toLocaleString();
 
 // "Tu mes" y "Tu año" en FutboLink (/tu-mes y /tu-anio de la web): los números del
 // perfil (jugador o staff) o de las búsquedas (agencia), y un resumen para compartir.
-export default function ReviewScreen({ role, name, onBack }: Props) {
+const ZERO_PLAYER: PlayerNumbers = { visits: 0, impressions: 0, recruiterViewers: 0, topCountries: [], interest: 0, proposals: 0, applications: 0, topPercent: null };
+const ZERO_RECRUITER: RecruiterNumbers = { offers: 0, candidates: 0, proposalsSent: 0, profilesViewed: 0, signings: 0 };
+
+export default function ReviewScreen({ role, name, onBack, live }: Props) {
   const { t, i18n } = useTranslation();
   const [mode, setMode] = useState<"month" | "year">("month");
   const [slide, setSlide] = useState(0);
-  const isRecruiter = role === "agency";
-  const year = new Date().getFullYear();
+  // Con cuenta real: los números del servidor (como /tu-mes y /tu-ano de la web). En demo: el ejemplo.
+  const [realMonth, setRealMonth] = useState<api.ReviewData | null | undefined>(live ? undefined : null);
+  const [realYear, setRealYear] = useState<api.ReviewData | null>(null);
+  useEffect(() => {
+    if (!live) return;
+    api.fetchMonthReview().then(setRealMonth);
+    api.fetchYearReview().then(setRealYear);
+  }, [live]);
+  const isRecruiter = live ? realMonth?.kind === "RECRUITER" : role === "agency";
+  const MONTH = live ? { player: realMonth?.player ?? ZERO_PLAYER, recruiter: realMonth?.recruiter ?? ZERO_RECRUITER } : MONTH_REVIEW;
+  const YEAR = live ? { player: realYear?.player ?? ZERO_PLAYER, recruiter: realYear?.recruiter ?? ZERO_RECRUITER } : YEAR_REVIEW;
+  const PLATFORM = live ? (realYear?.platform ?? { offers: 0, proposals: 0, signings: 0 }) : PLATFORM_YEAR;
+  const yearOpen = !live || !!realYear?.available;
+  const year = (live && realYear?.year) || new Date().getFullYear();
   const firstName = name.split(" ")[0] || name;
 
   // ---------------------------------------------------------------- mes
   const monthStats = (): Stat[] => {
     if (isRecruiter) {
-      const r = MONTH_REVIEW.recruiter;
+      const r = MONTH.recruiter;
       return [
         { value: r.offers, label: t("month.statOffers") },
         { value: r.candidates, label: t("month.statCandidates") },
@@ -35,7 +51,7 @@ export default function ReviewScreen({ role, name, onBack }: Props) {
         { value: r.profilesViewed, label: t("month.statProfilesViewed") },
       ];
     }
-    const p = MONTH_REVIEW.player;
+    const p = MONTH.player;
     const out: Stat[] = [{ value: p.visits, label: t("month.statVisits") }];
     if (p.impressions > 0) out.push({ value: p.impressions, label: t("month.statImpressions") });
     if (p.recruiterViewers > 0) out.push({ value: p.recruiterViewers, label: t("month.statViewers") });
@@ -64,7 +80,7 @@ export default function ReviewScreen({ role, name, onBack }: Props) {
       },
     ];
     if (isRecruiter) {
-      const r: RecruiterNumbers = YEAR_REVIEW.recruiter;
+      const r: RecruiterNumbers = YEAR.recruiter;
       slides.push({
         key: "offers",
         kicker: t("year.offersKicker"),
@@ -85,7 +101,7 @@ export default function ReviewScreen({ role, name, onBack }: Props) {
         ],
       });
     } else {
-      const p: PlayerNumbers = YEAR_REVIEW.player;
+      const p: PlayerNumbers = YEAR.player;
       slides.push({
         key: "visits",
         kicker: t("year.visitsKicker"),
@@ -120,9 +136,9 @@ export default function ReviewScreen({ role, name, onBack }: Props) {
       kicker: t("year.platformKicker", { year }),
       title: t("year.platformTitle"),
       stats: [
-        { value: PLATFORM_YEAR.offers, label: t("year.statPlatformOffers") },
-        { value: PLATFORM_YEAR.proposals, label: t("year.statPlatformProposals") },
-        { value: PLATFORM_YEAR.signings, label: t("year.statPlatformSignings") },
+        { value: PLATFORM.offers, label: t("year.statPlatformOffers") },
+        { value: PLATFORM.proposals, label: t("year.statPlatformProposals") },
+        { value: PLATFORM.signings, label: t("year.statPlatformSignings") },
       ],
     });
     slides.push({ key: "share", kicker: t("year.shareKicker"), title: t("year.shareTitle"), text: t("year.shareText") });
@@ -136,7 +152,7 @@ export default function ReviewScreen({ role, name, onBack }: Props) {
 
   const Tabs = (
     <View style={styles.tabs}>
-      {(["month", "year"] as const).map((m) => (
+      {(yearOpen ? (["month", "year"] as const) : (["month"] as const)).map((m) => (
         <Pressable key={m} onPress={() => setMode(m)} style={[styles.tab, mode === m && styles.tabOn]}>
           <Text style={[styles.tabText, mode === m && styles.tabTextOn]}>{t(m === "month" ? "review.tabMonth" : "review.tabYear")}</Text>
         </Pressable>
@@ -144,9 +160,18 @@ export default function ReviewScreen({ role, name, onBack }: Props) {
     </View>
   );
 
-  if (mode === "month") {
+  if (live && realMonth === undefined) {
+    return (
+      <View style={styles.screen}>
+        <ScreenHeader title={t("review.open")} onBack={onBack} />
+        <ActivityIndicator style={{ marginTop: 40 }} color={COLORS.primary} />
+      </View>
+    );
+  }
+
+  if (mode === "month" || !yearOpen) {
     const stats = monthStats();
-    const p = MONTH_REVIEW.player;
+    const p = MONTH.player;
     return (
       <View style={styles.screen}>
         <ScreenHeader title={t("review.open")} onBack={onBack} />
@@ -214,14 +239,14 @@ export default function ReviewScreen({ role, name, onBack }: Props) {
               onPress={() => {
                 const own: Stat[] = isRecruiter
                   ? [
-                      { value: YEAR_REVIEW.recruiter.offers, label: t("year.statOffers") },
-                      { value: YEAR_REVIEW.recruiter.candidates, label: t("year.statCandidates") },
-                      { value: YEAR_REVIEW.recruiter.proposalsSent, label: t("year.statProposalsSent") },
+                      { value: YEAR.recruiter.offers, label: t("year.statOffers") },
+                      { value: YEAR.recruiter.candidates, label: t("year.statCandidates") },
+                      { value: YEAR.recruiter.proposalsSent, label: t("year.statProposalsSent") },
                     ]
                   : [
-                      { value: YEAR_REVIEW.player.visits, label: t("month.statVisits") },
-                      { value: YEAR_REVIEW.player.proposals, label: t("year.statProposals") },
-                      { value: YEAR_REVIEW.player.interest, label: t("year.statInterest") },
+                      { value: YEAR.player.visits, label: t("month.statVisits") },
+                      { value: YEAR.player.proposals, label: t("year.statProposals") },
+                      { value: YEAR.player.interest, label: t("year.statInterest") },
                     ];
                 shareNumbers(t("year.kicker", { year }), own, t("year.shareMessage", { year }));
               }}

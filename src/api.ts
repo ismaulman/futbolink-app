@@ -163,7 +163,7 @@ export async function transcribeAudio(uri: string): Promise<string> {
   return String(data?.text ?? "").trim();
 }
 
-async function sessionFromToken(jwt: string): Promise<Session> {
+export async function sessionFromToken(jwt: string): Promise<Session> {
   setToken(jwt);
   const payload = decodeJwt(jwt);
   const raw = await request<any>("GET", `/user/${payload.id}`);
@@ -1842,7 +1842,9 @@ export function scoutLimitFrom(e: any): { kind: string; max: number; paid: boole
 
 export async function fetchScoutAccess(): Promise<ScoutAccess | null> {
   try {
-    return await request<ScoutAccess>("GET", "/scouting/me/access");
+    const a = await request<ScoutAccess>("GET", "/scouting/me/access");
+    // Si el servidor responde algo inesperado, se trata como "sin datos" en vez de romper la pantalla.
+    return a && a.limits && a.used ? a : null;
   } catch {
     return null;
   }
@@ -2821,4 +2823,73 @@ export function visibilityFromTier(tier?: string | null): "free" | "amateur" | "
   if (v === "profesional" || v === "professional") return "semiprofesional";
   if (v === "elite") return "profesional";
   return "free";
+}
+
+
+// ---------------------------------------------------------------- Invitar amigos / Tu mes / Tu año (reales)
+import type { PlayerNumbers, RecruiterNumbers, Referrals, ReferralStatus } from "./growth";
+
+export async function fetchReferrals(): Promise<Referrals | null> {
+  try {
+    const r = await request<any>("GET", "/referrals/me");
+    if (!r?.code) return null;
+    const day = 86400000;
+    return {
+      code: String(r.code),
+      totals: { invited: r.totals?.invited ?? 0, subscribed: r.totals?.subscribed ?? 0, freeMonths: r.totals?.freeMonths ?? 0 },
+      items: (Array.isArray(r.items) ? r.items : []).map((i: any) => ({
+        name: String(i?.name ?? ""),
+        status: (i?.status ?? "REGISTERED") as ReferralStatus,
+        daysAgo: i?.createdAt ? Math.max(0, Math.floor((Date.now() - new Date(i.createdAt).getTime()) / day)) : 0,
+      })),
+    };
+  } catch {
+    return null;
+  }
+}
+
+export type ReviewData = {
+  available: boolean;
+  year: number | null;
+  kind: "PLAYER" | "STAFF" | "RECRUITER" | null;
+  player?: PlayerNumbers;
+  recruiter?: RecruiterNumbers;
+  platform?: { offers: number; signings: number; proposals: number };
+};
+
+function reviewFromApi(r: any): ReviewData | null {
+  if (!r || typeof r !== "object" || Array.isArray(r)) return null;
+  const p = r.player;
+  const rc = r.recruiter;
+  return {
+    available: !!r.available,
+    year: typeof r.year === "number" ? r.year : null,
+    kind: r.kind ?? null,
+    player: p
+      ? {
+          visits: p.visits ?? 0,
+          impressions: p.impressions ?? 0,
+          recruiterViewers: p.recruiterViewers ?? 0,
+          topCountries: (Array.isArray(p.topCountries) ? p.topCountries : []).map((c: any) => (typeof c === "string" ? c : c?.country)).filter(Boolean),
+          interest: p.interest ?? 0,
+          proposals: p.proposals ?? 0,
+          applications: p.applications ?? 0,
+          topPercent: typeof p.topPercent === "number" ? p.topPercent : null,
+          bestMonth: p.bestMonth ?? undefined,
+        }
+      : undefined,
+    recruiter: rc
+      ? { offers: rc.offers ?? 0, candidates: rc.candidates ?? 0, proposalsSent: rc.proposalsSent ?? 0, profilesViewed: rc.profilesViewed ?? 0, signings: rc.signings ?? 0 }
+      : undefined,
+    platform: r.platform ?? undefined,
+  };
+}
+
+// Últimos 30 días (siempre disponible).
+export async function fetchMonthReview(): Promise<ReviewData | null> {
+  return request<any>("GET", "/year-in-review/month/me").then(reviewFromApi).catch(() => null);
+}
+// El año (se abre del 1/12 al 31/1).
+export async function fetchYearReview(): Promise<ReviewData | null> {
+  return request<any>("GET", "/year-in-review/me").then(reviewFromApi).catch(() => null);
 }

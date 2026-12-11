@@ -9,11 +9,12 @@ import { StatusBar } from "expo-status-bar";
 import { useTranslation } from "react-i18next";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import Celebration, { CelebrationData } from "./src/components/Celebration";
-import { ActivityIndicator, Alert, BackHandler, Linking, PanResponder, StyleSheet, View } from "react-native";
+import { ActivityIndicator, Alert, BackHandler, Linking, PanResponder, Platform, StyleSheet, View } from "react-native";
 import Text from "./src/components/AppText";
 import Button from "./src/ui/Button";
 import * as api from "./src/api";
-import { identify, resetAnalytics, screen as trackScreen, track } from "./src/analytics";
+import { captureError, identify, resetAnalytics, screen as trackScreen, track } from "./src/analytics";
+import ScreenGuard from "./src/components/ScreenGuard";
 import * as ScreenOrientation from "expo-screen-orientation";
 import { findClubByName, loadLiveGrowth, loadLiveOrgs, loadOrgBySlug, loadOrgPage, restoreMockGrowth, restoreMockOrgs } from "./src/liveData";
 import Animated, { FadeIn, SlideInLeft, SlideInRight } from "react-native-reanimated";
@@ -194,6 +195,8 @@ export default function App() {
   const [agencyApps, setAgencyApps] = useState<AgencyApplication[]>([]);
   const [folders, setFolders] = useState<Folder[]>(INITIAL_FOLDERS);
   const [threads, setThreads] = useState<Thread[]>(MOCK_THREADS);
+  // Tu mes (cuenta real): visitas o candidatos de los últimos 30 días, para el Inicio y el perfil.
+  const [monthReview, setMonthReview] = useState<api.ReviewData | null>(null);
   // Conversaciones de usuarios bloqueados: no se muestran ni cuentan como no leídas.
   const [blockTick, setBlockTick] = useState(0);
   useEffect(() => onBlockedChange(() => setBlockTick((n) => n + 1)), []);
@@ -666,6 +669,20 @@ export default function App() {
     setTab(next);
   };
 
+  // Pruebas automáticas: solo en la versión web abierta con ?e2e (nunca en el teléfono).
+  // Permite a la lista fija de recorridos (carpeta e2e/) abrir cada pantalla directo.
+  useEffect(() => {
+    if (Platform.OS !== "web" || typeof window === "undefined" || !window.location?.search?.includes("e2e")) return;
+    (window as any).__e2e = {
+      tab: (k: TabKey) => changeTab(k),
+      open: (o: any) => {
+        changeTab("inicio");
+        setTimeout(() => setOverlay(o), 0);
+      },
+      role: () => user?.role ?? null,
+    };
+  });
+
   // Analítica: qué pantalla está mirando (para saber qué se usa y dónde se van).
   useEffect(() => {
     if (!user) return trackScreen("login");
@@ -710,6 +727,7 @@ export default function App() {
     setOpenThreadId(null);
     setMyOffers(INITIAL_MY_OFFERS);
     setFolders(INITIAL_FOLDERS);
+    setMonthReview(null);
     setActiveOfferId(null);
     setSavedIds([]);
     setServerAlerts(null);
@@ -783,6 +801,7 @@ export default function App() {
     if (!session) return;
     let alive = true;
     api.fetchSavedJobIds().then((ids) => alive && setSavedIds(ids)).catch(() => undefined);
+    api.fetchMonthReview().then((m) => alive && setMonthReview(m)).catch(() => undefined);
     api.fetchVerification(session.userId).then((v) => alive && setVerification(v.status)).catch(() => undefined);
     api.fetchNotificationPrefs(session.userId).then((p) => alive && setPrefs(p)).catch(() => undefined);
     // Plan de reclutamiento real (agencia / staff): el mismo de la web.
@@ -1627,9 +1646,9 @@ export default function App() {
       />
     );
   } else if (overlay === "invite") {
-    content = <InviteScreen role={user.role} onBack={() => setOverlay(null)} />;
+    content = <InviteScreen role={user.role} onBack={() => setOverlay(null)} live={!!session} />;
   } else if (overlay === "review") {
-    content = <ReviewScreen role={user.role} name={user.name} onBack={() => setOverlay(null)} />;
+    content = <ReviewScreen role={user.role} name={user.name} onBack={() => setOverlay(null)} live={!!session} />;
   } else if (overlay === "reports" && session) {
     content = (
       <LiveReportsScreen
@@ -1941,6 +1960,7 @@ export default function App() {
   } else if (tab === "inicio") {
     content = (
       <HomeScreen
+        monthReal={session ? (monthReview ? { recruiter: monthReview.kind === "RECRUITER", n: monthReview.kind === "RECRUITER" ? (monthReview.recruiter?.candidates ?? 0) : (monthReview.player?.visits ?? 0) } : null) : undefined}
         offers={allOffers}
         user={user}
         profile={profile}
@@ -2067,6 +2087,7 @@ export default function App() {
     content = (
       <PerfilScreen
         shareId={session?.userId}
+        monthVisits={monthReview?.player?.visits ?? null}
         ownView={
           user.role === "player" || (user.role === "staff" && !canRecruit)
             ? {
@@ -2148,7 +2169,9 @@ export default function App() {
             />
           )}
           <Animated.View key={screenKey} entering={entering} style={styles.content}>
-            {content}
+            <ScreenGuard onBack={() => changeTab("inicio")} onError={(e) => captureError(e, `screen:${screenKey}`)}>
+              {content}
+            </ScreenGuard>
           </Animated.View>
           {depth > 0 && <View style={styles.edge} {...edgeSwipe.panHandlers} />}
         </SafeAreaView>

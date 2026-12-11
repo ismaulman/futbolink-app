@@ -197,6 +197,7 @@ export default function PaisesScreen({ offers, onOpenOffer, onOpenLeague, initia
       <Text style={styles.h1}>{t("countries.title")}</Text>
       {error && <Text style={styles.muted}>{t("api.errServer")}</Text>}
       {!list && !error && <ActivityIndicator style={styles.loader} color={COLORS.primary} />}
+      {list?.length === 0 && <Text style={styles.muted}>{t("countries.empty")}</Text>}
       {list?.map((c, i) => (
         <Animated.View key={c.country} entering={FadeInDown.delay(Math.min(i, 10) * 25).duration(220)}>
           <Pressable onPress={() => setCountry(c.country)} style={({ pressed }) => [styles.countryRow, pressed && styles.pressed]}>

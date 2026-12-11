@@ -4849,5 +4849,10 @@
   "gsi.needTerms": "Devi accettare i termini e condizioni.",
   "gsi.expired": "È passato troppo tempo. Tocca di nuovo «Continua con Google».",
   "gsi.exists": "Esiste già un account con questa email. Accedi con Google o con la password.",
-  "gsi.create": "Crea il mio account"
+  "gsi.create": "Crea il mio account",
+  "countries.empty": "Non ci sono ancora dati sui paesi. Riprova più tardi.",
+  "guard.title": "Questa schermata ha avuto un problema",
+  "guard.text": "Ci è arrivata la segnalazione per sistemarlo. Torna all'inizio e riprova.",
+  "guard.back": "Torna all'inizio",
+  "profile.visits30": "Visite (30 giorni)"
 }

@@ -21,6 +21,7 @@ type Props = {
   user: User;
   profile: Profile;
   appliedCount: number;
+  monthVisits?: number | null; // cuenta real: visitas al perfil de los últimos 30 días
   onEdit: () => void;
   onSettings: () => void;
   verified?: boolean;
@@ -56,7 +57,7 @@ function InfoRow({ label, value }: { label: string; value: string }) {
 
 // Perfil estilo Instagram/LinkedIn: avatar + números arriba, datos en listas
 // planas con divisores finos, sin cajas ni negritas pesadas.
-export default function PerfilScreen({ user, profile, appliedCount, onEdit, onSettings, verified, onVerify, onOpenPages, onOpenCV, onOpenRepresentation, extraTools = [], ownView, onChangePhoto, onOpenCurrentClub, shareId }: Props) {
+export default function PerfilScreen({ user, profile, appliedCount, onEdit, onSettings, verified, onVerify, onOpenPages, onOpenCV, onOpenRepresentation, extraTools = [], ownView, onChangePhoto, onOpenCurrentClub, shareId, monthVisits }: Props) {
   const { t } = useTranslation();
   const tiles = (
     [
@@ -154,8 +155,14 @@ export default function PerfilScreen({ user, profile, appliedCount, onEdit, onSe
           )}
         </PressableScale>
         <View style={styles.statsRow}>
-          <Stat value={String(MY_PROFILE.views)} label={t("profile.views")} />
-          <Stat value={String(MY_PROFILE.videoPlays)} label={t("profile.videos")} />
+          {shareId ? (
+            <Stat value={monthVisits == null ? "–" : String(monthVisits)} label={t("profile.visits30")} />
+          ) : (
+            <>
+              <Stat value={String(MY_PROFILE.views)} label={t("profile.views")} />
+              <Stat value={String(MY_PROFILE.videoPlays)} label={t("profile.videos")} />
+            </>
+          )}
           <Stat value={String(appliedCount)} label={t("profile.applications")} />
         </View>
       </View>

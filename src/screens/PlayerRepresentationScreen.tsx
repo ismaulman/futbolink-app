@@ -135,7 +135,7 @@ export default function PlayerRepresentationScreen({ userId, agent, onAgentChang
                 <Ionicons name="search" size={17} color={COLORS.white} />
                 <Text style={styles.findText}>{t("prep.ask")}</Text>
               </PressableScale>
-              {quota && <Text style={styles.quota}>{t("prep.remaining", { count: quota.remaining, limit: quota.limit })}</Text>}
+              {quota && typeof quota.remaining === "number" && <Text style={styles.quota}>{t("prep.remaining", { count: quota.remaining, limit: quota.limit })}</Text>}
             </>
           )}
         </Animated.View>

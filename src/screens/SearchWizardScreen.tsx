@@ -569,7 +569,7 @@ export default function SearchWizardScreen({ onPublish, onBack, initial, seed, r
         <View style={styles.summary}>
           {summary.map((r, i) => (
             <Pressable key={r.step} onPress={() => go(r.step, true)} style={[styles.sumRow, i > 0 && styles.sumDivider]}>
-              <Text style={[styles.body, { flex: 1 }, !r.text && { color: COLORS.danger }]} numberOfLines={2}>
+              <Text style={[styles.body, { flex: 1 }, !r.text && { color: COLORS.subtle }]} numberOfLines={2}>
                 {r.text || "—"}
               </Text>
               <Ionicons name="pencil" size={14} color={COLORS.subtle} />

@@ -37,6 +37,8 @@ type Props = {
   onPublish: () => void;
   onOpenTryouts?: () => void;
   onOpenReview?: () => void;
+  // Cuenta real: números de los últimos 30 días del servidor (null = todavía no hay / no cargó).
+  monthReal?: { recruiter: boolean; n: number } | null;
   onSearchPlayers?: () => void; // quien recluta: buscador avanzado
   // Los avisos del Inicio también se tocan (abren lo que corresponde) y la representación se responde ahí mismo.
   onOpenNotification?: (n: AppNotification) => void;
@@ -206,11 +208,13 @@ export default function HomeScreen(props: Props) {
           <View style={styles.cardTop}>
             <View style={styles.teaserBody}>
               <Text style={styles.cardHint}>{t("month.teaserTitle")}</Text>
-              <Text style={styles.cardTitle}>
-                {props.user.role === "agency"
-                  ? t("month.teaserCandidates", { n: MONTH_REVIEW.recruiter.candidates })
-                  : t("month.teaserVisits", { n: MONTH_REVIEW.player.visits })}
-              </Text>
+              {props.monthReal !== null && (
+                <Text style={styles.cardTitle}>
+                  {(props.monthReal ? props.monthReal.recruiter : props.user.role === "agency")
+                    ? t("month.teaserCandidates", { n: props.monthReal ? props.monthReal.n : MONTH_REVIEW.recruiter.candidates })
+                    : t("month.teaserVisits", { n: props.monthReal ? props.monthReal.n : MONTH_REVIEW.player.visits })}
+                </Text>
+              )}
               <Text style={styles.teaserCta}>{t("month.teaserCta")} →</Text>
             </View>
             <Ionicons name="stats-chart-outline" size={20} color={COLORS.primaryDark} />

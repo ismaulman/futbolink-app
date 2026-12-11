@@ -1,21 +1,44 @@
 import { Ionicons } from "@expo/vector-icons";
-import { Linking, Pressable, ScrollView, Share, StyleSheet, View } from "react-native";
+import { useEffect, useState } from "react";
+import { ActivityIndicator, Linking, Pressable, ScrollView, Share, StyleSheet, View } from "react-native";
+import * as api from "../api";
 import { useTranslation } from "react-i18next";
 import Text from "../components/AppText";
 import ScreenHeader from "../components/ScreenHeader";
 import { Role } from "../data";
-import { MY_REFERRALS, ReferralStatus, referralLink } from "../growth";
+import { MY_REFERRALS, ReferralStatus, Referrals, referralLink } from "../growth";
 import { COLORS, RADIUS } from "../theme";
 
-type Props = { role: Role; onBack: () => void };
+type Props = { role: Role; onBack: () => void; live?: boolean };
 
 const COPY_KEY: Record<Role, "Player" | "Agency" | "Staff"> = { player: "Player", agency: "Agency", staff: "Staff" };
 
 // Invitar amigos: link propio, compartir (WhatsApp o el menú del teléfono),
 // números y lista de invitados, como /invitar de la web.
-export default function InviteScreen({ role, onBack }: Props) {
+export default function InviteScreen({ role, onBack, live }: Props) {
   const { t } = useTranslation();
-  const data = MY_REFERRALS;
+  // Con cuenta real: tu código y tus invitados del servidor. En modo demo: el ejemplo.
+  const [real, setReal] = useState<Referrals | null | undefined>(live ? undefined : null);
+  useEffect(() => {
+    if (live) api.fetchReferrals().then((r) => setReal(r));
+  }, [live]);
+  if (live && real === undefined) {
+    return (
+      <View style={styles.screen}>
+        <ScreenHeader title={t("invite.open")} onBack={onBack} />
+        <ActivityIndicator style={{ marginTop: 40 }} color={COLORS.primary} />
+      </View>
+    );
+  }
+  if (live && !real) {
+    return (
+      <View style={styles.screen}>
+        <ScreenHeader title={t("invite.open")} onBack={onBack} />
+        <Text style={[styles.sub, { textAlign: "center", padding: 32 }]}>{t("api.errServer")}</Text>
+      </View>
+    );
+  }
+  const data = live && real ? real : MY_REFERRALS;
   const link = referralLink(data.code);
   const message = t("invite.shareText", { link });
   const who = COPY_KEY[role];
@@ -91,7 +114,7 @@ export default function InviteScreen({ role, onBack }: Props) {
             <Text style={styles.sub}>{t("invite.empty")}</Text>
           ) : (
             data.items.map((item) => (
-              <View key={item.name} style={styles.row}>
+              <View key={`${item.name}-${item.daysAgo}`} style={styles.row}>
                 <View style={styles.flex}>
                   <Text style={styles.rowName}>{item.name}</Text>
                   <Text style={styles.rowDate}>{t("time.daysAgo", { count: item.daysAgo })}</Text>

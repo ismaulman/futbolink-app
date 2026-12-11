@@ -22,7 +22,7 @@ import Text from "../components/AppText";
 import { AGENCY_PUESTOS, ROLE_KEYS, Role, STAFF_PUESTOS, User } from "../data";
 import Recaptcha from "../components/Recaptcha";
 import { GoogleAuthButton, GoogleSignup, GoogleSignupSheet, googleReady } from "../components/GoogleSignIn";
-import { ApiError, Session, login as apiLogin, requestPasswordReset } from "../api";
+import { ApiError, Session, login as apiLogin, requestPasswordReset, sessionFromToken } from "../api";
 import { WELCOME_CLUB_LOGOS, WELCOME_PHOTOS, WELCOME_SIGNINGS } from "../welcomeShowcase";
 import { COLORS, RADIUS, SHADOW } from "../theme";
 import Button from "../ui/Button";
@@ -165,6 +165,15 @@ export default function AuthScreen({ onSubmit }: Props) {
     feedback.success();
     onSubmit(user, isNew, session);
   };
+
+  // Pruebas automáticas (solo versión web abierta con ?e2e): entrar con una cuenta del servidor simulado.
+  useEffect(() => {
+    if (Platform.OS !== "web" || typeof window === "undefined" || !window.location?.search?.includes("e2e")) return;
+    (window as any).__e2eLogin = async (jwt: string) => {
+      const s = await sessionFromToken(jwt);
+      enter(s.user, false, s);
+    };
+  });
 
   // ---------------------------------------------------------------- acciones
   const signInApple = async () => {
