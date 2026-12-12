@@ -4999,5 +4999,20 @@
   "map.title": "Mappa delle ricerche",
   "map.hint": "Tocca un paese per vedere le sue ricerche ({{n}} in totale)",
   "map.count_one": "{{count}} ricerca",
-  "map.count_other": "{{count}} ricerche"
+  "map.count_other": "{{count}} ricerche",
+  "messages.filterProposals": "Proposte",
+  "msgSt.turn": "Tocca a te",
+  "msgSt.wait": "In attesa",
+  "msgSt.ok": "Accettata",
+  "msgSt.off": "Chiusa",
+  "neg.title": "Puoi negoziare questa proposta",
+  "neg.accept": "Accetta: chiudi l'accordo con queste condizioni.",
+  "neg.counter": "Controproposta: cambia stipendio, alloggio o date e l'altra parte risponde.",
+  "neg.reject": "Rifiuta: non ti interessa (è sempre meglio rispondere).",
+  "neg.stYourTurn": "Tocca a te rispondere",
+  "neg.stYourTurnCounter": "Hai ricevuto una controproposta",
+  "neg.stWaiting": "In attesa dell'altra parte",
+  "neg.stAccepted": "Proposta accettata",
+  "neg.stRejected": "Proposta rifiutata",
+  "neg.stExpired": "La proposta è scaduta"
 }

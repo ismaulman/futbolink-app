@@ -6,6 +6,7 @@ import { Negotiation, ProposalOffer, TermKey, fmtDate, money, remaining, termTex
 import { COLORS, RADIUS, SHADOW } from "../theme";
 import Text from "./AppText";
 import Crest from "./Crest";
+import VerifiedBadge from "./VerifiedBadge";
 
 type Icon = ComponentProps<typeof Ionicons>["name"];
 type TermStatus = "fixed" | "agreed" | "open" | null;
@@ -64,17 +65,22 @@ export default function ProposalCard({ offer, senderName, senderVerified, status
         <Text style={styles.type}>{t(`mp.type${offer.type}`)}</Text>
       </View>
 
+      {(offer.salaryAmount !== null || was("salary")) && (
+        <View style={styles.salaryBox}>
+          <View style={styles.labelRow}>
+            <Text style={styles.salaryLabel}>{t("mp.cardSalary")}</Text>
+            <StatusChip status={st("salary")} />
+          </View>
+          <Text style={styles.salary}>
+            {offer.salaryAmount === null ? t("mp.counterNone") : `${money(offer.salaryAmount, offer.salaryCurrency)} `}
+            {offer.salaryAmount !== null && <Text style={styles.salaryPeriod}>{t(`mp.period${offer.salaryPeriod || "MONTH"}`)}</Text>}
+          </Text>
+          {!!was("salary") && <Text style={styles.was}>{was("salary")}</Text>}
+        </View>
+      )}
+
       <View style={styles.rows}>
         {!!offer.position && <Row icon="football-outline" label={t("mp.cardPosition")} value={offer.position} />}
-        {(offer.salaryAmount !== null || was("salary")) && (
-          <Row
-            icon="cash-outline"
-            label={t("mp.cardSalary")}
-            value={offer.salaryAmount === null ? t("mp.counterNone") : `${money(offer.salaryAmount, offer.salaryCurrency)} ${t(`mp.period${offer.salaryPeriod || "MONTH"}`)}`}
-            was={was("salary")}
-            status={st("salary")}
-          />
-        )}
         {!!offer.bonuses && <Row icon="trophy-outline" label={t("mp.cardBonuses")} value={offer.bonuses} was={was("bonuses")} status={st("bonuses")} />}
         {(has(offer.housing) || was("housing")) && <Row icon="bed-outline" label={t("mp.cardHousing")} value={termText(offer, "housing", t)} was={was("housing")} status={st("housing")} />}
         {(has(offer.flights) || was("flights")) && <Row icon="airplane-outline" label={t("mp.cardFlights")} value={termText(offer, "flights", t)} was={was("flights")} status={st("flights")} />}
@@ -112,28 +118,33 @@ export default function ProposalCard({ offer, senderName, senderVerified, status
         <Text style={styles.small} numberOfLines={1}>
           {t("mp.sentBy")} <Text style={styles.bold}>{senderName}</Text>
         </Text>
-        {senderVerified && <Ionicons name="checkmark-circle" size={14} color={COLORS.primary} />}
+        {senderVerified && <VerifiedBadge size={14} />}
         <View style={styles.flex} />
-        {status === "OPEN" && !!left && <Text style={styles.expires}>{t("mp.expiresIn", { time: left })}</Text>}
         {status === "EXPIRED" && <Text style={styles.expired}>{t("mp.expiredNoReply")}</Text>}
       </View>
     </View>
   );
 }
 
-function Row({ icon, label, value, was, status }: { icon: Icon; label: string; value: string; was?: string; status?: TermStatus }) {
+// Cada condición puede estar fija (no se negocia), acordada o en discusión.
+function StatusChip({ status }: { status?: TermStatus }) {
   const { t } = useTranslation();
+  if (!status) return null;
+  return (
+    <Text style={[styles.chip, status === "agreed" ? styles.chipAgreed : status === "open" ? styles.chipOpen : styles.chipFixed]}>
+      {t(status === "fixed" ? "mp.termFixed" : status === "agreed" ? "mp.termAgreed" : "mp.termOpen")}
+    </Text>
+  );
+}
+
+function Row({ icon, label, value, was, status }: { icon: Icon; label: string; value: string; was?: string; status?: TermStatus }) {
   return (
     <View style={[styles.row, !!was && styles.rowChanged]}>
-      <Ionicons name={icon} size={17} color={COLORS.primaryDark} style={{ marginTop: 2 }} />
+      <Ionicons name={icon} size={18} color={COLORS.muted} style={{ marginTop: 1 }} />
       <View style={styles.flex}>
         <View style={styles.labelRow}>
           <Text style={styles.label}>{label}</Text>
-          {status && (
-            <Text style={[styles.chip, status === "agreed" ? styles.chipAgreed : status === "open" ? styles.chipOpen : styles.chipFixed]}>
-              {t(status === "fixed" ? "mp.termFixed" : status === "agreed" ? "mp.termAgreed" : "mp.termOpen")}
-            </Text>
-          )}
+          <StatusChip status={status} />
         </View>
         <Text style={styles.value}>{value}</Text>
         {!!was && <Text style={styles.was}>{was}</Text>}
@@ -144,7 +155,11 @@ function Row({ icon, label, value, was, status }: { icon: Icon; label: string; v
 
 const styles = StyleSheet.create({
   flex: { flex: 1 },
-  card: { borderRadius: RADIUS.lg, backgroundColor: COLORS.white, borderWidth: 1, borderColor: COLORS.primaryBorder, padding: 14, ...SHADOW.card },
+  card: { borderRadius: RADIUS.lg, backgroundColor: COLORS.white, borderWidth: 1, borderColor: COLORS.border, padding: 16 },
+  salaryBox: { marginTop: 12, padding: 14, borderRadius: RADIUS.md, backgroundColor: COLORS.primarySoft },
+  salaryLabel: { fontSize: 12, fontWeight: "700", color: COLORS.primaryDark },
+  salary: { fontSize: 22, fontWeight: "800", color: COLORS.ink, marginTop: 2 },
+  salaryPeriod: { fontSize: 14, fontWeight: "600", color: COLORS.muted },
   head: { flexDirection: "row", alignItems: "center", gap: 12, paddingBottom: 12, borderBottomWidth: StyleSheet.hairlineWidth, borderBottomColor: COLORS.divider },
   org: { fontSize: 16, fontWeight: "700", color: COLORS.ink },
   leagueRow: { flexDirection: "row", alignItems: "center", gap: 5, marginTop: 2 },
@@ -152,15 +167,15 @@ const styles = StyleSheet.create({
   league: { fontSize: 12, color: COLORS.muted },
   type: { fontSize: 12, fontWeight: "700", color: COLORS.primaryDark, backgroundColor: COLORS.primarySoft, paddingHorizontal: 10, paddingVertical: 4, borderRadius: RADIUS.pill, overflow: "hidden" },
   rows: { paddingTop: 6 },
-  row: { flexDirection: "row", gap: 10, paddingVertical: 7 },
+  row: { flexDirection: "row", gap: 12, paddingVertical: 9, borderBottomWidth: StyleSheet.hairlineWidth, borderBottomColor: COLORS.divider },
   rowChanged: { backgroundColor: "#FFFBEB", marginHorizontal: -8, paddingHorizontal: 8, borderRadius: 10 },
   labelRow: { flexDirection: "row", alignItems: "center", gap: 6 },
-  label: { fontSize: 11, color: COLORS.muted, textTransform: "uppercase", letterSpacing: 0.5 },
+  label: { fontSize: 12, color: COLORS.muted },
   chip: { fontSize: 10, fontWeight: "700", paddingHorizontal: 6, paddingVertical: 1, borderRadius: RADIUS.pill, overflow: "hidden" },
   chipAgreed: { color: COLORS.primaryDark, backgroundColor: COLORS.primarySoft },
   chipOpen: { color: "#B45309", backgroundColor: "#FEF3C7" },
   chipFixed: { color: COLORS.muted, backgroundColor: COLORS.divider },
-  value: { fontSize: 14, color: COLORS.ink, lineHeight: 20, marginTop: 1 },
+  value: { fontSize: 15, fontWeight: "600", color: COLORS.ink, lineHeight: 21, marginTop: 1 },
   was: { fontSize: 12, color: "#B45309", textDecorationLine: "line-through", marginTop: 1 },
   foot: { flexDirection: "row", alignItems: "center", gap: 5, paddingTop: 10, marginTop: 4, borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: COLORS.divider },
   small: { fontSize: 12, color: COLORS.muted, flexShrink: 1 },

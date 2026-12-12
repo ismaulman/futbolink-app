@@ -4999,5 +4999,20 @@
   "map.title": "Searches map",
   "map.hint": "Tap a country to see its searches ({{n}} in total)",
   "map.count_one": "{{count}} search",
-  "map.count_other": "{{count}} searches"
+  "map.count_other": "{{count}} searches",
+  "messages.filterProposals": "Proposals",
+  "msgSt.turn": "Your turn",
+  "msgSt.wait": "Waiting",
+  "msgSt.ok": "Accepted",
+  "msgSt.off": "Closed",
+  "neg.title": "You can negotiate this proposal",
+  "neg.accept": "Accept: you close the deal on these terms.",
+  "neg.counter": "Counteroffer: change the salary, housing or dates and the other side replies.",
+  "neg.reject": "Reject: you're not interested (it's always better to reply).",
+  "neg.stYourTurn": "Your turn to reply",
+  "neg.stYourTurnCounter": "You got a counteroffer",
+  "neg.stWaiting": "Waiting for the other side",
+  "neg.stAccepted": "Proposal accepted",
+  "neg.stRejected": "Proposal rejected",
+  "neg.stExpired": "The proposal expired"
 }
