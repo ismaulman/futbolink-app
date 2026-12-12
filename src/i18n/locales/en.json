@@ -5031,5 +5031,7 @@
   "gs.pt_LEAGUE": "League",
   "gs.pt_FEDERATION": "Federation",
   "gs.pt_NATIONAL_TEAM": "National team",
-  "gs.morePages": "See more pages"
+  "gs.morePages": "See more pages",
+  "hub.latestSignings": "Latest signings",
+  "hub.quick": "Quick access"
 }

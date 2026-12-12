@@ -1,16 +1,16 @@
 import { Ionicons } from "@expo/vector-icons";
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import Flag from "../components/Flag";
 import { FlatList, ScrollView, StyleSheet, TextInput, View } from "react-native";
-import Animated, { FadeInDown } from "react-native-reanimated";
 import { useTranslation } from "react-i18next";
 import Text from "../components/AppText";
 import Crest from "../components/Crest";
 import Avatar from "../components/Avatar";
-import { MOCK_SIGNINGS } from "../explore";
+import * as api from "../api";
+import { MiniMove } from "../components/SigningBits";
 import { tc } from "../i18n";
 import { CLUBS, Club, LEAGUES, League, leagueById } from "../orgs";
-import { COLORS, FONT, RADIUS, SHADOW } from "../theme";
+import { COLORS, FONT, RADIUS } from "../theme";
 import PressableScale from "../ui/PressableScale";
 
 export type ExploreSection = "leagues" | "clubs" | "signings" | "countries" | "news" | "tryouts" | "success" | "guides";
@@ -24,9 +24,9 @@ type Props = {
 const TILES: { key: ExploreSection; icon: keyof typeof Ionicons.glyphMap }[] = [
   { key: "leagues", icon: "trophy-outline" },
   { key: "clubs", icon: "shield-outline" },
-  { key: "signings", icon: "swap-horizontal-outline" },
+  { key: "signings", icon: "repeat-outline" },
   { key: "countries", icon: "earth-outline" },
-  { key: "success", icon: "star-outline" },
+  { key: "success", icon: "ribbon-outline" },
   { key: "news", icon: "newspaper-outline" },
   { key: "guides", icon: "book-outline" },
 ];
@@ -42,6 +42,18 @@ const norm = (s: string) =>
 export default function ExploreHubScreen({ onOpenSection, onOpenLeague, onOpenClub }: Props) {
   const { t } = useTranslation();
   const [q, setQ] = useState("");
+  // Últimos fichajes reales (los mismos de futbolink.net/fichajes).
+  const [signings, setSignings] = useState<api.LiveSigning[] | null>(null);
+  useEffect(() => {
+    let alive = true;
+    api
+      .fetchSignings({ tab: "latest", page: 1 })
+      .then((r) => alive && setSignings(r.items.slice(0, 4)))
+      .catch(() => alive && setSignings([]));
+    return () => {
+      alive = false;
+    };
+  }, []);
 
   const results = useMemo(() => {
     if (!q.trim()) return null;
@@ -74,8 +86,8 @@ export default function ExploreHubScreen({ onOpenSection, onOpenLeague, onOpenCl
               {l.logo ? (
                 <Crest name={l.name} logo={l.logo} size={36} />
               ) : (
-                <View style={styles.tileIcon}>
-                  <Ionicons name="trophy-outline" size={18} color={COLORS.primaryDark} />
+                <View style={[styles.leagueIcon, { width: 36, height: 36 }]}>
+                  <Ionicons name="trophy-outline" size={18} color={COLORS.ink} />
                 </View>
               )}
               <View style={styles.flex}>
@@ -102,17 +114,44 @@ export default function ExploreHubScreen({ onOpenSection, onOpenLeague, onOpenCl
       ) : (
         <>
           <View style={styles.grid}>
-            {TILES.map((tile, i) => (
-              <Animated.View key={tile.key} entering={FadeInDown.delay(40 * i).duration(350)} style={styles.tileWrap}>
-                <PressableScale onPress={() => onOpenSection(tile.key)} scaleTo={0.96} style={styles.tile}>
-                  <View style={styles.tileIcon}>
-                    <Ionicons name={tile.icon} size={20} color={COLORS.primaryDark} />
-                  </View>
-                  <Text style={styles.tileText}>{t("hub." + tile.key)}</Text>
-                </PressableScale>
-              </Animated.View>
+            {TILES.map((tile) => (
+              <PressableScale key={tile.key} onPress={() => onOpenSection(tile.key)} scaleTo={0.95} style={styles.tile}>
+                <View style={styles.tileIcon}>
+                  <Ionicons name={tile.icon} size={22} color={COLORS.ink} />
+                </View>
+                <Text style={styles.tileText} numberOfLines={2}>
+                  {t("hub." + tile.key)}
+                </Text>
+              </PressableScale>
             ))}
           </View>
+
+          {!!signings?.length && (
+            <>
+              <View style={styles.sectionRow}>
+                <Text style={styles.section}>{t("hub.latestSignings")}</Text>
+                <Text style={styles.link} onPress={() => onOpenSection("signings")}>
+                  {t("hub.seeAll")}
+                </Text>
+              </View>
+              <View style={styles.group}>
+                {signings.map((s, i) => (
+                  <PressableScale key={s.id} onPress={() => onOpenSection("signings")} scaleTo={0.99} style={[styles.signing, i > 0 && styles.divider]}>
+                    <Avatar name={s.playerName} uri={s.playerImgUrl ?? undefined} size={42} />
+                    <View style={styles.flex}>
+                      <Text style={styles.resultTitle} numberOfLines={1}>
+                        {s.playerName}
+                      </Text>
+                      <Text style={styles.resultMeta} numberOfLines={1}>
+                        {[s.playerPosition ? tc(s.playerPosition) : "", s.type === "BAJA" ? t("fich.noClub") : s.toClubName].filter(Boolean).join(" · ")}
+                      </Text>
+                    </View>
+                    <MiniMove s={s} size={26} />
+                  </PressableScale>
+                ))}
+              </View>
+            </>
+          )}
 
           <View style={styles.sectionRow}>
             <Text style={styles.section}>{t("hub.leagues")}</Text>
@@ -122,47 +161,32 @@ export default function ExploreHubScreen({ onOpenSection, onOpenLeague, onOpenCl
           </View>
           <FlatList
             horizontal
-            data={LEAGUES.slice(0, 6)}
+            data={LEAGUES.slice(0, 8)}
             keyExtractor={(l) => l.id}
             showsHorizontalScrollIndicator={false}
             contentContainerStyle={styles.carousel}
             style={styles.carouselWrap}
             renderItem={({ item }) => (
-              <PressableScale onPress={() => onOpenLeague(item)} scaleTo={0.96} style={styles.leagueCard}>
-                <View style={styles.leagueTop}>
-                  {item.logo ? (
-                    <Crest name={item.name} logo={item.logo} size={36} />
-                  ) : (
-                    <View style={styles.tileIcon}>
-                      <Ionicons name="trophy-outline" size={18} color={COLORS.primaryDark} />
-                    </View>
-                  )}
-                  <Flag country={item.country} size={26} />
+              <PressableScale onPress={() => onOpenLeague(item)} scaleTo={0.97} style={styles.leagueCard}>
+                {item.logo ? (
+                  <Crest name={item.name} logo={item.logo} size={44} />
+                ) : (
+                  <View style={styles.leagueIcon}>
+                    <Ionicons name="trophy-outline" size={20} color={COLORS.ink} />
+                  </View>
+                )}
+                <Text style={styles.leagueName} numberOfLines={1}>
+                  {item.name}
+                </Text>
+                <View style={styles.leagueMetaRow}>
+                  <Flag country={item.country} size={12} />
+                  <Text style={styles.leagueMeta} numberOfLines={1}>
+                    {item.division}
+                  </Text>
                 </View>
-                <Text style={styles.leagueName}>{item.name}</Text>
-                <Text style={styles.leagueMeta}>{item.division}</Text>
               </PressableScale>
             )}
           />
-
-          <View style={styles.sectionRow}>
-            <Text style={styles.section}>{t("hub.signings")}</Text>
-            <Text style={styles.link} onPress={() => onOpenSection("signings")}>
-              {t("hub.seeAll")}
-            </Text>
-          </View>
-          {MOCK_SIGNINGS.slice(0, 3).map((s) => (
-            <View key={s.id} style={styles.signing}>
-              <Avatar name={s.playerName} uri={s.playerImg ?? undefined} size={40} />
-              <View style={styles.flex}>
-                <Text style={styles.resultTitle}>{s.playerName}</Text>
-                <Text style={styles.resultMeta} numberOfLines={1}>
-                  {tc(s.position)} · <Flag country={s.toCountry} size={12} /> {s.toClub}
-                </Text>
-              </View>
-              <Crest name={s.toClub} logo={s.toLogo} size={34} />
-            </View>
-          ))}
         </>
       )}
     </ScrollView>
@@ -172,10 +196,10 @@ export default function ExploreHubScreen({ onOpenSection, onOpenLeague, onOpenCl
 const styles = StyleSheet.create({
   content: { padding: 20, paddingBottom: 40 },
   flex: { flex: 1, minWidth: 0 },
-  h1: { fontSize: 30, fontWeight: "700", color: COLORS.ink, letterSpacing: -0.8 },
+  h1: { fontSize: 28, fontWeight: "800", color: COLORS.ink, letterSpacing: -0.6 },
   search: {
     marginTop: 14,
-    height: 48,
+    height: 46,
     borderRadius: RADIUS.pill,
     backgroundColor: COLORS.surface,
     flexDirection: "row",
@@ -184,42 +208,25 @@ const styles = StyleSheet.create({
     paddingHorizontal: 16,
   },
   searchInput: { flex: 1, fontSize: 16, color: COLORS.ink, fontFamily: FONT.regular },
-  grid: { flexDirection: "row", flexWrap: "wrap", gap: 12, marginTop: 18 },
-  tileWrap: { width: "48%", flexGrow: 1 },
-  tile: {
-    height: 96,
-    borderRadius: RADIUS.md,
-    padding: 14,
-    justifyContent: "space-between",
-    backgroundColor: COLORS.white,
-    borderWidth: 1,
-    borderColor: COLORS.border,
-    ...SHADOW.card,
-  },
-  tileIcon: { width: 36, height: 36, borderRadius: 11, backgroundColor: COLORS.primarySoft, alignItems: "center", justifyContent: "center" },
-  tileText: { fontSize: 15, fontWeight: "600", color: COLORS.ink },
-  sectionRow: { flexDirection: "row", alignItems: "center", justifyContent: "space-between", marginTop: 28, marginBottom: 10 },
-  section: { fontSize: 20, fontWeight: "700", color: COLORS.ink, letterSpacing: -0.4 },
+  grid: { flexDirection: "row", flexWrap: "wrap", rowGap: 18, marginTop: 22 },
+  tile: { width: "25%", alignItems: "center", gap: 8 },
+  tileIcon: { width: 56, height: 56, borderRadius: 28, backgroundColor: COLORS.surface, alignItems: "center", justifyContent: "center" },
+  tileText: { fontSize: 12, fontWeight: "600", color: COLORS.ink, textAlign: "center", paddingHorizontal: 2 },
+  sectionRow: { flexDirection: "row", alignItems: "center", justifyContent: "space-between", marginTop: 30, marginBottom: 12 },
+  section: { fontSize: 19, fontWeight: "800", color: COLORS.ink, letterSpacing: -0.4 },
   link: { fontSize: 14, fontWeight: "600", color: COLORS.primaryDark },
-  carousel: { gap: 10, paddingVertical: 2 },
+  group: { borderRadius: RADIUS.md, borderWidth: 1, borderColor: COLORS.border, backgroundColor: COLORS.white, overflow: "hidden" },
+  divider: { borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: COLORS.border },
+  signing: { flexDirection: "row", alignItems: "center", gap: 12, paddingVertical: 12, paddingHorizontal: 14 },
+  carousel: { gap: 10, paddingVertical: 2, paddingRight: 20 },
   carouselWrap: { marginHorizontal: -20, paddingHorizontal: 20 },
-  leagueCard: {
-    width: 150,
-    height: 124,
-    borderRadius: RADIUS.md,
-    padding: 14,
-    justifyContent: "space-between",
-    backgroundColor: COLORS.white,
-    borderWidth: 1,
-    borderColor: COLORS.border,
-  },
-  leagueTop: { flexDirection: "row", alignItems: "center", justifyContent: "space-between" },
-  leagueFlag: { fontSize: 20 },
-  leagueName: { fontSize: 16, fontWeight: "600", color: COLORS.ink },
-  leagueMeta: { fontSize: 12, color: COLORS.muted, marginTop: -6 },
-  signing: { flexDirection: "row", alignItems: "center", gap: 12, paddingVertical: 10 },
+  leagueCard: { width: 140, padding: 14, gap: 8, borderRadius: RADIUS.md, backgroundColor: COLORS.white, borderWidth: 1, borderColor: COLORS.border },
+  leagueIcon: { width: 44, height: 44, borderRadius: 22, backgroundColor: COLORS.surface, alignItems: "center", justifyContent: "center" },
+  leagueName: { fontSize: 15, fontWeight: "700", color: COLORS.ink, marginTop: 2 },
+  leagueMetaRow: { flexDirection: "row", alignItems: "center", gap: 5, marginTop: -4 },
+  leagueMeta: { fontSize: 12, color: COLORS.muted, flexShrink: 1 },
   result: { flexDirection: "row", alignItems: "center", gap: 12, paddingVertical: 12, borderBottomWidth: StyleSheet.hairlineWidth, borderBottomColor: COLORS.border },
-  resultTitle: { fontSize: 16, fontWeight: "600", color: COLORS.ink },
+  resultTitle: { fontSize: 15, fontWeight: "700", color: COLORS.ink },
   resultMeta: { fontSize: 13, color: COLORS.muted, marginTop: 2 },
   empty: { fontSize: 15, color: COLORS.muted, textAlign: "center", marginTop: 30 },
 });
