@@ -190,3 +190,29 @@ async def search_rep(pw, run):
             await s.click("Representación", exact=False, last=False)
             await pg.wait_for_timeout(1200)
         await s.step("Sin plan: tarjeta para ver planes", noplan, must_see=["Para pedir representación necesitás un plan", "Ana Agente", "Talent Pro"])
+
+
+async def explore_top(pw, run):
+    """Explorar con cuenta real: Top 10 de la semana y últimos fichajes vienen del servidor."""
+    acc = ACCOUNTS["jugador (cuenta)"]
+    base = make_server(acc, {})
+    top = [{"id": f"99999999-9999-9999-9999-99999999999{i}", "rank": i + 1, "name": n, "lastname": "Top", "primaryPosition": "Delantero Centro",
+            "nationality": "Argentina", "imgUrl": None, "age": 23, "views": 50 - i} for i, n in enumerate(["Ariel", "Bruno", "Ciro"])]
+    signings = {"items": [{"id": "s1", "playerName": "Fede Fichaje", "playerAge": 24, "playerPosition": "Portero", "type": "LIBRE",
+                           "toClubName": "Club Destino", "signingDate": "2026-12-01", "window": "2026-W", "viewsCount": 3}], "total": 1}
+
+    async def handler(route):
+        url = route.request.url.split("railway.app", 1)[-1]
+        if url.startswith("/weekly-top/most-viewed"):
+            return await route.fulfill(status=200, content_type="application/json", body=json.dumps(top))
+        if url.startswith("/fichajes?"):
+            return await route.fulfill(status=200, content_type="application/json", body=json.dumps(signings))
+        await base(route)
+
+    async with LiveSession(pw, run, "explorar", acc, handler) as s:
+        s.suite = "Explorar (cuenta real)"
+
+        async def open_(pg):
+            await s.tab("explorar")
+            await pg.wait_for_timeout(1500)
+        await s.step("Top 10 de la semana y fichajes reales", open_, must_see=["Top 10 de la semana", "Ariel Top", "50 visitas", "Últimos fichajes", "Fede Fichaje"])

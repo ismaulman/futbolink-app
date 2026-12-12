@@ -5033,5 +5033,8 @@
   "gs.pt_NATIONAL_TEAM": "Nazionale",
   "gs.morePages": "Vedi altre pagine",
   "hub.latestSignings": "Ultimi trasferimenti",
-  "hub.quick": "Accesso rapido"
+  "hub.quick": "Accesso rapido",
+  "hub.top10": "Top 10 della settimana",
+  "hub.top10Sub": "I profili più visti negli ultimi 7 giorni",
+  "hub.top10Views": "{{count}} visite"
 }

@@ -2782,6 +2782,25 @@ export function viewSigning(id: string) {
   return request<any>("POST", `/fichajes/${encodeURIComponent(id)}/view`).catch(() => undefined);
 }
 
+// ---------------------------------------------------------------- top 10 más vistos de la semana (Explorar)
+export type MostViewed = { id: string; rank: number; name: string; position: string; nationality: string; imgUrl: string | null; age: number; views: number };
+export async function fetchMostViewedWeek(): Promise<MostViewed[]> {
+  const r = await request<any>("GET", "/weekly-top/most-viewed").catch(() => null);
+  return (Array.isArray(r) ? r : [])
+    .filter((x: any) => x?.id)
+    .slice(0, 10)
+    .map((x: any, i: number) => ({
+      id: String(x.id),
+      rank: Number(x.rank) || i + 1,
+      name: [x.name, x.lastname].filter(Boolean).join(" ").trim(),
+      position: x.primaryPosition ?? "",
+      nationality: x.nationality ?? "",
+      imgUrl: x.imgUrl || null,
+      age: Number(x.age) || 0,
+      views: Number(x.views) || 0,
+    }));
+}
+
 // ---------------------------------------------------------------- configuración (como futbolink.net/configuracion)
 export type MySub = { id: string; family: "visibility" | "recruit"; plan: string; cancelAtPeriodEnd: boolean; currentPeriodEnd: string | null; interval?: "month" | "year" | null };
 export async function fetchMySubscriptions(): Promise<{ enabled: boolean; subs: MySub[] }> {

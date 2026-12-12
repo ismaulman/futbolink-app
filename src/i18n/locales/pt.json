@@ -5033,5 +5033,8 @@
   "gs.pt_NATIONAL_TEAM": "Seleção",
   "gs.morePages": "Ver mais páginas",
   "hub.latestSignings": "Últimas contratações",
-  "hub.quick": "Acesso rápido"
+  "hub.quick": "Acesso rápido",
+  "hub.top10": "Top 10 da semana",
+  "hub.top10Sub": "Os perfis mais vistos dos últimos 7 dias",
+  "hub.top10Views": "{{count}} visitas"
 }

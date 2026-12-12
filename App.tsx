@@ -2030,6 +2030,9 @@ export default function App() {
   } else if (tab === "explorar") {
     content = (
       <ExploreHubScreen
+        live={!!session}
+        onOpenUser={openUserById}
+        onOpenPlayer={setSelectedPlayer}
         onOpenSection={(sec: ExploreSection) => {
           setCountryStart(null);
           setOverlay(sec);

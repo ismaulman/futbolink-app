@@ -10,12 +10,16 @@ import * as api from "../api";
 import { MiniMove } from "../components/SigningBits";
 import { tc } from "../i18n";
 import { CLUBS, Club, LEAGUES, League, leagueById } from "../orgs";
+import { MOCK_PLAYERS, Player } from "../data";
 import { COLORS, FONT, RADIUS } from "../theme";
 import PressableScale from "../ui/PressableScale";
 
 export type ExploreSection = "leagues" | "clubs" | "signings" | "countries" | "news" | "tryouts" | "success" | "guides";
 
 type Props = {
+  live?: boolean;
+  onOpenUser?: (id: string) => void;
+  onOpenPlayer?: (p: Player) => void;
   onOpenSection: (s: ExploreSection) => void;
   onOpenLeague: (l: League) => void;
   onOpenClub: (c: Club) => void;
@@ -31,6 +35,9 @@ const TILES: { key: ExploreSection; icon: keyof typeof Ionicons.glyphMap }[] = [
   { key: "guides", icon: "book-outline" },
 ];
 
+// Oro, plata y bronce para los 3 primeros; el resto en gris.
+const RANK_COLORS: Record<number, string> = { 1: "#D4A017", 2: "#94A3B8", 3: "#C2703D" };
+
 const norm = (s: string) =>
   s
     .toLowerCase()
@@ -39,9 +46,33 @@ const norm = (s: string) =>
 
 // Explorar: todo lo que no es una oferta, ordenado en un solo lugar (ligas, clubes,
 // fichajes, países, pruebas y noticias), con buscador arriba.
-export default function ExploreHubScreen({ onOpenSection, onOpenLeague, onOpenClub }: Props) {
+export default function ExploreHubScreen({ live, onOpenUser, onOpenPlayer, onOpenSection, onOpenLeague, onOpenClub }: Props) {
   const { t } = useTranslation();
   const [q, setQ] = useState("");
+  // Top 10 de jugadores más vistos de los últimos 7 días (en demo, jugadores de ejemplo).
+  const [top, setTop] = useState<api.MostViewed[]>([]);
+  useEffect(() => {
+    if (!live) {
+      setTop(
+        [...MOCK_PLAYERS]
+          .sort((a, b) => b.views - a.views)
+          .slice(0, 10)
+          .map((p, i) => ({ id: p.id, rank: i + 1, name: p.name, position: p.position, nationality: p.country, imgUrl: p.photo ?? null, age: p.age, views: Math.max(12, Math.round(p.views / 6)) })),
+      );
+      return;
+    }
+    let alive = true;
+    api.fetchMostViewedWeek().then((r) => alive && setTop(r));
+    return () => {
+      alive = false;
+    };
+  }, [live]);
+  const openTop = (m: api.MostViewed) => {
+    const demo = !live ? MOCK_PLAYERS.find((p) => p.id === m.id) : undefined;
+    if (demo) onOpenPlayer?.(demo);
+    else onOpenUser?.(m.id);
+  };
+
   // Últimos fichajes reales (los mismos de futbolink.net/fichajes).
   const [signings, setSignings] = useState<api.LiveSigning[] | null>(null);
   useEffect(() => {
@@ -125,6 +156,46 @@ export default function ExploreHubScreen({ onOpenSection, onOpenLeague, onOpenCl
               </PressableScale>
             ))}
           </View>
+
+          {top.length > 0 && (
+            <>
+              <View style={styles.sectionHead}>
+                <Text style={styles.section}>{t("hub.top10")}</Text>
+                <Text style={styles.sectionSub}>{t("hub.top10Sub")}</Text>
+              </View>
+              <FlatList
+                horizontal
+                data={top}
+                keyExtractor={(m) => m.id}
+                showsHorizontalScrollIndicator={false}
+                contentContainerStyle={styles.carousel}
+                style={styles.carouselWrap}
+                renderItem={({ item }) => (
+                  <PressableScale onPress={() => openTop(item)} scaleTo={0.97} style={styles.topCard} accessibilityLabel={`${item.rank}. ${item.name}`}>
+                    <View>
+                      <Avatar name={item.name} uri={item.imgUrl ?? undefined} size={68} />
+                      <View style={[styles.rank, RANK_COLORS[item.rank] && { backgroundColor: RANK_COLORS[item.rank] }]}>
+                        <Text style={[styles.rankText, item.rank <= 3 && { color: COLORS.white }]}>{item.rank}</Text>
+                      </View>
+                    </View>
+                    <Text style={styles.topName} numberOfLines={1}>
+                      {item.name}
+                    </Text>
+                    <View style={styles.topMeta}>
+                      {!!item.nationality && <Flag country={item.nationality} size={12} />}
+                      <Text style={styles.topPos} numberOfLines={1}>
+                        {tc(item.position)}
+                      </Text>
+                    </View>
+                    <View style={styles.topViews}>
+                      <Ionicons name="eye-outline" size={13} color={COLORS.muted} />
+                      <Text style={styles.topViewsText}>{t("hub.top10Views", { count: item.views })}</Text>
+                    </View>
+                  </PressableScale>
+                )}
+              />
+            </>
+          )}
 
           {!!signings?.length && (
             <>
@@ -212,6 +283,16 @@ const styles = StyleSheet.create({
   tile: { width: "25%", alignItems: "center", gap: 8 },
   tileIcon: { width: 56, height: 56, borderRadius: 28, backgroundColor: COLORS.surface, alignItems: "center", justifyContent: "center" },
   tileText: { fontSize: 12, fontWeight: "600", color: COLORS.ink, textAlign: "center", paddingHorizontal: 2 },
+  sectionHead: { marginTop: 30, marginBottom: 12, gap: 2 },
+  sectionSub: { fontSize: 13, color: COLORS.muted },
+  topCard: { width: 136, paddingVertical: 16, paddingHorizontal: 10, alignItems: "center", gap: 6, borderRadius: RADIUS.md, borderWidth: 1, borderColor: COLORS.border, backgroundColor: COLORS.white },
+  rank: { position: "absolute", right: -4, bottom: -2, minWidth: 26, height: 26, borderRadius: 13, paddingHorizontal: 6, alignItems: "center", justifyContent: "center", backgroundColor: COLORS.surface, borderWidth: 2, borderColor: COLORS.white },
+  rankText: { fontSize: 12, fontWeight: "800", color: COLORS.ink },
+  topName: { fontSize: 14, fontWeight: "700", color: COLORS.ink, marginTop: 4, maxWidth: 116 },
+  topMeta: { flexDirection: "row", alignItems: "center", gap: 4, maxWidth: 116, marginTop: -2 },
+  topPos: { fontSize: 12, color: COLORS.muted, flexShrink: 1 },
+  topViews: { flexDirection: "row", alignItems: "center", gap: 4, marginTop: 2 },
+  topViewsText: { fontSize: 12, fontWeight: "600", color: COLORS.muted },
   sectionRow: { flexDirection: "row", alignItems: "center", justifyContent: "space-between", marginTop: 30, marginBottom: 12 },
   section: { fontSize: 19, fontWeight: "800", color: COLORS.ink, letterSpacing: -0.4 },
   link: { fontSize: 14, fontWeight: "600", color: COLORS.primaryDark },
