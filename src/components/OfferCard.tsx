@@ -85,8 +85,9 @@ export function OfferLogo({ offer, size = 56 }: { offer: Pick<Offer, "logo" | "t
     .toUpperCase();
   if (offer.logo && !broken) {
     return (
-      <View style={{ width: size, height: size, borderRadius: size * 0.22, overflow: "hidden", backgroundColor: COLORS.white, borderWidth: StyleSheet.hairlineWidth, borderColor: COLORS.border, alignItems: "center", justifyContent: "center" }}>
-        <Image source={{ uri: offer.logo }} style={{ width: size * 0.86, height: size * 0.86 }} resizeMode="contain" onError={() => setBroken(true)} />
+      // El logo solo, sin recuadro (nada de "tarjeta dentro de tarjeta").
+      <View style={{ width: size, height: size, alignItems: "center", justifyContent: "center" }}>
+        <Image source={{ uri: offer.logo }} style={{ width: size, height: size }} resizeMode="contain" onError={() => setBroken(true)} />
       </View>
     );
   }

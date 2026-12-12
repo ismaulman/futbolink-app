@@ -323,7 +323,7 @@ export default function BuscarScreen({ initialQuery = "", live, savedIds, onOpen
                   <Text style={styles.name} numberOfLines={1}>
                     {item.name}
                   </Text>
-                  {item.verified && <VerifiedBadge size={16} />}
+                  <VerifiedBadge size={16} userId={item.id} show={item.verified} />
                 </View>
                 {item.isPlayer ? (
                   <Text style={styles.position} numberOfLines={1}>
@@ -360,7 +360,7 @@ export default function BuscarScreen({ initialQuery = "", live, savedIds, onOpen
                   <Text style={styles.name} numberOfLines={1}>
                     {item.name}
                   </Text>
-                  {item.verified && <VerifiedBadge size={16} />}
+                  <VerifiedBadge size={16} userId={item.id} show={item.verified} />
                 </View>
                 <Text style={styles.position} numberOfLines={1}>
                   <Text style={styles.abbr}>{abbrOf(item.position)} </Text>

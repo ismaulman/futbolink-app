@@ -31,6 +31,7 @@ import {
   maskDate,
 } from "../playerProfile";
 import Chips from "../ui/Chips";
+import { REGIONS_BY_COUNTRY } from "../playerProfile";
 import CountryField from "../ui/CountryField";
 import { COLORS, RADIUS, SHADOW } from "../theme";
 import Button from "../ui/Button";
@@ -238,7 +239,7 @@ export default function EditProfileScreen({ name, role, profile, onSave, onBack,
       case "nationality":
         return [draft.nationality, draft.secondNationality].filter(Boolean).map((c) => tc(c)).join(" / ") + (draft.euPassport ? ` · ${t("profile.euPassport")}` : "");
       case "residence":
-        return draft.location ? tc(draft.location) : "";
+        return draft.location ? [tc(draft.location), draft.region].filter(Boolean).join(" · ") : "";
       case "position":
         return [draft.position, draft.secondaryPosition].filter(Boolean).map((p) => tc(p)).join(" · ");
       case "body":
@@ -427,7 +428,19 @@ export default function EditProfileScreen({ name, role, profile, onSave, onBack,
       );
       break;
     case "residence":
-      body = <CountryField label={t("wiz.residence")} value={draft.location} onChange={(v) => update({ location: v })} />;
+      // Como la web: con el país, también la región (Italia y España, las que valida el servidor).
+      body = (
+        <>
+          <CountryField label={t("wiz.residence")} value={draft.location} onChange={(v) => update({ location: v, region: v === draft.location ? draft.region : "" })} />
+          {!!REGIONS_BY_COUNTRY[draft.location] && (
+            <>
+              <Text style={[styles.label, styles.mt]}>{t("onb.regionLabel")}</Text>
+              <Text style={styles.regionHint}>{t("onb.regionText")}</Text>
+              <Chips options={REGIONS_BY_COUNTRY[draft.location].map((r) => ({ value: r, label: r }))} value={draft.region} onChange={(v) => update({ region: v })} />
+            </>
+          )}
+        </>
+      );
       break;
     case "position":
       body = (
@@ -688,6 +701,7 @@ export default function EditProfileScreen({ name, role, profile, onSave, onBack,
 }
 
 const styles = StyleSheet.create({
+  regionHint: { fontSize: 13, color: COLORS.muted, marginBottom: 10, marginTop: -4 },
   screen: { flex: 1, backgroundColor: COLORS.background },
   flex: { flex: 1 },
   content: { padding: 20, paddingBottom: 40 },

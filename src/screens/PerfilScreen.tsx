@@ -100,6 +100,7 @@ export default function PerfilScreen({ user, profile, appliedCount, onEdit, onSe
         onChangePhoto={onChangePhoto}
         onOpenCurrentClub={onOpenCurrentClub}
         ownStats={ownStats}
+        onRequestVerification={verified ? undefined : onVerify}
         ownBlock={
           <View style={styles.ownBlock}>
             <Pressable onPress={onEdit} style={styles.progressCard}>
@@ -115,12 +116,6 @@ export default function PerfilScreen({ user, profile, appliedCount, onEdit, onSe
               <Pressable onPress={onEdit} style={({ pressed }) => [styles.actionButton, pressed && styles.pressed]}>
                 <Text style={styles.actionText}>{t("profile.edit")}</Text>
               </Pressable>
-              {!verified && (
-                <Pressable onPress={onVerify} style={({ pressed }) => [styles.actionButton, pressed && styles.pressed]}>
-                  <Ionicons name="shield-checkmark-outline" size={15} color={COLORS.ink} />
-                  <Text style={styles.actionText}>{t("profile.verify")}</Text>
-                </Pressable>
-              )}
             </View>
             <View style={styles.tiles}>{tiles}</View>
           </View>

@@ -35,6 +35,8 @@ def make_server(acc, state):
 
 
 # Datos inventados del modo demo: NUNCA tienen que aparecer en una cuenta real.
+VERIFIED_LABEL = "Verificado"
+
 DEMO_MARKERS = ["LUCAS24", "1284", "Matteo Rossi", "Lucas Fernández", "Diego Ramírez", "Sports Link", "86 visitas",
                 "Delanteros", "Para ver en vivo", "Perth United", "Sur Talent", "Marco Bellini", "Gol Sports"]
 
@@ -157,7 +159,7 @@ async def search_rep(pw, run):
         {"id": "77777777-7777-7777-7777-777777777772", "name": "Talent Pro", "nameAgency": "Talent Pro", "role": "AGENCY", "source": "page", "country": "España", "imgUrl": None},
     ], "total": 2}
     people = {"users": [
-        {"id": "88888888-8888-8888-8888-888888888881", "name": "Juan", "lastname": "Delantero", "role": "PLAYER", "puesto": "Jugador", "primaryPosition": "Delantero Centro", "nationality": "Argentina", "trayectorias": [{"club": "Club Atlético Sur", "fechaInicio": "2024-01-01"}]},
+        {"id": "88888888-8888-8888-8888-888888888881", "name": "Juan", "lastname": "Delantero", "role": "PLAYER", "puesto": "Jugador", "primaryPosition": "Delantero Centro", "nationality": "Argentina", "trajectoryVerifiedAt": "2026-01-01", "trayectorias": [{"club": "Club Atlético Sur", "fechaInicio": "2024-01-01"}]},
         {"id": "88888888-8888-8888-8888-888888888882", "name": "Pedro", "lastname": "Director", "role": "PLAYER", "puesto": "Director Deportivo", "nationality": "Italia"},
         {"id": "88888888-8888-8888-8888-888888888883", "name": "Luis", "lastname": "Libre", "role": "PLAYER", "puesto": "Jugador", "primaryPosition": "Portero", "nationality": "Uruguay", "trayectorias": []},
     ], "total": 3}
@@ -169,6 +171,9 @@ async def search_rep(pw, run):
             return await route.fulfill(status=200, content_type="application/json", body=json.dumps(agents))
         if url.startswith("/user/search/users"):
             return await route.fulfill(status=200, content_type="application/json", body=json.dumps(people))
+        if url.endswith("/verification-status"):
+            ok = "888888888883" in url
+            return await route.fulfill(status=200, content_type="application/json", body=json.dumps({"isVerified": ok}))
         if "/representation-requests-remaining" in url:
             return await route.fulfill(status=200, content_type="application/json", body=json.dumps(quota["q"]))
         await base(route)
@@ -184,6 +189,10 @@ async def search_rep(pw, run):
             txt = await s.visible_text()
             assert "Pedro Director" not in txt, "el jugador ve a un director deportivo"
             assert "Juan Delantero" in txt and "Luis Libre" in txt, "faltan jugadores"
+            # Sello solo para los verificados de verdad (Luis), no por tener la trayectoria revisada (Juan).
+            await pg.wait_for_timeout(600)
+            seals = await pg.get_by_label(VERIFIED_LABEL).count()
+            assert seals == 1, f"sellos de verificado: {seals} (tendría que haber 1)"
         await s.step("No aparecen directores deportivos", people_)
 
         async def noplan(pg):

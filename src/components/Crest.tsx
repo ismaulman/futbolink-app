@@ -1,5 +1,6 @@
 import { useState } from "react";
 import { LinearGradient } from "expo-linear-gradient";
+import { FontAwesome5 } from "@expo/vector-icons";
 import { Image, StyleSheet, View } from "react-native";
 import { LEAGUES, clubByName, crestInitials } from "../orgs";
 import Text from "./AppText";
@@ -32,6 +33,14 @@ export function NoClubCrest({ size = 44 }: { size?: number }) {
   return <Image source={NO_CLUB_IMG} style={{ width: size, height: size }} resizeMode="contain" />;
 }
 
+export function GenericCrest({ size = 44 }: { size?: number }) {
+  return (
+    <View style={{ width: size, height: size, alignItems: "center", justifyContent: "center" }}>
+      <FontAwesome5 name="shield-alt" size={Math.round(size * 0.5)} color="#9ca3af" />
+    </View>
+  );
+}
+
 export default function Crest({ name, size = 44, colors, rounded, logo }: Props) {
   const [broken, setBroken] = useState(false);
   if (isNoClub(name) && !logo) return <NoClubCrest size={size} />;
@@ -44,7 +53,11 @@ export default function Crest({ name, size = 44, colors, rounded, logo }: Props)
       </View>
     );
   }
-  const c = colors ?? clubByName(name)?.colors ?? FALLBACK[hash(name) % FALLBACK.length];
+  // Club sin logo (no está en la base): el escudo genérico gris de la web, solo, sin recuadro.
+  // Los clubes de ejemplo del modo demo traen sus colores y siguen con su escudo de colores.
+  const demoColors = colors ?? clubByName(name)?.colors;
+  if (!demoColors) return <GenericCrest size={size} />;
+  const c = demoColors ?? FALLBACK[hash(name) % FALLBACK.length];
   const radius = rounded ? size / 2 : size * 0.3;
   return (
     <LinearGradient colors={[c[0], shade(c[0])]} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={[styles.box, { width: size, height: size, borderRadius: radius }]}>

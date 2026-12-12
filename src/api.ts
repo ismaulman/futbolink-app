@@ -591,7 +591,8 @@ export function searchUserFrom(u: any): SearchUser {
     club: current?.club ?? "",
     league: u.currentLeagueName ?? current?.liga ?? "",
     agencyName: u.nameAgency ?? "",
-    verified: !!u.trajectoryVerifiedAt,
+    // El sello real lo decide VerifiedBadge con /verification-status (trayectoria revisada ≠ verificado).
+    verified: u.isVerified === true,
     clubLogo: current ? current.clubPageLogo || current.clubLogo || current.clubLogoUrl || current.logo || null : null,
     hasClub: !!current,
     raw: u,
@@ -636,7 +637,7 @@ export function viewFromSearch(su: SearchUser, presentLabel: string): PlayerView
   };
   const staff = su.role === "PLAYER" && !su.isPlayer && !!su.puesto;
   const v = viewOfProfile({ name: su.name, email: "", role: staff ? "staff" : "player", puesto: staff ? su.puesto : undefined }, profile, su.verified, presentLabel);
-  return { ...v, id: su.id, age: su.age ?? v.age };
+  return { ...v, id: su.id, age: su.age ?? v.age, lastName: String(su.raw?.lastname ?? "").trim() || undefined };
 }
 
 // Pedir representación a una agencia desde el buscador (como la web).
@@ -2813,6 +2814,28 @@ export function requestEmailChange(newEmail: string, password: string) {
 }
 export function confirmEmailChange(code: string) {
   return request<{ ok: true; email: string }>("POST", "/account/email-change/confirm", { code });
+}
+
+// ---------------------------------------------------------------- verificado de verdad (como la web)
+// El sello sale solo si el admin aprobó la verificación (users.isVerified). Se pide por perfil
+// (igual que la web) y se guarda para no repetir el pedido.
+const verifiedCache = new Map<string, boolean>();
+const verifiedPending = new Map<string, Promise<boolean>>();
+export const cachedIsVerified = (id: string): boolean | null => (verifiedCache.has(id) ? verifiedCache.get(id)! : null);
+export function fetchIsVerified(id: string): Promise<boolean> {
+  if (verifiedCache.has(id)) return Promise.resolve(verifiedCache.get(id)!);
+  const pending = verifiedPending.get(id);
+  if (pending) return pending;
+  const p = request<any>("GET", `/user/${encodeURIComponent(id)}/verification-status`)
+    .then((r) => r?.isVerified === true)
+    .catch(() => false)
+    .then((v) => {
+      verifiedCache.set(id, v);
+      verifiedPending.delete(id);
+      return v;
+    });
+  verifiedPending.set(id, p);
+  return p;
 }
 
 // ---------------------------------------------------------------- top 10 más vistos de la semana (Explorar)

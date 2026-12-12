@@ -22,6 +22,8 @@ export type Season = {
 export type CareerItem = { club: string; league: string; country: string; category: string; period: string; current: boolean; logo?: string | null; leagueLogo?: string | null };
 
 export type PlayerView = Player & {
+  lastName?: string; // apellido aparte, para el nombre normal + apellido en negrita
+  residenceRegion?: string;
   birthday: string;
   residence: string;
   secondNationality: string;
@@ -131,6 +133,7 @@ export function viewOfProfile(user: User, profile: Profile, verified: boolean, p
   const current = items.find((i) => i.current);
   const lg = current ? leagueByName(current.league, current.country) : undefined;
   return {
+    residenceRegion: profile.region || "",
     id: "me",
     name: user.name,
     age: ageFrom(profile.birthday) ?? 0,

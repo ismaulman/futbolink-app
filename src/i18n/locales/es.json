@@ -5092,5 +5092,7 @@
   "ce.close": "Listo",
   "ce.demo": "En el modo demo no se manda ningún mail: escribí cualquier código de 6 cifras.",
   "ce.invalid": "Escribí un mail válido.",
-  "ce.unavailable": "Esta función todavía no está disponible. Probá más adelante."
+  "ce.unavailable": "Esta función todavía no está disponible. Probá más adelante.",
+  "pp2.verifyCta": "Verificá tu perfil: pedí el sello de FutboLink",
+  "pp2.representation": "Representación"
 }

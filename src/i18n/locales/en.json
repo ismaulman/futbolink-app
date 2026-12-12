@@ -5107,5 +5107,7 @@
   "ce.close": "Done",
   "ce.demo": "In demo mode no email is sent: type any 6-digit code.",
   "ce.invalid": "Enter a valid email.",
-  "ce.unavailable": "This isn't available yet. Please try again later."
+  "ce.unavailable": "This isn't available yet. Please try again later.",
+  "pp2.verifyCta": "Verify your profile: request the FutboLink seal",
+  "pp2.representation": "Representation"
 }

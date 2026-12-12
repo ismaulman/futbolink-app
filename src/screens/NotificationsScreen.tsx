@@ -19,7 +19,7 @@ export const NOTIF_ICON: Record<NotificationType, IconName> = {
   PROFILE_VIEW: "eye-outline",
   APPLICATION_IN_REVIEW: "time-outline",
   APPLICATION_PROFILE_VIEWED: "eye-outline",
-  APPLICATION_INTEREST: "heart-outline",
+  APPLICATION_INTEREST: "thumbs-up-outline",
   JOB_MATCH: "briefcase-outline",
   PROPOSAL_RECEIVED: "paper-plane-outline",
   APPLICATION_RECEIVED: "person-add-outline",

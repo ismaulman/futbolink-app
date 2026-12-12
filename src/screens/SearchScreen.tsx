@@ -322,7 +322,7 @@ export default function SearchScreen({ mode, live, userId, onOpenUser, initialTa
                     <View style={styles.flex}>
                       <View style={styles.nameRow}>
                         <Text style={styles.rowTitle} numberOfLines={1}>{u.name}</Text>
-                        {u.verified && <VerifiedBadge size={16} />}
+                        <VerifiedBadge size={16} userId={u.id} show={u.verified} />
                       </View>
                       <Text style={styles.rowSub} numberOfLines={1}>
                         {u.isPlayer ? [u.position && `${abbrOf(u.position)} · ${tc(u.position)}`, u.age].filter(Boolean).join(" · ") : u.puesto || u.agencyName}

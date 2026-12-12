@@ -33,7 +33,7 @@ export const STATUS_ICON: Record<ApplicationStatus, keyof typeof Ionicons.glyphM
   PENDING: "paper-plane",
   IN_REVIEW: "time",
   PROFILE_VIEWED: "eye",
-  INTERESTED: "heart",
+  INTERESTED: "thumbs-up",
 };
 
 export function StatusPill({ status }: { status: ApplicationStatus }) {

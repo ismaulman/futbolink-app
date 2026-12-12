@@ -1,5 +1,6 @@
 import { Ionicons } from "@expo/vector-icons";
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
+import * as api from "../api";
 import VerifiedBadge from "../components/VerifiedBadge";
 import Flag from "../components/Flag";
 import { Image, Linking, Pressable, ScrollView, Share, StyleSheet, View, useWindowDimensions } from "react-native";
@@ -9,8 +10,6 @@ import { useTranslation } from "react-i18next";
 import Text from "../components/AppText";
 import Avatar from "../components/Avatar";
 import Crest, { NoClubCrest } from "../components/Crest";
-import { LinearGradient } from "expo-linear-gradient";
-import Svg, { Circle, Line, Rect } from "react-native-svg";
 import { BookmarkIcon } from "../components/OfferCard";
 import { abbrOf } from "../components/PositionField";
 import PositionPitch from "../components/PositionPitch";
@@ -56,6 +55,8 @@ type Props = {
   onAdminEditCareer?: () => void;
   // Tu perfil: totales de visitas, "me interesa" y guardados (como la web).
   ownStats?: { visits: number; interested: number; saved: number } | null;
+  // Tu perfil sin verificar: abrir "Verificar mi perfil".
+  onRequestVerification?: () => void;
 };
 
 type Tab = "info" | "stats" | "career";
@@ -107,7 +108,7 @@ function CareerStrip({ items, onMore }: { items: PlayerView["items"]; onMore: ()
           return (
             <Pressable key={it.club + i} onPress={() => (haptic.select(), setSel(on ? null : i))} style={styles.stripItem}>
               <View style={[styles.stripCrest, on && styles.stripCrestOn, it.current && styles.stripCurrent]}>
-                <Crest name={it.club} size={40} logo={it.logo} />
+                <Crest name={it.club} size={44} logo={it.logo} />
               </View>
               <View style={[styles.stripDot, it.current && { backgroundColor: COLORS.primary }]} />
               <Text style={[styles.stripYear, it.current && { color: COLORS.primaryDark, fontWeight: "800" }]}>{it.current ? t("career.present") : years(it)}</Text>
@@ -134,7 +135,7 @@ function Reveal({ scrollY, base, winH, children }: { scrollY: SharedValue<number
   const st = useAnimatedStyle(() => {
     const seen = scrollY.value + winH - 90 - (base + y.value);
     const p = interpolate(seen, [0, 120], [0, 1], Extrapolation.CLAMP);
-    return { opacity: p, transform: [{ translateY: (1 - p) * 26 }] };
+    return { opacity: p, transform: [{ translateX: (1 - p) * -28 }] };
   });
   return (
     <Animated.View onLayout={(e) => (y.value = e.nativeEvent.layout.y)} style={st}>
@@ -143,61 +144,40 @@ function Reveal({ scrollY, base, winH, children }: { scrollY: SharedValue<number
   );
 }
 
-// Un club de la trayectoria: el año grande a la izquierda, la línea de tiempo en el medio y el
-// escudo grande (se toca para ir al club) con la liga y el país.
-function TimelineItem({ item, last, onOpenClub }: { item: PlayerView["items"][number]; last: boolean; onOpenClub?: (name: string) => void }) {
+// Un club de la trayectoria, suelto (sin tarjeta): el escudo solo y la info al lado, con el
+// período chico arriba. Se toca para ir al club.
+function TimelineItem({ item, onOpenClub }: { item: PlayerView["items"][number]; last?: boolean; onOpenClub?: (name: string) => void }) {
   const { t } = useTranslation();
   const [a, b] = item.period.split(/\s+[–-]\s+/);
   const from = yearOf(a) || a || "";
   const to = item.current ? t("career.present") : yearOf(b) || b || "";
+  const period = to && to !== from ? `${from} – ${to}` : from;
   const open = () => item.club && onOpenClub && (haptic.tap(), onOpenClub(item.club));
   return (
-    <View style={styles.tlRow}>
-      <View style={styles.tlYears}>
-        <Text style={[styles.tlYear, item.current && { color: COLORS.primaryDark }]}>{from}</Text>
-        {!!to && to !== from && <Text style={[styles.tlTo, item.current && styles.tlToNow]}>{item.current ? to : `– ${to}`}</Text>}
+    <Pressable onPress={open} disabled={!onOpenClub} style={({ pressed }) => [styles.tlRow, pressed && styles.pressed]}>
+      <Crest name={item.club} size={46} logo={item.logo} />
+      <View style={styles.flex}>
+        <Text style={[styles.tlPeriod, item.current && styles.tlPeriodNow]}>{period}</Text>
+        <Text style={styles.tlClub} numberOfLines={2}>
+          {item.club}
+        </Text>
+        {(!!item.league || !!item.category) && (
+          <View style={styles.leagueRow}>
+            {!!item.league && !!item.leagueLogo && <Crest name={item.league} size={16} logo={item.leagueLogo} />}
+            <Text style={styles.tlMeta} numberOfLines={1}>
+              {[item.league, item.category ? tc(item.category) : ""].filter(Boolean).join(" · ")}
+            </Text>
+          </View>
+        )}
+        {!!item.country && (
+          <View style={styles.leagueRow}>
+            <Flag country={item.country} size={13} />
+            <Text style={styles.tlMeta}>{tc(item.country)}</Text>
+          </View>
+        )}
       </View>
-      <View style={styles.tlRail}>
-        <View style={[styles.tlDot, item.current && styles.tlDotNow]} />
-        {!last && <View style={styles.tlLine} />}
-      </View>
-      <Pressable onPress={open} disabled={!onOpenClub} style={({ pressed }) => [styles.tlCard, item.current && styles.tlCardNow, pressed && styles.pressed]}>
-        <Crest name={item.club} size={52} logo={item.logo} />
-        <View style={styles.flex}>
-          <Text style={styles.tlClub} numberOfLines={2}>
-            {item.club}
-          </Text>
-          {(!!item.league || !!item.category) && (
-            <View style={styles.leagueRow}>
-              {!!item.league && !!item.leagueLogo && <Crest name={item.league} size={16} logo={item.leagueLogo} />}
-              <Text style={styles.tlMeta} numberOfLines={1}>
-                {[item.league, item.category ? tc(item.category) : ""].filter(Boolean).join(" · ")}
-              </Text>
-            </View>
-          )}
-          {!!item.country && (
-            <View style={styles.leagueRow}>
-              <Flag country={item.country} size={13} />
-              <Text style={styles.tlMeta}>{tc(item.country)}</Text>
-            </View>
-          )}
-        </View>
-        {!!onOpenClub && <Ionicons name="chevron-forward" size={16} color={COLORS.subtle} />}
-      </Pressable>
-    </View>
-  );
-}
-
-// Líneas de cancha blancas, suaves, en la portada.
-function PitchLines() {
-  return (
-    <Svg width="100%" height="100%" viewBox="0 0 390 120" preserveAspectRatio="xMidYMid slice" style={StyleSheet.absoluteFill}>
-      <Rect x="12" y="12" width="366" height="140" rx="4" stroke="rgba(255,255,255,0.18)" strokeWidth="2" fill="none" />
-      <Line x1="195" y1="12" x2="195" y2="152" stroke="rgba(255,255,255,0.18)" strokeWidth="2" />
-      <Circle cx="195" cy="82" r="34" stroke="rgba(255,255,255,0.18)" strokeWidth="2" fill="none" />
-      <Rect x="12" y="44" width="46" height="76" stroke="rgba(255,255,255,0.14)" strokeWidth="2" fill="none" />
-      <Rect x="332" y="44" width="46" height="76" stroke="rgba(255,255,255,0.14)" strokeWidth="2" fill="none" />
-    </Svg>
+      {!!onOpenClub && <Ionicons name="chevron-forward" size={16} color={COLORS.subtle} />}
+    </Pressable>
   );
 }
 
@@ -211,6 +191,16 @@ function Card({ title, children, action }: { title: string; children: React.Reac
       {children}
     </Animated.View>
   );
+}
+
+const VERIFIED_SEAL = require("../../assets/verified.png");
+// Nombre normal y apellido en negrita (como la web). Si no viene el apellido aparte, la última palabra.
+function splitName(full: string, last?: string) {
+  const name = (full || "").trim();
+  const l = (last || "").trim();
+  if (l && name.toLowerCase().endsWith(l.toLowerCase()) && name.length > l.length) return { first: name.slice(0, name.length - l.length).trim(), last: l };
+  const parts = name.split(/\s+/);
+  return parts.length > 1 ? { first: parts.slice(0, -1).join(" "), last: parts[parts.length - 1] } : { first: "", last: name };
 }
 
 const sum = (rows: Season[], k: keyof Season) => rows.reduce((a, r) => a + (Number(r[k]) || 0), 0);
@@ -239,6 +229,7 @@ export default function PlayerProfileScreen({
   onChangePhoto,
   onOpenCurrentClub,
   ownStats,
+  onRequestVerification,
 }: Props) {
   const [viewer, setViewer] = useState<number | null>(null);
   const { t } = useTranslation();
@@ -271,6 +262,20 @@ export default function PlayerProfileScreen({
   const dash = "—";
 
   const nationality = [v.country && tc(v.country), v.secondNationality && tc(v.secondNationality)].filter(Boolean).join(" · ");
+  const currentItem = v.items.find((i) => i.current);
+  const nameParts = splitName(v.name, v.lastName);
+  // Visitas / me interesa / guardados: los tuyos (ownStats) o, con cuenta real, los del perfil que mirás.
+  const [otherStats, setOtherStats] = useState<{ visits: number; interested: number; saved: number } | null>(null);
+  useEffect(() => {
+    if (isOwn || !/^[0-9a-f-]{36}$/i.test(String(v.id)) || !api.hasSession()) return;
+    let alive = true;
+    api.fetchEngagement(String(v.id)).then((e) => alive && e && setOtherStats(e));
+    return () => {
+      alive = false;
+    };
+  }, [isOwn, v.id]);
+  const demoStats = !api.hasSession() && !isOwn ? { visits: player.views ?? 0, interested: Math.round((player.views ?? 0) / 14), saved: Math.round((player.views ?? 0) / 22) } : null;
+  const stats = isOwn ? ownStats ?? null : otherStats ?? demoStats;
   const nationalityFlags = [v.country, v.secondNationality].filter(Boolean) as string[];
 
   const rows = sel === "ALL" ? v.seasons : v.seasons[sel] ? [v.seasons[sel]] : v.seasons;
@@ -384,115 +389,119 @@ export default function PlayerProfileScreen({
               <Text style={styles.ownNoteText}>{t("pp.ownNote")}</Text>
             </View>
           )}
-          {/* Portada con la cancha de fondo (identidad FutboLink) y la foto encima */}
-          <LinearGradient colors={[COLORS.brand, COLORS.pitch]} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={styles.cover}>
-            <PitchLines />
-          </LinearGradient>
-          <View style={styles.hero}>
-            <View style={styles.heroTop}>
-              <Pressable onPress={onChangePhoto} disabled={!onChangePhoto} style={styles.avatarWrap}>
-                <View style={styles.avatarRing}>
-                  <Avatar name={v.name} uri={v.photoUri || undefined} size={96} />
-                </View>
-                {!!onChangePhoto && (
-                  <View style={styles.camera}>
-                    <Ionicons name="camera" size={14} color={COLORS.white} />
-                  </View>
-                )}
-              </Pressable>
-              {/* Escudo del club actual (o "sin club"), se toca para ir al club */}
-              <Pressable
-                onPress={() => (v.club && onOpenCurrentClub ? (haptic.tap(), onOpenCurrentClub(v.club)) : setTab("career"))}
-                style={({ pressed }) => [styles.heroClub, pressed && styles.pressed]}
-                accessibilityLabel={v.club || t("profile.noClub")}
-              >
-                {v.club ? <Crest name={v.club} size={40} logo={v.items.find((i) => i.current)?.logo} /> : <NoClubCrest size={40} />}
-              </Pressable>
-            </View>
-            <View style={styles.nameRow}>
-              <Text style={styles.name} numberOfLines={2}>
-                {v.name}
-              </Text>
-              {v.verified && <VerifiedBadge size={22} />}
-            </View>
-            <View style={styles.posRow}>
-              {!!v.staffRole && (
-                <View style={styles.posPill}>
-                  <Ionicons name="clipboard-outline" size={13} color={COLORS.primaryDark} />
-                  <Text style={styles.posName}>{tc(v.staffRole)}</Text>
+          {/* Cabecera como el perfil de la web: foto, banderas + nombre, apellido en negrita,
+              posición y edad. Sin portada. */}
+          <View style={styles.head}>
+            <Pressable onPress={onChangePhoto} disabled={!onChangePhoto} style={styles.avatarWrap}>
+              <Avatar name={v.name} uri={v.photoUri || undefined} size={86} />
+              {!!onChangePhoto && (
+                <View style={styles.camera}>
+                  <Ionicons name="camera" size={14} color={COLORS.white} />
                 </View>
               )}
-              {!v.staffRole && !!v.position && (
-                <View style={styles.posPill}>
-                  <Text style={styles.posAbbr}>{abbrOf(v.position)}</Text>
-                  <Text style={styles.posName}>{tc(v.position)}</Text>
-                </View>
-              )}
-              {!v.staffRole && !!v.secondaryPosition && (
-                <View style={[styles.posPill, styles.posPill2]}>
-                  <Text style={styles.posAbbr2}>{abbrOf(v.secondaryPosition)}</Text>
-                </View>
-              )}
-            </View>
-            <View style={styles.metaLine}>
-              {!!v.age && <Text style={styles.metaStrong}>{t("player.age", { count: v.age })}</Text>}
-              {!!v.age && !!v.country && <Text style={styles.metaDot}>·</Text>}
-              {!!v.country && <Flag country={v.country} size={14} />}
-              {!!v.country && <Text style={styles.metaStrong}>{tc(v.country)}</Text>}
-            </View>
-          </View>
-
-          {/* Club actual y representación, lado a lado */}
-          <View style={styles.duo}>
-            <Pressable
-              onPress={() => (v.club && onOpenCurrentClub ? (haptic.tap(), onOpenCurrentClub(v.club)) : setTab("career"))}
-              style={({ pressed }) => [styles.duoItem, pressed && styles.pressed]}
-            >
-              <Text style={styles.duoLabel}>{t("profile.currentClub")}</Text>
-              <Text style={styles.duoValue} numberOfLines={1}>
-                {v.club || t("pp.noClubShort")}
-              </Text>
-              {!!v.club && (
-                <Text style={styles.duoSub} numberOfLines={1}>
-                  {[v.league, tc(v.category)].filter(Boolean).join(" · ")}
+            </Pressable>
+            <View style={styles.flex}>
+              <View style={styles.firstRow}>
+                {nationalityFlags.map((c) => (
+                  <Flag key={c} country={c} size={18} />
+                ))}
+                <Text style={styles.firstName} numberOfLines={1}>
+                  {nameParts.first}
                 </Text>
-              )}
-            </Pressable>
-            <View style={styles.duoDivider} />
-            <Pressable disabled={!v.agentUrl} onPress={() => v.agentUrl && Linking.openURL(v.agentUrl)} style={({ pressed }) => [styles.duoItem, pressed && styles.pressed]}>
-              <Text style={styles.duoLabel}>{t("pp.agent")}</Text>
-              {v.agent ? (
-                <View style={styles.agentRow}>
-                  <Avatar name={v.agent} uri={v.agentImg ?? undefined} size={20} />
-                  <Text style={styles.duoValue} numberOfLines={1}>
-                    {v.agent}
-                  </Text>
-                </View>
-              ) : (
-                <Text style={[styles.duoValue, styles.freeAgent]}>Free Agent</Text>
-              )}
-              {!!v.agent && <Text style={styles.duoSub}>{t("pp.officialAgent")}</Text>}
-            </Pressable>
+              </View>
+              <View style={styles.lastRow}>
+                <Text style={styles.lastName} numberOfLines={2}>
+                  {nameParts.last}
+                </Text>
+                <VerifiedBadge size={22} userId={isOwn ? null : String(v.id)} show={v.verified} />
+              </View>
+              <View style={styles.posLine}>
+                <View style={styles.posDot} />
+                <Text style={styles.posText} numberOfLines={2}>
+                  {[v.staffRole ? tc(v.staffRole) : [v.position, v.secondaryPosition].filter(Boolean).map((x) => tc(x as string)).join(" / "), v.age ? t("player.age", { count: v.age }) : ""].filter(Boolean).join(" · ")}
+                </Text>
+              </View>
+            </View>
           </View>
 
-          {/* Tu perfil: totales de visitas, "me interesa" y guardados */}
-          {isOwn && ownStats !== undefined && (
-            <View style={styles.statsRow}>
+          {/* Tu perfil sin verificar: pedir la verificación desde acá */}
+          {isOwn && !v.verified && !!onRequestVerification && (
+            <Pressable onPress={() => (haptic.tap(), onRequestVerification())} style={({ pressed }) => [styles.verifyCta, pressed && styles.pressed]}>
+              <Image source={VERIFIED_SEAL} style={{ width: 18, height: 18, opacity: 0.55 }} />
+              <Text style={[styles.flex, styles.verifyText]}>{t("pp2.verifyCta")}</Text>
+              <Ionicons name="chevron-forward" size={16} color={COLORS.subtle} />
+            </Pressable>
+          )}
+
+          {/* Visitas, me interesa y guardados: como en las redes (número y texto, sin cajas) */}
+          {!!stats && (
+            <View style={styles.socialStats}>
               {(
                 [
-                  ["eye-outline", ownStats?.visits, t("pp.statVisits")],
-                  ["heart-outline", ownStats?.interested, t("pp.statInterest")],
-                  ["bookmark-outline", ownStats?.saved, t("pp.statSaved")],
-                ] as [keyof typeof Ionicons.glyphMap, number | undefined, string][]
+                  ["eye-outline", stats.visits, t("pp.statVisits")],
+                  ["thumbs-up-outline", stats.interested, t("pp.statInterest")],
+                  ["bookmark-outline", stats.saved, t("pp.statSaved")],
+                ] as [keyof typeof Ionicons.glyphMap, number, string][]
               ).map(([icon, n, label]) => (
-                <View key={label} style={styles.statBox}>
-                  <Ionicons name={icon} size={17} color={COLORS.primaryDark} />
-                  <Text style={styles.statNum}>{n == null ? "–" : n.toLocaleString()}</Text>
-                  <Text style={styles.statLabel}>{label}</Text>
+                <View key={label} style={styles.socialStat}>
+                  <View style={styles.socialNumRow}>
+                    <Ionicons name={icon} size={16} color={COLORS.ink} />
+                    <Text style={styles.socialNum}>{n.toLocaleString()}</Text>
+                  </View>
+                  <Text style={styles.socialLabel}>{label}</Text>
                 </View>
               ))}
             </View>
           )}
+
+          {/* Club actual: escudo solo (sin recuadro), nombre, país y liga con su logo */}
+          <Pressable
+            onPress={() => (v.club && onOpenCurrentClub ? (haptic.tap(), onOpenCurrentClub(v.club)) : setTab("career"))}
+            style={({ pressed }) => [styles.clubRow, pressed && styles.pressed]}
+          >
+            {v.club ? <Crest name={v.club} size={52} logo={currentItem?.logo} /> : <NoClubCrest size={52} />}
+            <View style={styles.flex}>
+              <Text style={[styles.clubTitle, !v.club && { color: COLORS.ink }]} numberOfLines={2}>
+                {v.club || t("pp.noClubShort")}
+              </Text>
+              {!!v.club && (!!currentItem?.country || !!v.league) && (
+                <View style={styles.leagueRow}>
+                  {!!currentItem?.country && <Flag country={currentItem.country} size={14} />}
+                  <Text style={styles.clubSub} numberOfLines={1}>
+                    {[currentItem?.country ? tc(currentItem.country) : "", v.league, v.category ? tc(v.category) : ""].filter(Boolean).join(" · ")}
+                  </Text>
+                </View>
+              )}
+              {!!v.club && !!currentItem?.period && <Text style={styles.clubPeriod}>{currentItem.period}</Text>}
+            </View>
+            {!!v.club && !!currentItem?.leagueLogo && <Crest name={v.league || "league"} size={34} logo={currentItem.leagueLogo} />}
+          </Pressable>
+
+          {/* Representación (como la web): agente o Free Agent */}
+          <Pressable
+            disabled={!v.agentUrl}
+            onPress={() => v.agentUrl && Linking.openURL(v.agentUrl)}
+            style={({ pressed }) => [styles.repBox, pressed && styles.pressed]}
+          >
+            <View style={styles.repIconWrap}>
+              {v.agent ? (
+                v.agentImg ? <Avatar name={v.agent} uri={v.agentImg} size={40} /> : <Ionicons name="person-outline" size={20} color={COLORS.primaryDark} />
+              ) : (
+                <Ionicons name="person-remove-outline" size={20} color={COLORS.primaryDark} />
+              )}
+            </View>
+            <View style={styles.flex}>
+              <Text style={styles.repTitle}>{t("pp2.representation")}</Text>
+              <Text style={styles.repName} numberOfLines={2}>
+                {v.agent || "Free Agent"}
+              </Text>
+            </View>
+            {!!v.agent && (
+              <View style={styles.repPill}>
+                <Text style={styles.repPillText}>{t("pp.officialAgent")}</Text>
+              </View>
+            )}
+          </Pressable>
         </View>
 
         {ownBlock}
@@ -526,7 +535,7 @@ export default function PlayerProfileScreen({
               <Row label={t("pp.birthdate")} value={v.birthday ? `${v.birthday}${v.age ? ` (${t("player.age", { count: v.age })})` : ""}` : dash} />
               <Row label={t("profile.nationality")} value={nationality || dash} flags={nationalityFlags} />
               <Row label={t("profile.euPassport")} value={v.euPassport === null ? dash : v.euPassport ? t("pp.yes") : t("pp.no")} />
-              <Row label={t("pp.residence")} value={v.residence ? tc(v.residence) : dash} flag={v.residence} last />
+              <Row label={t("pp.residence")} value={v.residence ? [tc(v.residence), v.residenceRegion].filter(Boolean).join(" · ") : dash} flag={v.residence} last />
             </Card>
 
             {isStaff && (
@@ -705,7 +714,7 @@ export default function PlayerProfileScreen({
         {tab === "career" && (
           <View key="career" onLayout={(e) => setCareerY(e.nativeEvent.layout.y)}>
             {v.items.length > 0 && (
-              <Card title={t("pp.competedIn")}>
+              <View style={styles.competed}>
                 <View style={styles.kpisInner}>
                   {[
                     [competed.clubs, t("pp.clubs", { count: competed.clubs })],
@@ -718,7 +727,7 @@ export default function PlayerProfileScreen({
                     </View>
                   ))}
                 </View>
-              </Card>
+              </View>
             )}
             <Text style={styles.tlTitle}>{t("pp.professionalCareer")}</Text>
             {v.items.length === 0 ? (
@@ -726,7 +735,7 @@ export default function PlayerProfileScreen({
             ) : (
               v.items.map((it, i) => (
                 <Reveal key={it.club + it.period} scrollY={scrollY} base={careerY} winH={winH}>
-                  <TimelineItem item={it} last={i === v.items.length - 1} onOpenClub={onOpenCurrentClub} />
+                  <TimelineItem item={it} onOpenClub={onOpenCurrentClub} />
                 </Reveal>
               ))
             )}
@@ -781,13 +790,38 @@ function Num({ v, l }: { v: number; l: string }) {
 }
 
 const styles = StyleSheet.create({
+  head: { flexDirection: "row", alignItems: "center", gap: 16, paddingHorizontal: 16, paddingTop: 18 },
+  firstRow: { flexDirection: "row", alignItems: "center", gap: 6 },
+  firstName: { fontSize: 18, fontWeight: "400", color: COLORS.ink, flexShrink: 1 },
+  lastRow: { flexDirection: "row", alignItems: "center", gap: 6, marginTop: 1 },
+  lastName: { fontSize: 26, fontWeight: "800", color: COLORS.ink, letterSpacing: -0.5, flexShrink: 1 },
+  posLine: { flexDirection: "row", alignItems: "center", gap: 7, marginTop: 6 },
+  posDot: { width: 8, height: 8, borderRadius: 4, backgroundColor: COLORS.primary },
+  posText: { fontSize: 14, color: COLORS.muted, flexShrink: 1 },
+  verifyCta: { flexDirection: "row", alignItems: "center", gap: 10, marginHorizontal: 16, marginTop: 14, paddingVertical: 10, paddingHorizontal: 12, borderRadius: RADIUS.sm, backgroundColor: COLORS.surface },
+  verifyText: { fontSize: 14, fontWeight: "600", color: COLORS.ink },
+  socialStats: { flexDirection: "row", marginHorizontal: 16, marginTop: 16, paddingVertical: 12, borderTopWidth: StyleSheet.hairlineWidth, borderBottomWidth: StyleSheet.hairlineWidth, borderColor: COLORS.border },
+  socialStat: { flex: 1, alignItems: "center" },
+  socialNumRow: { flexDirection: "row", alignItems: "center", gap: 5 },
+  socialNum: { fontSize: 17, fontWeight: "800", color: COLORS.ink },
+  socialLabel: { fontSize: 12, color: COLORS.muted, marginTop: 2 },
+  clubRow: { flexDirection: "row", alignItems: "center", gap: 14, marginHorizontal: 16, marginTop: 16 },
+  clubTitle: { fontSize: 17, fontWeight: "800", color: COLORS.primaryDark },
+  clubSub: { fontSize: 13, color: COLORS.muted, flexShrink: 1 },
+  clubPeriod: { fontSize: 12, color: COLORS.subtle, marginTop: 2 },
+  repBox: { flexDirection: "row", alignItems: "center", gap: 12, marginHorizontal: 16, marginTop: 16, padding: 14, borderRadius: RADIUS.md, backgroundColor: COLORS.primarySoft },
+  repIconWrap: { width: 44, height: 44, borderRadius: 22, borderWidth: 1.5, borderColor: COLORS.primaryBorder, backgroundColor: COLORS.white, alignItems: "center", justifyContent: "center", overflow: "hidden" },
+  repTitle: { fontSize: 15, fontWeight: "800", color: COLORS.ink },
+  repName: { fontSize: 15, fontWeight: "600", color: COLORS.primaryDark, marginTop: 1 },
+  repPill: { paddingHorizontal: 10, paddingVertical: 4, borderRadius: RADIUS.pill, backgroundColor: COLORS.white },
+  repPillText: { fontSize: 12, fontWeight: "600", color: COLORS.primaryDark },
   stripMore: { fontSize: 13, fontWeight: "700", color: COLORS.primaryDark },
   strip: { alignItems: "flex-start", gap: 14, paddingHorizontal: 4, paddingTop: 4, paddingBottom: 2, minWidth: "100%", justifyContent: "space-around" },
   stripLine: { position: "absolute", left: 24, right: 24, top: 63, height: 2, backgroundColor: COLORS.border },
   stripItem: { alignItems: "center", width: 64 },
-  stripCrest: { width: 56, height: 56, borderRadius: 28, alignItems: "center", justifyContent: "center", backgroundColor: COLORS.white, borderWidth: 1.5, borderColor: COLORS.border },
-  stripCrestOn: { borderColor: COLORS.ink, transform: [{ scale: 1.06 }] },
-  stripCurrent: { borderColor: COLORS.primary },
+  stripCrest: { width: 56, height: 56, alignItems: "center", justifyContent: "center" },
+  stripCrestOn: { transform: [{ scale: 1.08 }] },
+  stripCurrent: {},
   stripDot: { width: 8, height: 8, borderRadius: 4, backgroundColor: COLORS.subtle, marginTop: 4 },
   stripYear: { fontSize: 11, color: COLORS.muted, marginTop: 4, textAlign: "center" },
   stripTip: { marginTop: 10, padding: 10, borderRadius: 10, backgroundColor: COLORS.surface },
@@ -903,8 +937,8 @@ const styles = StyleSheet.create({
   numV: { fontSize: 15, fontWeight: "700", color: COLORS.ink },
   numL: { fontSize: 10, color: COLORS.muted, marginTop: 1 },
   note: { fontSize: 12, color: COLORS.subtle, marginTop: 10 },
-  tlTitle: { fontSize: 17, fontWeight: "800", color: COLORS.ink, marginHorizontal: 16, marginTop: 18, marginBottom: 12 },
-  tlRow: { flexDirection: "row", paddingHorizontal: 16 },
+  tlTitle: { fontSize: 17, fontWeight: "800", color: COLORS.ink, marginHorizontal: 16, marginTop: 18, marginBottom: 4 },
+  tlRow: { flexDirection: "row", alignItems: "center", gap: 14, paddingHorizontal: 16, paddingVertical: 12 },
   tlYears: { width: 56, paddingTop: 14, alignItems: "flex-end" },
   tlYear: { fontSize: 18, fontWeight: "800", color: COLORS.ink, letterSpacing: -0.3 },
   tlTo: { fontSize: 12, color: COLORS.muted, marginTop: 1 },
@@ -915,6 +949,9 @@ const styles = StyleSheet.create({
   tlLine: { flex: 1, width: 2, backgroundColor: COLORS.border, marginTop: 4 },
   tlCard: { flex: 1, flexDirection: "row", alignItems: "center", gap: 12, padding: 12, marginBottom: 12, borderRadius: RADIUS.md, borderWidth: 1, borderColor: COLORS.border, backgroundColor: COLORS.white },
   tlCardNow: { borderColor: COLORS.primaryBorder, backgroundColor: COLORS.primarySoft },
+  tlPeriod: { fontSize: 12, fontWeight: "600", color: COLORS.muted },
+  tlPeriodNow: { color: COLORS.primaryDark },
+  competed: { marginHorizontal: 16, marginTop: 16, paddingVertical: 12, borderBottomWidth: StyleSheet.hairlineWidth, borderBottomColor: COLORS.border },
   tlClub: { fontSize: 15, fontWeight: "700", color: COLORS.ink },
   tlMeta: { fontSize: 13, color: COLORS.muted, flexShrink: 1 },
   mediaLabel: { fontSize: 13, fontWeight: "700", color: COLORS.muted, marginTop: 6, marginBottom: 8 },

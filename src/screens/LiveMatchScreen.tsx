@@ -613,7 +613,7 @@ function MatchCard({ r, i, locked, hideWhy, onOpen }: { r: api.MatchRow; i: numb
             <Text style={styles.name} numberOfLines={1}>
               {u.name}
             </Text>
-            {u.verified && <VerifiedBadge size={15} />}
+            <VerifiedBadge size={15} userId={u.id} show={u.verified} />
           </View>
           <Text style={styles.meta} numberOfLines={1}>
             {[role ? tc(role) : "", u.age ? t("player.age", { count: u.age }) : ""].filter(Boolean).join(" · ")}

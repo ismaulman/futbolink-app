@@ -5107,5 +5107,7 @@
   "ce.close": "Fatto",
   "ce.demo": "In modalità demo non si invia nessuna email: scrivi un codice qualsiasi di 6 cifre.",
   "ce.invalid": "Scrivi un’email valida.",
-  "ce.unavailable": "Questa funzione non è ancora disponibile. Riprova più avanti."
+  "ce.unavailable": "Questa funzione non è ancora disponibile. Riprova più avanti.",
+  "pp2.verifyCta": "Verifica il tuo profilo: richiedi il sigillo FutboLink",
+  "pp2.representation": "Rappresentanza"
 }
