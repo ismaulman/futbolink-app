@@ -11,6 +11,7 @@ import { NotificationPrefs, VerificationStatus } from "../data";
 import { analyticsAllowed, analyticsOn, setAnalyticsAllowed } from "../analytics";
 import i18n, { LANGUAGES } from "../i18n";
 import Flag from "../components/Flag";
+import ChangeEmailSheet from "../components/ChangeEmailSheet";
 import { COLORS, RADIUS } from "../theme";
 import { DeleteAccountButton, IntentSection, MyPlanSection, SearchVisibilityRow, TalentAlertsList } from "../components/AccountLive";
 
@@ -34,6 +35,7 @@ type Props = {
   role?: "player" | "staff" | "agency";
   isAdmin?: boolean;
   onDeleted?: () => void;
+  onEmailChanged?: (email: string) => void;
 };
 
 const SUPPORT_WHATSAPP = "https://wa.me/393715851071";
@@ -141,6 +143,7 @@ export default function SettingsScreen({
   role = "player",
   isAdmin,
   onDeleted,
+  onEmailChanged,
 }: Props) {
   const real = !!live && !!userId;
   const { t } = useTranslation();
@@ -149,6 +152,7 @@ export default function SettingsScreen({
   const [usageOn, setUsageOn] = useState(analyticsAllowed());
   const [confirmDelete, setConfirmDelete] = useState(false);
   const [pwSent, setPwSent] = useState(false);
+  const [changeEmail, setChangeEmail] = useState(false);
 
   return (
     <View style={styles.screen}>
@@ -236,10 +240,22 @@ export default function SettingsScreen({
         />
 
         <Text style={styles.section}>{t("settings.account")}</Text>
-        <View style={styles.accountEmail}>
-          <Text style={styles.rowDescription}>{t("auth.email")}</Text>
-          <Text style={styles.rowTitle}>{email}</Text>
+        <View style={[styles.accountEmail, styles.emailLine]}>
+          <View style={{ flex: 1, minWidth: 0 }}>
+            <Text style={styles.rowDescription}>{t("auth.email")}</Text>
+            <Text style={styles.rowTitle} numberOfLines={1}>
+              {email}
+            </Text>
+          </View>
+          {!!onEmailChanged && (
+            <Pressable onPress={() => setChangeEmail(true)} hitSlop={8} style={styles.emailBtn}>
+              <Text style={styles.emailBtnText}>{t("ce.change")}</Text>
+            </Pressable>
+          )}
         </View>
+        {!!onEmailChanged && (
+          <ChangeEmailSheet visible={changeEmail} live={real} currentEmail={email} onClose={() => setChangeEmail(false)} onChanged={onEmailChanged} />
+        )}
         {onChangePassword && (
           <LinkRow
             icon="key-outline"
@@ -307,6 +323,9 @@ const styles = StyleSheet.create({
   screen: { flex: 1 },
   content: { padding: 16, paddingBottom: 32 },
   section: { fontSize: 16, fontWeight: "500", color: COLORS.ink, marginTop: 20, marginBottom: 10 },
+  emailLine: { flexDirection: "row", alignItems: "center", gap: 12 },
+  emailBtn: { paddingHorizontal: 14, height: 34, borderRadius: RADIUS.pill, borderWidth: 1, borderColor: COLORS.border, justifyContent: "center" },
+  emailBtnText: { fontSize: 14, fontWeight: "600", color: COLORS.ink },
   langLine: { flexDirection: "row", alignItems: "center", justifyContent: "space-between", gap: 10, marginTop: 8 },
   langLabel: { marginTop: 0, marginBottom: 0 },
   langSeg: { flexDirection: "row", padding: 3, gap: 2, borderRadius: RADIUS.pill, backgroundColor: COLORS.surface },

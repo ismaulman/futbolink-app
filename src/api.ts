@@ -2807,6 +2807,14 @@ export function escalateCoachCase(id: string) {
   return request<CoachCase>("POST", `/support/cases/${encodeURIComponent(id)}/unresolved`);
 }
 
+// ---------------------------------------------------------------- cambiar el mail de la cuenta (código al mail nuevo)
+export function requestEmailChange(newEmail: string, password: string) {
+  return request<{ ok: true; expiresInMinutes: number }>("POST", "/account/email-change/request", { newEmail, password });
+}
+export function confirmEmailChange(code: string) {
+  return request<{ ok: true; email: string }>("POST", "/account/email-change/confirm", { code });
+}
+
 // ---------------------------------------------------------------- top 10 más vistos de la semana (Explorar)
 export type MostViewed = { id: string; rank: number; name: string; position: string; nationality: string; imgUrl: string | null; age: number; views: number };
 export async function fetchMostViewedWeek(): Promise<MostViewed[]> {

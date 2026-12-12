@@ -5075,5 +5075,22 @@
   "cv.download": "Descargar PDF",
   "cv.downloadIncluded": "Incluida en tu plan Profesional",
   "cv.downloadLocked": "La ficha en PDF viene incluida en el plan Profesional. También se puede comprar en futbolink.net.",
-  "cv.pdfError": "No pudimos generar el PDF. Probá de nuevo."
+  "cv.pdfError": "No pudimos generar el PDF. Probá de nuevo.",
+  "ce.change": "Cambiar",
+  "ce.title": "Cambiar el mail",
+  "ce.step1": "Escribí el mail nuevo y tu contraseña. Te mandamos un código al mail nuevo para confirmar que es tuyo.",
+  "ce.newEmail": "Mail nuevo",
+  "ce.password": "Tu contraseña",
+  "ce.send": "Mandar código",
+  "ce.step2": "Te mandamos un código de 6 cifras a {{email}}. Escribilo acá (vence en 15 minutos).",
+  "ce.code": "Código",
+  "ce.confirm": "Confirmar",
+  "ce.resend": "Mandar otro código",
+  "ce.wrongEmail": "Cambiar el mail nuevo",
+  "ce.doneTitle": "¡Listo!",
+  "ce.doneText": "Ahora tu cuenta usa {{email}}. Le avisamos al mail anterior por seguridad.",
+  "ce.close": "Listo",
+  "ce.demo": "En el modo demo no se manda ningún mail: escribí cualquier código de 6 cifras.",
+  "ce.invalid": "Escribí un mail válido.",
+  "ce.unavailable": "Esta función todavía no está disponible. Probá más adelante."
 }

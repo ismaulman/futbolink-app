@@ -256,3 +256,50 @@ async def coach_ficha(pw, run):
             txt = await s.visible_text()
             assert "@" not in txt, "la ficha muestra un mail"
         await s.step("Ficha sin mail ni teléfono", ficha, must_see=["Mi ficha FutboLink", "Contacto a través de FutboLink"])
+
+
+async def change_email(pw, run):
+    """Cambiar el mail con cuenta real: contraseña → código al mail nuevo → mail cambiado."""
+    acc = ACCOUNTS["jugador (cuenta)"]
+    base = make_server(acc, {})
+    sent = {}
+
+    async def handler(route):
+        url = route.request.url.split("railway.app", 1)[-1]
+        if url.startswith("/account/email-change/request"):
+            sent["req"] = json.loads(route.request.post_data or "{}")
+            return await route.fulfill(status=200, content_type="application/json", body=json.dumps({"ok": True, "expiresInMinutes": 15}))
+        if url.startswith("/account/email-change/confirm"):
+            body = json.loads(route.request.post_data or "{}")
+            if body.get("code") != "482913":
+                return await route.fulfill(status=400, content_type="application/json", body=json.dumps({"message": "El código no es correcto."}))
+            return await route.fulfill(status=200, content_type="application/json", body=json.dumps({"ok": True, "email": "nuevo@futbolink.test"}))
+        await base(route)
+
+    async with LiveSession(pw, run, "cambiar mail", acc, handler) as s:
+        s.suite = "Cambiar el mail (cuenta real)"
+        pg = s.page
+
+        async def step1(pg):
+            await s.open("settings")
+            await pg.wait_for_timeout(600)
+            await s.click("Cambiar")
+            await pg.wait_for_timeout(500)
+            await pg.get_by_placeholder("nombre@mail.com").fill("nuevo@futbolink.test")
+            await pg.locator("input[type=password]").fill("secreta123")
+            await s.click("Mandar código")
+            await pg.wait_for_timeout(800)
+            assert sent.get("req") == {"newEmail": "nuevo@futbolink.test", "password": "secreta123"}, f"pedido raro: {sent}"
+        await s.step("Pide el código con mail nuevo y contraseña", step1, must_see="Te mandamos un código de 6 cifras")
+
+        async def wrong(pg):
+            await pg.get_by_placeholder("000000").fill("111111")
+            await s.click("Confirmar")
+            await pg.wait_for_timeout(700)
+        await s.step("Código incorrecto: avisa", wrong, must_see="El código no es correcto.")
+
+        async def ok(pg):
+            await pg.get_by_placeholder("000000").fill("482913")
+            await s.click("Confirmar")
+            await pg.wait_for_timeout(700)
+        await s.step("Código correcto: mail cambiado", ok, must_see=["¡Listo!", "nuevo@futbolink.test"])

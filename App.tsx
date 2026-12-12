@@ -1973,6 +1973,7 @@ export default function App() {
     content = (
       <SettingsScreen
         email={user.email}
+        onEmailChanged={(email) => setUser({ ...user, email })}
         prefs={prefs}
         onPrefsChange={(next) => {
           const prevPrefs = prefs;

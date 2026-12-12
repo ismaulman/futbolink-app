@@ -5090,5 +5090,22 @@
   "cv.download": "Download PDF",
   "cv.downloadIncluded": "Included in your Professional plan",
   "cv.downloadLocked": "The PDF sheet is included in the Professional plan. It can also be bought on futbolink.net.",
-  "cv.pdfError": "We couldn't create the PDF. Please try again."
+  "cv.pdfError": "We couldn't create the PDF. Please try again.",
+  "ce.change": "Change",
+  "ce.title": "Change email",
+  "ce.step1": "Enter your new email and your password. We'll send a code to the new email to confirm it's yours.",
+  "ce.newEmail": "New email",
+  "ce.password": "Your password",
+  "ce.send": "Send code",
+  "ce.step2": "We sent a 6-digit code to {{email}}. Enter it here (it expires in 15 minutes).",
+  "ce.code": "Code",
+  "ce.confirm": "Confirm",
+  "ce.resend": "Send another code",
+  "ce.wrongEmail": "Change the new email",
+  "ce.doneTitle": "Done!",
+  "ce.doneText": "Your account now uses {{email}}. We let your previous email know, for security.",
+  "ce.close": "Done",
+  "ce.demo": "In demo mode no email is sent: type any 6-digit code.",
+  "ce.invalid": "Enter a valid email.",
+  "ce.unavailable": "This isn't available yet. Please try again later."
 }
