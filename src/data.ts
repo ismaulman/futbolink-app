@@ -41,6 +41,7 @@ export type OfferType = "player" | "staff";
 // Campos alineados con la entidad Jobs de la plataforma (back/.../jobs.entity.ts).
 export type Offer = {
   ownerId?: string; // quien la publicó (con cuenta real): si sos vos, es "Tu oferta"
+  ownerKind?: "club" | "agency"; // si la publicó staff de un club o una agencia (nunca se muestra; decide si se puede negociar directo)
   id: string;
   type: OfferType;
   flag: string;

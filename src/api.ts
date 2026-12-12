@@ -288,6 +288,7 @@ export function offerFromApi(j: any, labels: { salaryOpen: string }): Offer {
   return {
     id: j.id,
     ownerId: r.id ?? j.recruiterId ?? undefined,
+    ownerKind: r.role ? publisherKindOf(r) : undefined,
     type: !listed.length && j.position && j.position !== "Jugador" ? "staff" : "player",
     flag: flagOf(j.nationality ?? ""),
     country: j.nationality ?? "",
@@ -2892,4 +2893,58 @@ export async function fetchMonthReview(): Promise<ReviewData | null> {
 // El año (se abre del 1/12 al 31/1).
 export async function fetchYearReview(): Promise<ReviewData | null> {
   return request<any>("GET", "/year-in-review/me").then(reviewFromApi).catch(() => null);
+}
+
+// ---------------------------------------------------------------- propuesta del jugador al reclutador
+// Como la web: el jugador puede enviar su propuesta cuando el reclutador marcó "Me interesa" en su postulación.
+// Regla de FutboLink para la app: solo si la búsqueda la publicó staff de un club (no una agencia ni un agente).
+export type PlayerProposalInfo = {
+  eligible: boolean;
+  reason: string | null;
+  recruiterVerified: boolean;
+  jobId?: string;
+  jobTitle?: string;
+  jobSalary?: string | null;
+  jobCurrency?: string | null;
+};
+
+const AGENT_PUESTOS = /agente|agent|representante|intermediario|procurat|empres[aá]rio/i;
+
+export function publisherKindOf(u: any): "club" | "agency" {
+  const role = String(u?.role ?? "").toUpperCase();
+  return role === "AGENCY" || AGENT_PUESTOS.test(String(u?.puesto ?? "")) || (!!u?.nameAgency && role === "RECRUITER") ? "agency" : "club";
+}
+
+// ¿Quién publicó? Solo para decidir si se puede negociar directo; nunca se muestra al jugador.
+const publisherKindCache = new Map<string, "club" | "agency">();
+export async function fetchPublisherKind(userId: string): Promise<"club" | "agency"> {
+  const hit = publisherKindCache.get(userId);
+  if (hit) return hit;
+  const u = await request<any>("GET", `/user/${encodeURIComponent(userId)}`);
+  const kind = publisherKindOf(u);
+  publisherKindCache.set(userId, kind);
+  return kind;
+}
+
+export async function fetchPlayerProposalInfo(recruiterId: string, jobId?: string): Promise<PlayerProposalInfo> {
+  const qs = jobId ? `?jobId=${encodeURIComponent(jobId)}` : "";
+  const r = await request<any>("GET", `/messages/player-proposals/eligibility/${encodeURIComponent(recruiterId)}${qs}`);
+  return {
+    eligible: !!r?.eligible,
+    reason: r?.reason ?? null,
+    recruiterVerified: !!r?.recruiterVerified,
+    jobId: r?.jobId,
+    jobTitle: r?.jobTitle,
+    jobSalary: r?.jobSalary ?? null,
+    jobCurrency: r?.jobCurrency ?? null,
+  };
+}
+
+export async function sendPlayerProposal(body: {
+  recruiterId: string;
+  jobId?: string;
+  message?: string;
+  offer: { salaryAmount: number | null; salaryCurrency: string | null; salaryPeriod: string | null; housing: boolean | null; flights: boolean | null; perDiem: boolean | null; duration: string; startDate: string | null };
+}) {
+  await request("POST", "/messages/player-proposals", body);
 }

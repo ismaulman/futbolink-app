@@ -51,9 +51,9 @@ class LiveSession(Session):
             print(f"   ↳ {r['detail']}")
         return ok and not leaks
 
-    def __init__(self, pw, run, label, acc):
+    def __init__(self, pw, run, label, acc, handler=None):
         super().__init__(pw, run, "Cuenta real con servidor vacío", "jugador")
-        self.role, self.acc, self.state = label, acc, {}
+        self.role, self.acc, self.state, self.handler = label, acc, {}, handler
 
     async def __aenter__(self):
         from lib import BASE
@@ -64,7 +64,7 @@ class LiveSession(Session):
         pg.on("pageerror", lambda e: self.errors.append(f"error: {e}"))
         pg.on("console", lambda m: m.type == "error" and not IGNORE.search(m.text) and self.errors.append(f"consola: {m.text[:300]}"))
         pg.on("dialog", lambda d: asyncio.ensure_future(d.dismiss()))
-        await pg.route("**/futbolink-production.up.railway.app/**", make_server(self.acc, self.state))
+        await pg.route("**/futbolink-production.up.railway.app/**", self.handler or make_server(self.acc, self.state))
         await pg.goto(BASE)
         await pg.wait_for_function("!!window.__e2eLogin", timeout=15000)
         await pg.evaluate(f"window.__e2eLogin('{jwt(self.acc)}')")
@@ -89,3 +89,60 @@ async def live(pw, run):
                 await pg.wait_for_timeout(1500)
             await s.step("servidor caído: la app avisa y no se rompe", down)
             s.state["down"] = False
+
+
+# --------------------------------------------------------------- propuesta del jugador (Mis postulaciones)
+JOB = lambda jid, title, rec: {"id": jid, "title": title, "nationality": "Italia", "location": "Bari", "salary": "800", "currencyType": "EUR",
+                               "createdAt": "2026-12-01T10:00:00Z", "positions": ["Delantero Centro"], "recruiter": rec}
+CLUB_REC = {"id": "44444444-4444-4444-4444-444444444444", "role": "PLAYER", "puesto": "Director Deportivo", "name": "Dir"}
+AGENCY_REC = {"id": "55555555-5555-5555-5555-555555555555", "role": "RECRUITER", "puesto": "Agente FIFA", "nameAgency": "Agencia X"}
+
+
+async def proposal(pw, run):
+    acc = ACCOUNTS["jugador (cuenta)"]
+    apps = [
+        {"id": "a1", "status": "INTERESTED", "job": JOB("66666666-6666-6666-6666-666666666661", "Delantero – Club directo", CLUB_REC)},
+        {"id": "a2", "status": "INTERESTED", "job": JOB("66666666-6666-6666-6666-666666666662", "Extremo – Por agencia", AGENCY_REC)},
+        {"id": "a3", "status": "IN_REVIEW", "job": JOB("66666666-6666-6666-6666-666666666663", "Lateral – En revisión", CLUB_REC)},
+    ]
+    sent = {}
+    base = make_server(acc, {})
+
+    async def handler(route):
+        url = route.request.url.split("railway.app", 1)[-1]
+        if url.startswith(f"/applications/player/{acc['id']}"):
+            return await route.fulfill(status=200, content_type="application/json", body=json.dumps(apps))
+        if "/messages/player-proposals/eligibility/" in url:
+            return await route.fulfill(status=200, content_type="application/json", body=json.dumps(
+                {"eligible": True, "reason": None, "recruiterVerified": True, "jobId": apps[0]["job"]["id"], "jobTitle": apps[0]["job"]["title"], "jobSalary": "800", "jobCurrency": "EUR"}))
+        if url.startswith("/messages/player-proposals") and route.request.method == "POST":
+            sent["body"] = route.request.post_data_json
+            return await route.fulfill(status=201, content_type="application/json", body="{}")
+        await base(route)
+
+    async with LiveSession(pw, run, "jugador con interés", acc, handler) as s:
+        s.suite = "Propuesta del jugador"
+        await s.page.evaluate("window.__e2e.tab('perfil')")
+        await s.page.wait_for_timeout(300)
+
+        async def open_apps(pg):
+            await s.open("applications")
+            await pg.wait_for_timeout(1500)
+            n = await pg.get_by_text("Enviar propuesta", exact=True).count()
+            assert n == 1, f"tenía que haber 1 botón de propuesta (solo la de club), hay {n}"
+        await s.step("Mis postulaciones: propuesta solo en la búsqueda de un club", open_apps, must_see=["Delantero – Club directo", "Extremo – Por agencia", "Lateral – En revisión"])
+
+        async def filter_interest(pg):
+            await s.click("Interesados en vos")
+        await s.step("Filtro por estado: interesados", filter_interest, must_see="Delantero – Club directo")
+
+        async def send(pg):
+            await s.click("Enviar propuesta")
+            await pg.wait_for_timeout(600)
+            await pg.get_by_placeholder("Monto").fill("1200")
+            await s.click("Ya mismo")
+            await pg.get_by_text("Enviar propuesta", exact=True).last.click()
+            await pg.wait_for_timeout(800)
+            b = sent.get("body") or {}
+            assert b.get("recruiterId") == CLUB_REC["id"] and b.get("offer", {}).get("salaryAmount") == 1200, f"se mandó mal: {b}"
+        await s.step("Enviar propuesta al club (sueldo, desde cuándo)", send, must_see="¡Propuesta enviada!")

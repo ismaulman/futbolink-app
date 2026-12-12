@@ -23,6 +23,7 @@ async def main():
                 await crawl.crawl(pw, run, role)
         if not ONLY or "live" in ONLY:
             await live.live(pw, run)
+            await live.proposal(pw, run)
         for j in journeys.ALL:
             if ONLY and j.__name__ not in ONLY and "journeys" not in ONLY: continue
             try:

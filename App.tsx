@@ -1813,6 +1813,7 @@ export default function App() {
           ...appliedOffers.filter((o) => !allOffers.some((x) => x.id === o.id)),
         ]}
         statuses={appStatuses}
+        live={!!session}
         onOpenOffer={setSelectedOffer}
         onSearchOffers={() => {
           setOverlay(null);
