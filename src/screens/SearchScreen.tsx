@@ -2,19 +2,22 @@ import { Ionicons } from "@expo/vector-icons";
 import { useEffect, useMemo, useState } from "react";
 import VerifiedBadge from "../components/VerifiedBadge";
 import Flag from "../components/Flag";
-import { ActivityIndicator, Modal, Pressable, ScrollView, StyleSheet, TextInput, View } from "react-native";
+import { ActivityIndicator, Linking, Modal, Pressable, ScrollView, StyleSheet, TextInput, View } from "react-native";
 import Animated, { FadeIn, FadeInDown } from "react-native-reanimated";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { useTranslation } from "react-i18next";
 import Text from "../components/AppText";
 import Avatar from "../components/Avatar";
-import Crest from "../components/Crest";
+import Crest, { NoClubCrest } from "../components/Crest";
 import { abbrOf } from "../components/PositionField";
 import { AGENCY_PUESTOS, MOCK_PLAYERS, Player, POSITIONS, STAFF_PUESTOS } from "../data";
 import { tc } from "../i18n";
 import { CLUBS, Club, LEAGUES, League, clubByName, leagueById } from "../orgs";
 import { MOCK_PROS, Pro } from "../people";
-import { SearchUser, requestRepresentation, searchPages, searchUsers } from "../api";
+import { AgentResult, SearchUser, fetchRepRemaining, requestRepresentation, searchAgents, searchPages, searchUsers } from "../api";
+import * as WebBrowser from "expo-web-browser";
+
+const WEB_PLANS_URL = "https://futbolink.net/Subs";
 import { clubFrom, leagueFrom } from "../liveData";
 import Avatar2 from "../components/Avatar";
 import { Alert } from "react-native";
@@ -77,7 +80,13 @@ export default function SearchScreen({ mode, live, userId, onOpenUser, initialTa
   // Con sesión: personas, páginas y agencias del servidor, como el buscador de la web.
   const [livePeople, setLivePeople] = useState<SearchUser[] | null>(null);
   const [livePages, setLivePages] = useState<any[] | null>(null);
-  const [liveAgencies, setLiveAgencies] = useState<any[] | null>(null);
+  const [liveAgents, setLiveAgents] = useState<AgentResult[] | null>(null);
+  // Cupo de solicitudes de representación del mes (según el plan; sin plan = 0).
+  const [quota, setQuota] = useState<{ limit: number; used: number; remaining: number } | null>(null);
+  useEffect(() => {
+    if (!live || mode !== "player" || !userId) return;
+    fetchRepRemaining(userId).then((q) => setQuota(q && typeof q.remaining === "number" ? q : null));
+  }, [live, mode, userId]);
   const [busy, setBusy] = useState(false);
   const [sent, setSent] = useState<string[]>([]);
   useEffect(() => {
@@ -99,23 +108,42 @@ export default function SearchScreen({ mode, live, userId, onOpenUser, initialTa
         .catch(() => setLivePeople([]))
         .finally(() => setBusy(false));
       const type = pageKind === "club" ? "CLUB" : pageKind === "league" ? "LEAGUE" : pageKind === "agency" ? "AGENCY" : undefined;
-      searchPages({ q: query.trim() || undefined, type, limit: 30 })
+      setPagesPage(1);
+      searchPages({ q: query.trim() || undefined, type, limit: 30, page: 1 })
         .then((r) => setLivePages(r.data))
         .catch(() => setLivePages([]));
       if (mode === "player")
-        searchPages({ q: query.trim() || undefined, type: "AGENCY", limit: 30 })
-          .then((r) => setLiveAgencies(r.data))
-          .catch(() => setLiveAgencies([]));
+        searchAgents(query, 1, 40)
+          .then((r) => setLiveAgents(r.items))
+          .catch(() => setLiveAgents([]));
     }, 350);
     return () => clearTimeout(id);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [live, query, f, pageKind]);
 
-  const askRep = (page: any) => {
-    if (!userId || !page.ownerId) return Alert.alert(t("gs.noOwner"));
-    requestRepresentation(userId, page.ownerId)
+  // Páginas: de a 30, con "Ver más" (antes solo se veían las primeras).
+  const [pagesPage, setPagesPage] = useState(1);
+  const [moreBusy, setMoreBusy] = useState(false);
+  const morePages = () => {
+    if (moreBusy) return;
+    setMoreBusy(true);
+    const type = pageKind === "club" ? "CLUB" : pageKind === "league" ? "LEAGUE" : pageKind === "agency" ? "AGENCY" : undefined;
+    searchPages({ q: query.trim() || undefined, type, limit: 30, page: pagesPage + 1 })
+      .then((r) => {
+        setLivePages((c) => [...(c ?? []), ...r.data.filter((x: any) => !(c ?? []).some((y) => y.id === x.id))]);
+        setPagesPage((n) => n + 1);
+      })
+      .catch(() => undefined)
+      .finally(() => setMoreBusy(false));
+  };
+
+  const askRep = (a: AgentResult) => {
+    if (!userId) return;
+    if (quota && quota.remaining <= 0) return Alert.alert(quota.limit === 0 ? t("rep2.noPlanTitle") : t("rep2.noneLeft"));
+    requestRepresentation(userId, a.id)
       .then(() => {
-        setSent((c) => [...c, page.id]);
+        setSent((c) => [...c, a.id]);
+        setQuota((q) => (q ? { ...q, used: q.used + 1, remaining: Math.max(0, q.remaining - 1) } : q));
         haptic.success();
       })
       .catch((e: Error) => Alert.alert(t("rep.sendError"), e.message));
@@ -138,6 +166,7 @@ export default function SearchScreen({ mode, live, userId, onOpenUser, initialTa
       return [p.name, p.club, p.country, p.position].some((x) => norm(x).includes(q));
     }).map((p) => ({ kind: "player" as const, p }));
     const proRows = MOCK_PROS.filter((r) => {
+      if (mode === "player" && isSportingDirector(r.puesto)) return false; // el jugador no ve directores deportivos
       if (f.position || f.league) return false;
       if (f.puesto && (f.puesto === "player" || r.puesto !== f.puesto)) return false;
       if (f.country && r.country !== f.country) return false;
@@ -145,7 +174,10 @@ export default function SearchScreen({ mode, live, userId, onOpenUser, initialTa
       return [r.name, r.org, r.country, t(`puesto.${r.puesto}`)].some((x) => norm(x).includes(q));
     }).map((r) => ({ kind: "pro" as const, r }));
     return [...playerRows, ...proRows];
-  }, [q, f, t]);
+  }, [q, f, t, mode]);
+
+  // El jugador no puede ver directores deportivos (regla de FutboLink).
+  const visiblePeople = livePeople?.filter((u) => !(mode === "player" && !u.isPlayer && isSportingDirector(u.puesto)));
 
   // ---------- páginas
   const pages = useMemo(() => {
@@ -229,7 +261,7 @@ export default function SearchScreen({ mode, live, userId, onOpenUser, initialTa
       <View style={styles.tabs}>
         {tabs.map(([key, label]) => {
           const on = tab === key;
-          const count = key === "people" ? people.length : key === "pages" ? pages.length : 0;
+          const count = key === "people" ? (live ? (visiblePeople?.length ?? 0) : people.length) : key === "pages" ? (live ? (livePages?.length ?? 0) : pages.length) : 0;
           return (
             <Pressable
               key={key}
@@ -283,8 +315,8 @@ export default function SearchScreen({ mode, live, userId, onOpenUser, initialTa
             {live ? (
               <>
                 {busy && !livePeople && <ActivityIndicator color={COLORS.primary} style={styles.loader} />}
-                {livePeople?.length === 0 && <Text style={styles.empty}>{t("gs.noResults")}</Text>}
-                {livePeople?.map((u, i) => (
+                {visiblePeople?.length === 0 && <Text style={styles.empty}>{t("gs.noResults")}</Text>}
+                {visiblePeople?.map((u, i) => (
                   <Pressable key={u.id} onPress={() => onOpenUser?.(u)} style={({ pressed }) => [styles.row, i > 0 && styles.divider, pressed && styles.pressed]}>
                     <Avatar2 name={u.name} uri={u.imgUrl ?? undefined} size={46} />
                     <View style={styles.flex}>
@@ -295,11 +327,20 @@ export default function SearchScreen({ mode, live, userId, onOpenUser, initialTa
                       <Text style={styles.rowSub} numberOfLines={1}>
                         {u.isPlayer ? [u.position && `${abbrOf(u.position)} · ${tc(u.position)}`, u.age].filter(Boolean).join(" · ") : u.puesto || u.agencyName}
                       </Text>
-                      <Text style={styles.rowSub} numberOfLines={1}>
-                        {!!u.nationality && <Flag country={u.nationality} size={12} />} {[tc(u.nationality), u.club].filter(Boolean).join(" · ")}
-                      </Text>
+                      {!!u.nationality && (
+                        <View style={styles.countryRow}>
+                          <Flag country={u.nationality} size={13} />
+                          <Text style={styles.rowSub} numberOfLines={1}>
+                            {tc(u.nationality)}
+                          </Text>
+                        </View>
+                      )}
                     </View>
-                    <Text style={styles.tag}>{u.isPlayer ? t("gs.player") : u.role === "RECRUITER" ? t("gs.agent") : t("gs.staff")}</Text>
+                    {u.isPlayer ? (
+                      <ClubBadge logo={u.clubLogo} hasClub={u.hasClub} name={u.club} />
+                    ) : (
+                      <Text style={styles.tag}>{u.role === "RECRUITER" ? t("gs.agent") : t("gs.staff")}</Text>
+                    )}
                   </Pressable>
                 ))}
               </>
@@ -322,11 +363,14 @@ export default function SearchScreen({ mode, live, userId, onOpenUser, initialTa
                         <Text style={styles.rowSub} numberOfLines={1}>
                           {abbrOf(row.p.position)} · {tc(row.p.position)} · {row.p.age}
                         </Text>
-                        <Text style={styles.rowSub} numberOfLines={1}>
-                          <Flag country={row.p.country} size={12} /> {row.p.club}
-                        </Text>
+                        <View style={styles.countryRow}>
+                          <Flag country={row.p.country} size={13} />
+                          <Text style={styles.rowSub} numberOfLines={1}>
+                            {tc(row.p.country)}
+                          </Text>
+                        </View>
                       </View>
-                      <Text style={styles.tag}>{t("gs.player")}</Text>
+                      <ClubBadge name={row.p.club} hasClub={!!row.p.club} />
                     </Pressable>
                   </Animated.View>
                 ) : (
@@ -365,11 +409,16 @@ export default function SearchScreen({ mode, live, userId, onOpenUser, initialTa
               <View style={styles.mt}>
                 {livePages?.length === 0 && <Text style={styles.empty}>{t("gs.noResults")}</Text>}
                 {livePages?.map((p, i) => {
-                  const kind = p.type === "CLUB" ? "club" : p.type === "LEAGUE" ? "league" : "agency";
+                  const typeLabel = t(`gs.pt_${p.type}`, { defaultValue: t("gs.kind_club") });
                   return (
                     <Pressable
                       key={p.id}
-                      onPress={() => (p.type === "CLUB" ? onOpenClub(clubFrom(p)) : p.type === "LEAGUE" ? onOpenLeague(leagueFrom(p)) : undefined)}
+                      onPress={() => {
+                        haptic.tap();
+                        if (p.type === "LEAGUE") onOpenLeague(leagueFrom(p));
+                        else if (p.type === "AGENCY" && mode === "player") setTab("rep");
+                        else onOpenClub(clubFrom(p)); // club, academia, selección, federación…: su página
+                      }}
                       style={({ pressed }) => [styles.row, i > 0 && styles.divider, pressed && styles.pressed]}
                     >
                       <Crest name={p.name} logo={p.logoUrl} size={44} />
@@ -379,10 +428,15 @@ export default function SearchScreen({ mode, live, userId, onOpenUser, initialTa
                           {!!p.country && <Flag country={p.country} size={12} />} {[tc(p.country ?? ""), p.region].filter(Boolean).join(" · ")}
                         </Text>
                       </View>
-                      <Text style={styles.tag}>{t(`gs.kind_${kind}`)}</Text>
+                      <Text style={styles.tag}>{typeLabel}</Text>
                     </Pressable>
                   );
                 })}
+                {!!livePages && livePages.length >= pagesPage * 30 && (
+                  <Pressable onPress={morePages} style={({ pressed }) => [styles.more, pressed && styles.pressed]}>
+                    {moreBusy ? <ActivityIndicator color={COLORS.primary} /> : <Text style={styles.moreText}>{t("gs.morePages")}</Text>}
+                  </Pressable>
+                )}
               </View>
             ) : (
               <>
@@ -431,25 +485,60 @@ export default function SearchScreen({ mode, live, userId, onOpenUser, initialTa
             </View>
             {live ? (
               <View>
-                {liveAgencies?.length === 0 && <Text style={styles.empty}>{t("gs.noResults")}</Text>}
-                {liveAgencies?.map((p, i) => (
-                  <View key={p.id} style={[styles.row, i > 0 && styles.divider]}>
-                    <Crest name={p.name} logo={p.logoUrl} size={44} />
-                    <View style={styles.flex}>
-                      <Text style={styles.rowTitle} numberOfLines={1}>{p.name}</Text>
-                      <Text style={styles.rowSub} numberOfLines={1}>
-                        {!!p.country && <Flag country={p.country} size={12} />} {tc(p.country ?? "")}
-                      </Text>
-                    </View>
-                    {sent.includes(p.id) ? (
-                      <Text style={styles.statusPending}>{t("gs.sent")}</Text>
-                    ) : p.ownerId ? (
-                      <Pressable onPress={() => askRep(p)} style={({ pressed }) => [styles.reqBtn, pressed && styles.pressed]}>
-                        <Text style={styles.reqText}>{t("gs.request")}</Text>
-                      </Pressable>
-                    ) : null}
+                {quota && quota.limit === 0 ? (
+                  <View style={styles.planCard}>
+                    <Ionicons name="lock-closed-outline" size={22} color={COLORS.primaryDark} />
+                    <Text style={styles.planTitle}>{t("rep2.noPlanTitle")}</Text>
+                    <Text style={styles.planText}>{t("rep2.noPlanText")}</Text>
+                    <Pressable onPress={() => WebBrowser.openBrowserAsync(WEB_PLANS_URL).catch(() => Linking.openURL(WEB_PLANS_URL))} style={({ pressed }) => [styles.planBtn, pressed && styles.pressed]}>
+                      <Text style={styles.planBtnText}>{t("rep2.seePlans")}</Text>
+                      <Ionicons name="open-outline" size={15} color={COLORS.white} />
+                    </Pressable>
                   </View>
-                ))}
+                ) : quota ? (
+                  <View style={styles.quotaCard}>
+                    <View style={styles.quotaHead}>
+                      <Text style={styles.quotaNum}>{quota.remaining}</Text>
+                      <Text style={styles.quotaText}>{t("rep2.left", { count: quota.remaining, limit: quota.limit })}</Text>
+                    </View>
+                    <View style={styles.quotaTrack}>
+                      <View style={[styles.quotaFill, { width: `${quota.limit ? (quota.used / quota.limit) * 100 : 0}%` }]} />
+                    </View>
+                  </View>
+                ) : null}
+                {liveAgents?.length === 0 && <Text style={styles.empty}>{t("gs.noResults")}</Text>}
+                {(["user", "page"] as const).map((src) => {
+                  const list = (liveAgents ?? []).filter((a) => a.source === src);
+                  if (!list.length) return null;
+                  return (
+                    <View key={src}>
+                      <Text style={styles.repSection}>{src === "user" ? t("rep2.agents") : t("rep2.agencies")}</Text>
+                      {list.map((a, i) => (
+                        <View key={a.id + src} style={[styles.row, i > 0 && styles.divider]}>
+                          {src === "user" ? <Avatar2 name={a.name} uri={a.imgUrl ?? undefined} size={46} /> : <Crest name={a.name} logo={a.imgUrl} size={46} />}
+                          <View style={styles.flex}>
+                            <Text style={styles.rowTitle} numberOfLines={1}>
+                              {a.name}
+                            </Text>
+                            <View style={styles.countryRow}>
+                              {!!a.country && <Flag country={a.country} size={13} />}
+                              <Text style={styles.rowSub} numberOfLines={1}>
+                                {[src === "user" ? t("gs.agent") : t("gs.kind_agency"), tc(a.country)].filter(Boolean).join(" · ")}
+                              </Text>
+                            </View>
+                          </View>
+                          {sent.includes(a.id) ? (
+                            <Text style={styles.statusPending}>{t("gs.sent")}</Text>
+                          ) : (
+                            <Pressable onPress={() => askRep(a)} disabled={!!quota && quota.remaining <= 0} style={({ pressed }) => [styles.reqBtn, !!quota && quota.remaining <= 0 && { opacity: 0.4 }, pressed && styles.pressed]}>
+                              <Text style={styles.reqText}>{t("gs.request")}</Text>
+                            </Pressable>
+                          )}
+                        </View>
+                      ))}
+                    </View>
+                  );
+                })}
               </View>
             ) : (
             <View style={styles.list}>
@@ -530,6 +619,19 @@ export default function SearchScreen({ mode, live, userId, onOpenUser, initialTa
   );
 }
 
+const isSportingDirector = (puesto?: string | null) => /director\s*deportivo|sporting\s*director|direttore\s*sportivo|diretor\s*(desportivo|esportivo)|sportingDirector|technicalDirector/i.test(String(puesto ?? ""));
+
+// Escudo del club actual al lado del jugador (o "sin club", como la web).
+function ClubBadge({ logo, hasClub, name }: { logo?: string | null; hasClub: boolean; name?: string }) {
+  if (!hasClub) return <NoClubCrest size={34} />;
+  if (logo || name) return <Crest name={name || "?"} logo={logo ?? undefined} size={34} />;
+  return (
+    <View style={styles.shield}>
+      <Ionicons name="shield-outline" size={16} color={COLORS.subtle} />
+    </View>
+  );
+}
+
 function ProRow({ pro, first }: { pro: Pro; first: boolean }) {
   const { t } = useTranslation();
   const isOrg = pro.kind === "agency" && pro.org === pro.name;
@@ -590,6 +692,22 @@ const styles = StyleSheet.create({
   nameRow: { flexDirection: "row", alignItems: "center", gap: 5 },
   rowTitle: { fontSize: 15, fontWeight: "600", color: COLORS.ink, flexShrink: 1 },
   rowSub: { fontSize: 13, color: COLORS.muted, marginTop: 1 },
+  more: { alignItems: "center", justifyContent: "center", height: 44, marginTop: 12, borderRadius: RADIUS.pill, borderWidth: 1.5, borderColor: COLORS.border },
+  moreText: { fontSize: 14, fontWeight: "700", color: COLORS.ink },
+  repSection: { fontSize: 13, fontWeight: "800", color: COLORS.muted, textTransform: "uppercase", letterSpacing: 0.6, marginTop: 18, marginBottom: 4 },
+  planCard: { alignItems: "center", gap: 6, padding: 18, marginTop: 8, borderRadius: RADIUS.md, backgroundColor: COLORS.primarySoft },
+  planTitle: { fontSize: 16, fontWeight: "800", color: COLORS.ink, textAlign: "center" },
+  planText: { fontSize: 13, color: COLORS.muted, textAlign: "center", lineHeight: 19 },
+  planBtn: { flexDirection: "row", alignItems: "center", gap: 6, marginTop: 8, height: 42, paddingHorizontal: 18, borderRadius: RADIUS.pill, backgroundColor: COLORS.primary },
+  planBtnText: { fontSize: 14, fontWeight: "800", color: COLORS.white },
+  quotaCard: { padding: 14, marginTop: 8, borderRadius: RADIUS.md, borderWidth: 1, borderColor: COLORS.border, gap: 10 },
+  quotaHead: { flexDirection: "row", alignItems: "center", gap: 10 },
+  quotaNum: { fontSize: 26, fontWeight: "800", color: COLORS.primaryDark },
+  quotaText: { flex: 1, fontSize: 14, color: COLORS.ink, fontWeight: "600" },
+  quotaTrack: { height: 6, borderRadius: 3, backgroundColor: COLORS.divider, overflow: "hidden" },
+  quotaFill: { height: "100%", backgroundColor: COLORS.primary },
+  countryRow: { flexDirection: "row", alignItems: "center", gap: 5, marginTop: 2 },
+  shield: { width: 34, height: 34, borderRadius: 17, backgroundColor: COLORS.surface, alignItems: "center", justifyContent: "center" },
   tag: { fontSize: 11, fontWeight: "600", color: COLORS.muted, backgroundColor: COLORS.surface, paddingHorizontal: 8, paddingVertical: 3, borderRadius: RADIUS.pill, overflow: "hidden" },
   note: { fontSize: 12, color: COLORS.subtle, marginTop: 14, textAlign: "center" },
   repIntro: { padding: 14, borderRadius: RADIUS.md, backgroundColor: COLORS.surface, marginBottom: 6 },

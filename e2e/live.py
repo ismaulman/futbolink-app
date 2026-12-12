@@ -146,3 +146,47 @@ async def proposal(pw, run):
             b = sent.get("body") or {}
             assert b.get("recruiterId") == CLUB_REC["id"] and b.get("offer", {}).get("salaryAmount") == 1200, f"se mandó mal: {b}"
         await s.step("Enviar propuesta al club (sueldo, desde cuándo)", send, must_see="¡Propuesta enviada!")
+
+
+# --------------------------------------------------------------- buscador del jugador: representación y directores deportivos
+async def search_rep(pw, run):
+    acc = ACCOUNTS["jugador (cuenta)"]
+    base = make_server(acc, {})
+    agents = {"data": [
+        {"id": "77777777-7777-7777-7777-777777777771", "name": "Ana", "lastname": "Agente", "role": "RECRUITER", "source": "user", "country": "Italia", "imgUrl": None},
+        {"id": "77777777-7777-7777-7777-777777777772", "name": "Talent Pro", "nameAgency": "Talent Pro", "role": "AGENCY", "source": "page", "country": "España", "imgUrl": None},
+    ], "total": 2}
+    people = {"users": [
+        {"id": "88888888-8888-8888-8888-888888888881", "name": "Juan", "lastname": "Delantero", "role": "PLAYER", "puesto": "Jugador", "primaryPosition": "Delantero Centro", "nationality": "Argentina", "trayectorias": [{"club": "Club Atlético Sur", "fechaInicio": "2024-01-01"}]},
+        {"id": "88888888-8888-8888-8888-888888888882", "name": "Pedro", "lastname": "Director", "role": "PLAYER", "puesto": "Director Deportivo", "nationality": "Italia"},
+        {"id": "88888888-8888-8888-8888-888888888883", "name": "Luis", "lastname": "Libre", "role": "PLAYER", "puesto": "Jugador", "primaryPosition": "Portero", "nationality": "Uruguay", "trayectorias": []},
+    ], "total": 3}
+    quota = {"q": {"limit": 0, "used": 0, "remaining": 0}}
+
+    async def handler(route):
+        url = route.request.url.split("railway.app", 1)[-1]
+        if url.startswith("/user/search-agents"):
+            return await route.fulfill(status=200, content_type="application/json", body=json.dumps(agents))
+        if url.startswith("/user/search/users"):
+            return await route.fulfill(status=200, content_type="application/json", body=json.dumps(people))
+        if "/representation-requests-remaining" in url:
+            return await route.fulfill(status=200, content_type="application/json", body=json.dumps(quota["q"]))
+        await base(route)
+
+    async with LiveSession(pw, run, "buscador del jugador", acc, handler) as s:
+        s.suite = "Buscador del jugador"
+
+        async def people_(pg):
+            await s.open("search")
+            await pg.wait_for_timeout(400)
+            await pg.keyboard.type("a")
+            await pg.wait_for_timeout(1500)
+            txt = await s.visible_text()
+            assert "Pedro Director" not in txt, "el jugador ve a un director deportivo"
+            assert "Juan Delantero" in txt and "Luis Libre" in txt, "faltan jugadores"
+        await s.step("No aparecen directores deportivos", people_)
+
+        async def noplan(pg):
+            await s.click("Representación", exact=False, last=False)
+            await pg.wait_for_timeout(1200)
+        await s.step("Sin plan: tarjeta para ver planes", noplan, must_see=["Para pedir representación necesitás un plan", "Ana Agente", "Talent Pro"])

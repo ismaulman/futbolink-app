@@ -4,6 +4,7 @@ import { ActivityIndicator, Alert, Modal, Pressable, RefreshControl, ScrollView,
 import Animated, { FadeInDown, LinearTransition, ZoomIn } from "react-native-reanimated";
 import { useTranslation } from "react-i18next";
 import * as api from "../api";
+import * as WebBrowser from "expo-web-browser";
 import Text from "../components/AppText";
 import Avatar from "../components/Avatar";
 import ScreenHeader from "../components/ScreenHeader";
@@ -135,7 +136,17 @@ export default function PlayerRepresentationScreen({ userId, agent, onAgentChang
                 <Ionicons name="search" size={17} color={COLORS.white} />
                 <Text style={styles.findText}>{t("prep.ask")}</Text>
               </PressableScale>
-              {quota && typeof quota.remaining === "number" && <Text style={styles.quota}>{t("prep.remaining", { count: quota.remaining, limit: quota.limit })}</Text>}
+              {quota && typeof quota.remaining === "number" && quota.limit > 0 && <Text style={styles.quota}>{t("rep2.left", { count: quota.remaining, limit: quota.limit })}</Text>}
+              {quota && quota.limit === 0 && (
+                <Pressable onPress={() => WebBrowser.openBrowserAsync("https://futbolink.net/Subs").catch(() => undefined)} style={styles.noPlan}>
+                  <Ionicons name="lock-closed-outline" size={18} color={COLORS.primaryDark} />
+                  <View style={styles.flex}>
+                    <Text style={styles.noPlanTitle}>{t("rep2.noPlanTitle")}</Text>
+                    <Text style={styles.muted}>{t("rep2.seePlans")}</Text>
+                  </View>
+                  <Ionicons name="open-outline" size={16} color={COLORS.primaryDark} />
+                </Pressable>
+              )}
             </>
           )}
         </Animated.View>
@@ -248,6 +259,8 @@ export default function PlayerRepresentationScreen({ userId, agent, onAgentChang
 }
 
 const styles = StyleSheet.create({
+  noPlan: { flexDirection: "row", alignItems: "center", gap: 10, marginTop: 12, padding: 12, borderRadius: RADIUS.md, backgroundColor: COLORS.primarySoft },
+  noPlanTitle: { fontSize: 14, fontWeight: "800", color: COLORS.ink },
   screen: { flex: 1, backgroundColor: COLORS.background },
   flex: { flex: 1 },
   content: { padding: 16, paddingBottom: 40 },

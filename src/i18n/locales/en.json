@@ -5014,5 +5014,22 @@
   "neg.stWaiting": "Waiting for the other side",
   "neg.stAccepted": "Proposal accepted",
   "neg.stRejected": "Proposal rejected",
-  "neg.stExpired": "The proposal expired"
+  "neg.stExpired": "The proposal expired",
+  "rep2.noPlanTitle": "You need a plan to request representation",
+  "rep2.noPlanText": "With a plan you can ask agents and agencies to represent you (3 to 10 per month, depending on the plan).",
+  "rep2.seePlans": "See plans on futbolink.net",
+  "rep2.left_one": "request left this month (of {{limit}})",
+  "rep2.left_other": "requests left this month (of {{limit}})",
+  "rep2.noneLeft": "You've used all your requests this month.",
+  "rep2.agents": "Agents",
+  "rep2.agencies": "Agencies",
+  "gs.pt_CLUB": "Club",
+  "gs.pt_ACADEMY": "Academy",
+  "gs.pt_TOURNAMENT_ORGANIZER": "Tournament",
+  "gs.pt_FORMATION_SCHOOL": "School",
+  "gs.pt_AGENCY": "Agency",
+  "gs.pt_LEAGUE": "League",
+  "gs.pt_FEDERATION": "Federation",
+  "gs.pt_NATIONAL_TEAM": "National team",
+  "gs.morePages": "See more pages"
 }

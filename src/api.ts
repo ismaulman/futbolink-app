@@ -545,6 +545,8 @@ export type SearchUser = {
   league: string;
   agencyName: string;
   verified: boolean;
+  clubLogo: string | null; // escudo del club actual (si su página tiene logo)
+  hasClub: boolean; // false = "sin club" (ninguna trayectoria vigente)
   raw: any;
 };
 
@@ -558,7 +560,21 @@ const ageOf = (u: any): number | null => {
 export function searchUserFrom(u: any): SearchUser {
   const p = String(u.puesto ?? "").toLowerCase();
   const isPlayer = u.role === "PLAYER" && (p === "" || p === "jugador");
-  const current = Array.isArray(u.trayectorias) ? u.trayectorias.find((t: any) => !t.fechaFinalizacion) ?? u.trayectorias[0] : null;
+  // Club actual como la web: la trayectoria vigente (sin fin, o que termina este mes o después) más reciente.
+  const trs: any[] = (Array.isArray(u.trayectorias) ? u.trayectorias : [])
+    .map((x: any) => {
+      try {
+        return typeof x === "string" ? JSON.parse(x) : x;
+      } catch {
+        return null;
+      }
+    })
+    .filter((x: any) => x && x.club);
+  const monthStart = new Date(new Date().getFullYear(), new Date().getMonth(), 1).getTime();
+  const current =
+    trs
+      .filter((x) => !x.fechaFinalizacion || new Date(x.fechaFinalizacion).getTime() >= monthStart)
+      .sort((a, b) => (b.fechaInicio ? new Date(b.fechaInicio).getTime() : 0) - (a.fechaInicio ? new Date(a.fechaInicio).getTime() : 0))[0] ?? null;
   return {
     id: u.id,
     name: u.role === "RECRUITER" && u.nameAgency ? u.nameAgency : [u.name, u.lastname].filter(Boolean).join(" "),
@@ -576,6 +592,8 @@ export function searchUserFrom(u: any): SearchUser {
     league: u.currentLeagueName ?? current?.liga ?? "",
     agencyName: u.nameAgency ?? "",
     verified: !!u.trajectoryVerifiedAt,
+    clubLogo: current ? current.clubPageLogo || current.clubLogo || current.clubLogoUrl || current.logo || null : null,
+    hasClub: !!current,
     raw: u,
   };
 }
@@ -2995,4 +3013,23 @@ export async function fetchReputation(seeker: boolean): Promise<Reputation | nul
 }
 export async function setRecruitScope(scope: "CLUB" | "MULTI") {
   await request("PUT", "/market/recruit-scope", { scope });
+}
+
+// Agentes y agencias para pedir representación (como la web: cuentas de agentes y páginas de agencias).
+export type AgentResult = { id: string; name: string; imgUrl: string | null; source: "user" | "page"; country: string; slug?: string };
+export async function searchAgents(q: string, page = 1, limit = 24): Promise<{ items: AgentResult[]; total: number }> {
+  const qs = `q=${encodeURIComponent(q.trim())}&page=${page}&limit=${limit}`;
+  const r = await request<any>("GET", `/user/search-agents?${qs}`);
+  const list: any[] = Array.isArray(r?.data) ? r.data : Array.isArray(r) ? r : [];
+  return {
+    items: list.map((a) => ({
+      id: String(a.id),
+      name: a.source === "page" ? a.nameAgency || a.name : a.nameAgency || [a.name, a.lastname].filter(Boolean).join(" "),
+      imgUrl: a.imgUrl ?? null,
+      source: a.source === "page" ? "page" : "user",
+      country: a.country || a.nationality || "",
+      slug: a.pageSlug,
+    })),
+    total: Number(r?.total) || list.length,
+  };
 }
