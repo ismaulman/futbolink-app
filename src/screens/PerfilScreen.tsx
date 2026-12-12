@@ -23,6 +23,7 @@ type Props = {
   profile: Profile;
   appliedCount: number;
   monthVisits?: number | null; // cuenta real: visitas al perfil de los últimos 30 días
+  ownStats?: { visits: number; interested: number; saved: number } | null;
   onEdit: () => void;
   onSettings: () => void;
   verified?: boolean;
@@ -58,7 +59,7 @@ function InfoRow({ label, value }: { label: string; value: string }) {
 
 // Perfil estilo Instagram/LinkedIn: avatar + números arriba, datos en listas
 // planas con divisores finos, sin cajas ni negritas pesadas.
-export default function PerfilScreen({ user, profile, appliedCount, onEdit, onSettings, verified, onVerify, onOpenPages, onOpenCV, onOpenRepresentation, extraTools = [], ownView, onChangePhoto, onOpenCurrentClub, shareId, monthVisits }: Props) {
+export default function PerfilScreen({ user, profile, appliedCount, onEdit, onSettings, verified, onVerify, onOpenPages, onOpenCV, onOpenRepresentation, extraTools = [], ownView, onChangePhoto, onOpenCurrentClub, shareId, monthVisits, ownStats }: Props) {
   const { t } = useTranslation();
   const tiles = (
     [
@@ -67,15 +68,14 @@ export default function PerfilScreen({ user, profile, appliedCount, onEdit, onSe
       onOpenPages && { key: "pages", icon: "business-outline", title: t("org.myPagesTitle"), onPress: onOpenPages },
       ...extraTools.map((x) => ({ key: x.key, icon: x.icon, title: x.title, onPress: x.onPress })),
     ].filter(Boolean) as { key: string; icon: keyof typeof Ionicons.glyphMap; title: string; onPress: () => void }[]
-  ).map((tile) => (
-    <PressableScale key={tile.key} onPress={tile.onPress} scaleTo={0.96} style={styles.tile}>
-      <View style={styles.tileIcon}>
-        <Ionicons name={tile.icon} size={20} color={COLORS.primaryDark} />
-      </View>
-      <Text style={styles.tileText} numberOfLines={2}>
+  ).map((tile, i) => (
+    <Pressable key={tile.key} onPress={tile.onPress} style={({ pressed }) => [styles.tile, i > 0 && styles.tileDivider, pressed && styles.pressed]}>
+      <Ionicons name={tile.icon} size={21} color={COLORS.ink} />
+      <Text style={styles.tileText} numberOfLines={1}>
         {tile.title}
       </Text>
-    </PressableScale>
+      <Ionicons name="chevron-forward" size={17} color={COLORS.subtle} />
+    </Pressable>
   ));
 
   if ((user.role === "player" || user.role === "staff") && ownView) {
@@ -99,6 +99,7 @@ export default function PerfilScreen({ user, profile, appliedCount, onEdit, onSe
         onBack={() => {}}
         onChangePhoto={onChangePhoto}
         onOpenCurrentClub={onOpenCurrentClub}
+        ownStats={ownStats}
         ownBlock={
           <View style={styles.ownBlock}>
             <Pressable onPress={onEdit} style={styles.progressCard}>
@@ -110,7 +111,7 @@ export default function PerfilScreen({ user, profile, appliedCount, onEdit, onSe
                 <View style={[styles.progressFill, { width: `${percent}%` }]} />
               </View>
             </Pressable>
-            <View style={styles.actions}>
+            <View style={[styles.actions, { paddingHorizontal: 0, marginTop: 12 }]}>
               <Pressable onPress={onEdit} style={({ pressed }) => [styles.actionButton, pressed && styles.pressed]}>
                 <Text style={styles.actionText}>{t("profile.edit")}</Text>
               </Pressable>
@@ -340,20 +341,10 @@ const styles = StyleSheet.create({
     gap: 20,
   },
   avatarWrap: { width: 88, height: 88 },
-  tiles: { flexDirection: "row", flexWrap: "wrap", gap: 10, marginTop: 16 },
-  tile: {
-    width: "48%",
-    flexGrow: 1,
-    minHeight: 92,
-    padding: 14,
-    borderRadius: RADIUS.md,
-    backgroundColor: COLORS.white,
-    borderWidth: 1,
-    borderColor: COLORS.border,
-    justifyContent: "space-between",
-  },
-  tileIcon: { width: 36, height: 36, borderRadius: 11, backgroundColor: COLORS.primarySoft, alignItems: "center", justifyContent: "center" },
-  tileText: { fontSize: 14, fontWeight: "600", color: COLORS.ink, marginTop: 10 },
+  tiles: { marginTop: 12, borderRadius: RADIUS.md, borderWidth: 1, borderColor: COLORS.border, backgroundColor: COLORS.white, overflow: "hidden" },
+  tile: { flexDirection: "row", alignItems: "center", gap: 12, paddingHorizontal: 14, height: 52 },
+  tileDivider: { borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: COLORS.border },
+  tileText: { flex: 1, fontSize: 15, fontWeight: "600", color: COLORS.ink },
   facts: { flexDirection: "row", flexWrap: "wrap", gap: 8, marginTop: 18 },
   fact: {
     flexDirection: "row",
@@ -409,15 +400,17 @@ const styles = StyleSheet.create({
   },
   actionButton: {
     flex: 1,
-    height: 36,
+    height: 40,
     flexDirection: "row",
     alignItems: "center",
     justifyContent: "center",
     gap: 6,
-    borderRadius: RADIUS.sm,
-    backgroundColor: COLORS.divider,
+    borderRadius: RADIUS.pill,
+    borderWidth: 1.5,
+    borderColor: COLORS.border,
+    backgroundColor: COLORS.white,
   },
-  actionText: { fontSize: 13, fontWeight: "500", color: COLORS.ink },
+  actionText: { fontSize: 14, fontWeight: "700", color: COLORS.ink },
   pressed: { opacity: 0.7 },
   sectionTitle: {
     fontSize: 16,

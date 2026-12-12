@@ -4911,5 +4911,14 @@
   "pp2.start3": "En 3 meses",
   "pp2.canNegotiate": "Les interesás: podés negociar directo con el club",
   "pp2.sentAlready": "Propuesta enviada",
-  "pp2.step": "Paso {{n}} de 4"
+  "pp2.step": "Paso {{n}} de 4",
+  "video.openYoutube": "Abrir en YouTube",
+  "pp.statVisits": "Visitas",
+  "pp.statInterest": "Me interesa",
+  "pp.statSaved": "Guardados",
+  "pp.videos_one": "{{count}} video",
+  "pp.videos_other": "{{count}} videos",
+  "pp.photos_one": "{{count}} foto",
+  "pp.photos_other": "{{count}} fotos",
+  "pp.noClubShort": "Sin club"
 }

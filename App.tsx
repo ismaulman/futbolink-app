@@ -127,6 +127,9 @@ import PerfilScreen from "./src/screens/PerfilScreen";
 import SettingsScreen from "./src/screens/SettingsScreen";
 import { COLORS } from "./src/theme";
 
+// Modo demo: números de ejemplo para ver cómo queda el perfil.
+const DEMO_OWN_STATS = { visits: 1284, interested: 38, saved: 21 };
+
 export default function App() {
   const [fontsLoaded] = useFonts({
     Inter_400Regular,
@@ -197,6 +200,16 @@ export default function App() {
   const [threads, setThreads] = useState<Thread[]>(MOCK_THREADS);
   // Tu mes (cuenta real): visitas o candidatos de los últimos 30 días, para el Inicio y el perfil.
   const [monthReview, setMonthReview] = useState<api.ReviewData | null>(null);
+  // Tu perfil: totales de visitas, "me interesa" y guardados (se actualizan al entrar a Perfil).
+  const [ownStats, setOwnStats] = useState<api.Engagement | null>(null);
+  useEffect(() => {
+    if (!session?.userId || tab !== "perfil") return;
+    let alive = true;
+    api.fetchEngagement(session.userId).then((e) => alive && setOwnStats(e));
+    return () => {
+      alive = false;
+    };
+  }, [session?.userId, tab]);
   // Conversaciones de usuarios bloqueados: no se muestran ni cuentan como no leídas.
   const [blockTick, setBlockTick] = useState(0);
   useEffect(() => onBlockedChange(() => setBlockTick((n) => n + 1)), []);
@@ -229,6 +242,16 @@ export default function App() {
   // Admin: editar la trayectoria del jugador que está mirando.
   const [adminCareerFor, setAdminCareerFor] = useState<{ id: string; name: string; imgUrl?: string | null } | null>(null);
   const [selectedClub, setSelectedClub] = useState<Club | null>(null);
+  // Si el club se abrió desde el perfil de otra persona, al volver se vuelve a ese perfil.
+  const playerBeforeClub = useRef<Player | null>(null);
+  const openClubFromPlayer = (name: string) => {
+    findClubByName(name).then((c) => {
+      if (!c) return;
+      playerBeforeClub.current = selectedPlayer;
+      setSelectedPlayer(null);
+      setSelectedClub(c);
+    });
+  };
   const endCelebrate = useCallback(() => setCelebrate(null), []);
 
   const apply = (offerId: string) => {
@@ -728,6 +751,7 @@ export default function App() {
     setMyOffers(INITIAL_MY_OFFERS);
     setFolders(INITIAL_FOLDERS);
     setMonthReview(null);
+    setOwnStats(null);
     setActiveOfferId(null);
     setSavedIds([]);
     setServerAlerts(null);
@@ -1104,6 +1128,7 @@ export default function App() {
       <PlayerProfileScreen
         player={selectedPlayer}
         isOwn={selectedPlayer.id === "me"}
+        onOpenCurrentClub={openClubFromPlayer}
         view={
           selectedPlayer.id === "me"
             ? viewOfProfile(user, profile, verification === "verified", t("career.present"))
@@ -1250,7 +1275,15 @@ export default function App() {
           setSelectedLeague(l);
         }}
         onOpenClub={setSelectedClub}
-        onBack={() => (selectedClub ? setSelectedClub(null) : setSelectedLeague(null))}
+        onBack={() => {
+          if (selectedClub) {
+            setSelectedClub(null);
+            if (playerBeforeClub.current) {
+              setSelectedPlayer(playerBeforeClub.current);
+              playerBeforeClub.current = null;
+            }
+          } else setSelectedLeague(null);
+        }}
       />
     );
   } else if (adminMode && overlay !== "publish") {
@@ -2088,6 +2121,7 @@ export default function App() {
       <PerfilScreen
         shareId={session?.userId}
         monthVisits={monthReview?.player?.visits ?? null}
+        ownStats={session ? ownStats : DEMO_OWN_STATS}
         ownView={
           user.role === "player" || (user.role === "staff" && !canRecruit)
             ? {
@@ -2115,7 +2149,6 @@ export default function App() {
         onOpenCV={user.role === "player" ? () => setOverlay("cv") : undefined}
         onOpenRepresentation={user.role === "player" || (user.role === "staff" && !canRecruit) ? openRepresentation : undefined}
         extraTools={[
-          { key: "review", icon: "stats-chart-outline", title: t("review.open"), meta: t("review.openDesc"), onPress: () => setOverlay("review") },
           { key: "invite", icon: "gift-outline", title: t("invite.open"), meta: t("invite.openDesc"), onPress: () => setOverlay("invite") },
         ]}
       />

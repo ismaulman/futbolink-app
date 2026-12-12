@@ -2948,3 +2948,15 @@ export async function sendPlayerProposal(body: {
 }) {
   await request("POST", "/messages/player-proposals", body);
 }
+
+// Totales del perfil (como la web): visitas, "me interesa" y guardados.
+export type Engagement = { visits: number; interested: number; saved: number };
+export async function fetchEngagement(userId: string): Promise<Engagement | null> {
+  try {
+    const r = await request<any>("GET", `/user/${encodeURIComponent(userId)}/engagement`);
+    if (!r || typeof r !== "object" || Array.isArray(r)) return null;
+    return { visits: Number(r.visits?.total ?? r.visits ?? 0) || 0, interested: Number(r.interested ?? 0) || 0, saved: Number(r.saved ?? 0) || 0 };
+  } catch {
+    return null;
+  }
+}
