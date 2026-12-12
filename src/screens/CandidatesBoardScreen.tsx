@@ -1,5 +1,6 @@
 import { Ionicons } from "@expo/vector-icons";
 import { useCallback, useEffect, useRef, useState } from "react";
+import VerifiedBadge from "../components/VerifiedBadge";
 import {
   ActivityIndicator,
   Alert,
@@ -303,7 +304,7 @@ export default function CandidatesBoardScreen({ onOpenUserId, onSearchPlayers, o
                       <Text style={styles.name} numberOfLines={1}>
                         {c.name}
                       </Text>
-                      {c.verified && <Ionicons name="checkmark-circle" size={14} color={COLORS.primary} />}
+                      {c.verified && <VerifiedBadge size={15} />}
                       {c.euPassport && (
                         <Text style={styles.eu} accessibilityLabel={cb("euPassportTitle")}>
                           {cb("euBadge")}

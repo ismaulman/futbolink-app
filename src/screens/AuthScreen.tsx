@@ -85,7 +85,7 @@ function FloatingPhoto({ source, delay, style }: { source: any; delay: number; s
 
 function Chip({ icon, text, style, delay }: { icon: keyof typeof Ionicons.glyphMap; text: string; style: object; delay: number }) {
   return (
-    <Animated.View entering={FadeInDown.delay(delay).springify().damping(16)} style={[styles.chip, style]}>
+    <Animated.View entering={FadeInDown.delay(delay).duration(240)} style={[styles.chip, style]}>
       <View style={styles.chipIcon}>
         <Ionicons name={icon} size={12} color={COLORS.white} />
       </View>
@@ -98,7 +98,7 @@ function Chip({ icon, text, style, delay }: { icon: keyof typeof Ionicons.glyphM
 function SignedChip({ item, style, delay }: { item: (typeof WELCOME_SIGNINGS)[number]; style: object; delay: number }) {
   const { t } = useTranslation();
   return (
-    <Animated.View entering={FadeInDown.delay(delay).springify().damping(16)} style={[styles.signed, style]}>
+    <Animated.View entering={FadeInDown.delay(delay).duration(240)} style={[styles.signed, style]}>
       <View style={styles.signedLogo}>
         <Image source={{ uri: item.logo }} style={styles.signedLogoImg} resizeMode="contain" />
       </View>

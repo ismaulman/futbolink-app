@@ -107,7 +107,7 @@ export default function HelpScreen({ onBack }: Props) {
 }
 
 const styles = StyleSheet.create({
-  screen: { flex: 1, backgroundColor: COLORS.surface },
+  screen: { flex: 1, backgroundColor: COLORS.background },
   content: { paddingBottom: 32 },
   search: {
     flexDirection: "row",

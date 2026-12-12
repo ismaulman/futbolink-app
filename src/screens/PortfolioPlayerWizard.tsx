@@ -137,7 +137,7 @@ export default function PortfolioPlayerWizard({ agencyId, agencyEmail, player, o
   if (done) {
     return (
       <View style={[styles.screen, styles.doneWrap]}>
-        <Animated.View entering={ZoomIn.springify()} style={styles.doneIcon}>
+        <Animated.View entering={ZoomIn.duration(240)} style={styles.doneIcon}>
           <Ionicons name="checkmark" size={42} color={COLORS.white} />
         </Animated.View>
         <Animated.Text entering={FadeInDown.delay(150)} style={styles.doneTitle}>

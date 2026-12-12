@@ -8,7 +8,7 @@ import { useTranslation } from "react-i18next";
 import * as api from "../api";
 import Avatar from "../components/Avatar";
 import Text from "../components/AppText";
-import Crest from "../components/Crest";
+import Crest, { NoClubCrest } from "../components/Crest";
 import Flag from "../components/Flag";
 import { tc } from "../i18n";
 import { COLORS, FONT, RADIUS, SHADOW } from "../theme";
@@ -55,7 +55,7 @@ function Like({ s, onChange }: { s: api.LiveSigning; onChange: (patch: Partial<a
         const next = !s.liked;
         if (next) {
           haptic.success();
-          scale.value = withSequence(withTiming(1.35, { duration: 110 }), withSpring(1, { damping: 6, stiffness: 260 }));
+          scale.value = withSequence(withTiming(1.12, { duration: 120 }), withTiming(1, { duration: 160 }));
         } else haptic.tap();
         onChange({ liked: next, likesCount: Math.max(0, (s.likesCount ?? 0) + (next ? 1 : -1)) });
         try {
@@ -82,7 +82,7 @@ function Move({ s, big }: { s: api.LiveSigning; big?: boolean }) {
   const size = big ? 52 : 38;
   const Side = ({ name, logo, league, leagueLogo, country }: { name?: string | null; logo?: string | null; league?: string | null; leagueLogo?: string | null; country?: string | null }) => (
     <View style={styles.side}>
-      {name ? <Crest name={name} logo={logo} size={size} /> : <View style={[styles.noClub, { width: size, height: size, borderRadius: size / 2 }]}><Ionicons name="remove" size={18} color={COLORS.subtle} /></View>}
+      {name ? <Crest name={name} logo={logo} size={size} /> : <NoClubCrest size={size} />}
       <Text style={[styles.sideName, big && { fontSize: 15 }]} numberOfLines={2}>
         {name || f("noClub")}
       </Text>
@@ -487,7 +487,7 @@ export default function FichajesScreen({ onOpenPlayer }: { onOpenPlayer?: (id: s
       {/* elegir país / liga / posición */}
       <Modal visible={!!picker} transparent animationType="fade" onRequestClose={() => setPicker(null)}>
         <Pressable style={styles.backdrop} onPress={() => setPicker(null)}>
-          <Animated.View entering={SlideInDown.springify().damping(18)} style={[styles.sheet, { paddingBottom: Math.max(insets.bottom, 16) }]}>
+          <Animated.View entering={SlideInDown.duration(240)} style={[styles.sheet, { paddingBottom: Math.max(insets.bottom, 16) }]}>
             <View style={styles.grab} />
             <Text style={styles.sheetTitle}>{picker ? f(picker) : ""}</Text>
             <ScrollView style={{ maxHeight: 440 }}>
@@ -510,7 +510,7 @@ export default function FichajesScreen({ onOpenPlayer }: { onOpenPlayer?: (id: s
       <Modal visible={!!open} transparent animationType="fade" onRequestClose={() => setOpen(null)}>
         <Pressable style={styles.backdrop} onPress={() => setOpen(null)}>
           {open && (
-            <Animated.View entering={SlideInDown.springify().damping(18)} style={[styles.sheet, { paddingBottom: Math.max(insets.bottom, 16) }]}>
+            <Animated.View entering={SlideInDown.duration(240)} style={[styles.sheet, { paddingBottom: Math.max(insets.bottom, 16) }]}>
               <Pressable>
                 <View style={styles.grab} />
                 <View style={[styles.rowC, { justifyContent: "space-between", marginBottom: 14 }]}>

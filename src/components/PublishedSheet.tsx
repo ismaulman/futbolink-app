@@ -39,8 +39,8 @@ export default function PublishedSheet({
   return (
     <Modal visible transparent animationType="fade" onRequestClose={onClose}>
       <View style={styles.backdrop}>
-        <Animated.View entering={FadeInDown.springify().damping(16)} style={[styles.card, { marginBottom: Math.max(insets.bottom, 16) }]}>
-          <Animated.View entering={ZoomIn.delay(120).springify()} style={[styles.icon, info.inReview && { backgroundColor: "#F59E0B" }]}>
+        <Animated.View entering={FadeInDown.duration(240)} style={[styles.card, { marginBottom: Math.max(insets.bottom, 16) }]}>
+          <Animated.View entering={ZoomIn.delay(120).duration(240)} style={[styles.icon, info.inReview && { backgroundColor: "#F59E0B" }]}>
             <Ionicons name={info.inReview ? "time" : "checkmark"} size={34} color={COLORS.white} />
           </Animated.View>
           <Text style={styles.kicker}>{t("publish.pubKicker")}</Text>

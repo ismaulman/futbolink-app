@@ -390,7 +390,7 @@ const styles = StyleSheet.create({
   oppText: { fontSize: 11, fontWeight: "800", color: COLORS.primaryDark },
   flex: { flex: 1, minWidth: 0 },
   pressed: { opacity: 0.85 },
-  screen: { flex: 1, backgroundColor: COLORS.surface },
+  screen: { flex: 1, backgroundColor: COLORS.background },
   topBar: { flexDirection: "row", alignItems: "center", justifyContent: "space-between", paddingHorizontal: 12, height: 50 },
   back: { width: 40, height: 40, alignItems: "center", justifyContent: "center" },
   translate: { flexDirection: "row", alignItems: "center", gap: 6, height: 34, paddingHorizontal: 12, borderRadius: RADIUS.pill, borderWidth: 1, borderColor: COLORS.primaryBorder, backgroundColor: COLORS.white },

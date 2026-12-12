@@ -94,7 +94,7 @@ export default function SuccessCasesScreen({ onBack }: Props) {
 }
 
 const styles = StyleSheet.create({
-  screen: { flex: 1, backgroundColor: COLORS.surface },
+  screen: { flex: 1, backgroundColor: COLORS.background },
   list: { padding: 16, paddingBottom: 32 },
   title: { fontSize: 20, fontWeight: "500", color: COLORS.ink },
   subtitle: { fontSize: 14, color: COLORS.muted, marginTop: 6, marginBottom: 16, lineHeight: 20 },

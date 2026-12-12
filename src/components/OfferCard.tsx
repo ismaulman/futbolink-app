@@ -53,8 +53,8 @@ export function SaveButton({ saved, onPress, size = 24 }: { saved: boolean; onPr
     <Pressable
       onPress={() => {
         scale.value = saved
-          ? withSequence(withTiming(0.85, { duration: 90 }), withSpring(1))
-          : withSequence(withSpring(1.3, { damping: 6, stiffness: 420 }), withSpring(1));
+          ? withSequence(withTiming(0.9, { duration: 90 }), withTiming(1, { duration: 140 }))
+          : withSequence(withTiming(1.15, { duration: 120 }), withTiming(1, { duration: 160 }));
         haptic.select();
         onPress();
       }}
@@ -72,6 +72,31 @@ export function SaveButton({ saved, onPress, size = 24 }: { saved: boolean; onPr
 
 // Tarjeta de oferta como la del Mercado de la web: logo, título (con sello si es
 // destacada), país con bandera, lugar · categoría · salario, guardar y aplicar.
+// Logo de la búsqueda (o sus iniciales). Nunca se muestra quién la publicó.
+export function OfferLogo({ offer, size = 56 }: { offer: Pick<Offer, "logo" | "title">; size?: number }) {
+  const [broken, setBroken] = useState(false);
+  const initials = offer.title
+    .replace(/[^\p{L}\s]/gu, "")
+    .split(/\s+/)
+    .filter(Boolean)
+    .slice(0, 2)
+    .map((w) => w[0])
+    .join("")
+    .toUpperCase();
+  if (offer.logo && !broken) {
+    return (
+      <View style={{ width: size, height: size, borderRadius: size * 0.22, overflow: "hidden", backgroundColor: COLORS.white, borderWidth: StyleSheet.hairlineWidth, borderColor: COLORS.border, alignItems: "center", justifyContent: "center" }}>
+        <Image source={{ uri: offer.logo }} style={{ width: size * 0.86, height: size * 0.86 }} resizeMode="contain" onError={() => setBroken(true)} />
+      </View>
+    );
+  }
+  return (
+    <View style={{ width: size, height: size, borderRadius: size * 0.22, backgroundColor: COLORS.primarySoft, alignItems: "center", justifyContent: "center" }}>
+      <Text style={{ fontSize: size * 0.3, fontWeight: "800", color: COLORS.primaryDark }}>{initials || "F"}</Text>
+    </View>
+  );
+}
+
 export default function OfferCard({ offer, applied, onOpen, onApply, saved, onToggleSave }: Props) {
   const { t } = useTranslation();
   const [broken, setBroken] = useState(false);

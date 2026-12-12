@@ -69,7 +69,7 @@ export default function ScheduleSheet({ visible, title, busy, error, onClose, on
     <Modal visible={visible} transparent animationType="none" onRequestClose={onClose}>
       <Animated.View entering={FadeIn.duration(150)} style={styles.backdrop}>
         <Pressable style={StyleSheet.absoluteFill} onPress={() => !busy && onClose()} />
-        <Animated.View entering={SlideInDown.springify().damping(18)} style={[styles.sheet, { paddingBottom: Math.max(insets.bottom, 16) }]}>
+        <Animated.View entering={SlideInDown.duration(240)} style={[styles.sheet, { paddingBottom: Math.max(insets.bottom, 16) }]}>
           <View style={styles.grab} />
           <Text style={styles.title}>{a("scheduleTitle")}</Text>
           <Text style={styles.sub} numberOfLines={2}>

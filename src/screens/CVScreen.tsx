@@ -1,5 +1,6 @@
 import { Ionicons } from "@expo/vector-icons";
 import { useState } from "react";
+import VerifiedBadge from "../components/VerifiedBadge";
 import { Pressable, ScrollView, Share, StyleSheet, View } from "react-native";
 import { useTranslation } from "react-i18next";
 import Text from "../components/AppText";
@@ -93,7 +94,7 @@ export default function CVScreen({ user, profile, verified, onBack }: Props) {
             <View style={styles.headBody}>
               <View style={styles.nameRow}>
                 <Text style={styles.name}>{user.name}</Text>
-                {verified && <Ionicons name="checkmark-circle" size={16} color={COLORS.primary} />}
+                {verified && <VerifiedBadge size={17} />}
               </View>
               <Text style={styles.role}>{isPlayer && profile.position ? C(profile.position) : roleLabel}</Text>
               {verified && <Text style={styles.verified}>{L("cv.verifiedBy")}</Text>}
@@ -173,7 +174,7 @@ export default function CVScreen({ user, profile, verified, onBack }: Props) {
 }
 
 const styles = StyleSheet.create({
-  screen: { flex: 1, backgroundColor: COLORS.surface },
+  screen: { flex: 1, backgroundColor: COLORS.background },
   content: { padding: 16, paddingBottom: 32 },
   shareBtn: { flexDirection: "row", alignItems: "center", gap: 4 },
   shareText: { fontSize: 14, fontWeight: "500", color: COLORS.primaryDark },

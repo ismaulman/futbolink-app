@@ -203,7 +203,7 @@ export default function RepresentationScreen({ plan, requests, agentId, onReques
 }
 
 const styles = StyleSheet.create({
-  screen: { flex: 1, backgroundColor: COLORS.surface },
+  screen: { flex: 1, backgroundColor: COLORS.background },
   content: { padding: 16, paddingBottom: 40 },
   intro: { fontSize: 14, color: COLORS.muted, lineHeight: 20 },
   section: { fontSize: 15, fontWeight: "500", color: COLORS.ink, marginTop: 22, marginBottom: 10 },

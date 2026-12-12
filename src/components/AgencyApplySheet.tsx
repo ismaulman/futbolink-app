@@ -112,7 +112,7 @@ export default function AgencyApplySheet({
 
         {done ? (
           <Animated.View entering={FadeIn} style={styles.success}>
-            <Animated.View entering={ZoomIn.springify()} style={styles.successIcon}>
+            <Animated.View entering={ZoomIn.duration(240)} style={styles.successIcon}>
               <Ionicons name="checkmark" size={36} color={COLORS.white} />
             </Animated.View>
             <Text style={styles.kicker}>{ao("successKicker")}</Text>

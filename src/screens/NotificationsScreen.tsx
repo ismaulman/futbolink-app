@@ -1,6 +1,6 @@
 import { Ionicons } from "@expo/vector-icons";
 import { ComponentProps, useEffect, useState } from "react";
-import Crest from "../components/Crest";
+import { OfferLogo } from "../components/OfferCard";
 import { ActivityIndicator, Alert, Image, Modal, Pressable, ScrollView, StyleSheet, View } from "react-native";
 import * as api from "../api";
 import { tc } from "../i18n";
@@ -35,6 +35,11 @@ const NOTIF_TINT: Partial<Record<string, string>> = {
 
 // Avisos que hablan de una persona (quien se postuló, un jugador disponible, quien te pidió
 // representación…): va la foto de esa persona, no el logo de la oferta.
+const VIS = 48; // tamaño de la foto / logo del aviso
+
+// Avisos sobre una búsqueda: nunca se muestra quién la publicó, solo su logo y su título.
+const OFFER_TYPES = new Set(["APPLICATION_IN_REVIEW", "APPLICATION_PROFILE_VIEWED", "APPLICATION_INTEREST", "JOB_MATCH", "APPLICATION_SENT", "APPLICATION_SHORTLISTED", "JOB_UPDATED", "OFFER_APPROVED"]);
+
 const PERSON_TYPES = new Set(["APPLICATION_RECEIVED", "TALENT_MATCH", "PLAYER_AVAILABLE", "PROFILE_VIEW", "REPRESENTATION_REQUEST", "PROPOSAL_RECEIVED", "PROPOSAL_REMINDER"]);
 
 function JobLogo({ jobId, src, title }: { jobId?: string; src?: string; title: string }) {
@@ -49,7 +54,13 @@ function JobLogo({ jobId, src, title }: { jobId?: string; src?: string; title: s
     };
   }, [jobId, src]);
   if (uri && !broken) return <Image source={{ uri }} style={styles.jobImg} resizeMode="cover" onError={() => setBroken(true)} />;
-  return <Crest name={title || "?"} size={40} />;
+  if (!title)
+    return (
+      <View style={[styles.iconBubble, styles.brandBubble]}>
+        <Image source={require("../../assets/futbolink-logo.png")} style={styles.brandLogo} resizeMode="contain" />
+      </View>
+    );
+  return <OfferLogo offer={{ title, logo: null }} size={VIS} />;
 }
 
 // Imagen del aviso: foto de la persona en los avisos sobre alguien (al reclutador le llega la foto
@@ -59,11 +70,12 @@ function NotificationVisual({ item }: { item: AppNotification }) {
   const m = item.meta ?? {};
   const type = item.type as string;
   const fromFutbolink = !!item.source?.isFutbolink;
+  if (OFFER_TYPES.has(type)) return <JobLogo jobId={m.jobId} src={m.jobImgUrl} title={m.jobTitle || item.offer || ""} />;
   const personPhoto: string | undefined = m.playerImgUrl || m.agentImgUrl || (!fromFutbolink ? item.source?.imgUrl ?? undefined : undefined);
   const personName: string = m.playerName || m.agentName || (!fromFutbolink ? item.source?.name : "") || "";
-  if (PERSON_TYPES.has(type) && (personPhoto || personName)) return <Avatar name={personName || "?"} uri={personPhoto} size={40} />;
+  if (PERSON_TYPES.has(type) && (personPhoto || personName)) return <Avatar name={personName || "?"} uri={personPhoto} size={VIS} />;
   if (m.jobId || m.jobImgUrl) return <JobLogo jobId={m.jobId} src={m.jobImgUrl} title={m.jobTitle || item.offer || ""} />;
-  if (personPhoto || personName) return <Avatar name={personName || "?"} uri={personPhoto} size={40} />;
+  if (personPhoto || personName) return <Avatar name={personName || "?"} uri={personPhoto} size={VIS} />;
   if (fromFutbolink || !NOTIF_ICON[item.type])
     return (
       <View style={[styles.iconBubble, styles.brandBubble]}>
@@ -71,7 +83,7 @@ function NotificationVisual({ item }: { item: AppNotification }) {
       </View>
     );
   return (
-    <View style={[styles.iconBubble, { backgroundColor: NOTIF_TINT[item.type] ?? COLORS.primarySoft }]}>
+    <View style={[styles.iconBubble, { backgroundColor: COLORS.primarySoft }]}>
       <Ionicons name={NOTIF_ICON[item.type]} size={18} color={COLORS.primaryDark} />
     </View>
   );
@@ -164,32 +176,65 @@ export function NotificationRow({
   const m = item.meta ?? {};
   const go = !!onPress && notificationTarget(item);
   const repPending = (item.type as string) === "REPRESENTATION_REQUEST" && !!m.requestId && !item.read && !!onRepDone;
+  const { head, detail } = noticeText(t, item);
   const body = (
     <>
       <NotificationVisual item={item} />
       <View style={styles.body}>
-        {!!m.title && <Text style={styles.title}>{m.title}</Text>}
-        <Text style={styles.text}>{item.message ?? t(`notif.${item.type}`, { who: item.who ?? "", offer: item.offer ?? "" })}</Text>
-        {!!m.jobTitle && !String(item.message ?? "").includes(m.jobTitle) && (
-          <Text style={styles.extra} numberOfLines={1}>
-            {m.jobTitle}
+        <View style={styles.headRow}>
+          <Text style={[styles.head, !item.read && styles.headUnread]} numberOfLines={1}>
+            {head}
+          </Text>
+          <Text style={styles.time}>{timeAgoShort(t, item.hoursAgo)}</Text>
+        </View>
+        {!!detail && (
+          <Text style={styles.text} numberOfLines={2}>
+            {detail}
           </Text>
         )}
         {repPending && <RepActions item={item} viewerIsPlayer={viewerIsPlayer} onDone={onRepDone!} />}
-        <View style={styles.footRow}>
-          <Text style={styles.time}>{timeAgo(t, item.hoursAgo)}</Text>
-          {go && <Text style={styles.cta}>{repPending && !viewerIsPlayer ? t("notif.seeProfile") : m.ctaLabel || t("notif.open")} ›</Text>}
-        </View>
       </View>
-      {!item.read && <View style={styles.dot} />}
+      {!item.read ? <View style={styles.dot} /> : go ? <Ionicons name="chevron-forward" size={16} color={COLORS.subtle} style={{ marginTop: 14 }} /> : <View style={{ width: 8 }} />}
     </>
   );
-  if (!onPress) return <View style={[styles.row, !item.read && styles.unread]}>{body}</View>;
+  if (!onPress) return <View style={styles.row}>{body}</View>;
   return (
-    <Pressable onPress={() => onPress(item)} style={({ pressed }) => [styles.row, !item.read && styles.unread, pressed && { opacity: 0.85 }]}>
+    <Pressable onPress={() => onPress(item)} style={({ pressed }) => [styles.row, pressed && { opacity: 0.6 }]}>
       {body}
     </Pressable>
   );
+}
+
+// Texto del aviso en dos partes: lo importante corto y en negrita, el resto en normal.
+// En los avisos de búsquedas no se nombra a quien publicó.
+function noticeText(t: (k: string, o?: any) => string, item: AppNotification): { head: string; detail: string } {
+  const m = item.meta ?? {};
+  const type = item.type as string;
+  const offer = String(m.jobTitle || item.offer || "").trim();
+  const who = String(item.who || m.playerName || m.agentName || item.source?.name || "").trim();
+  if (m.title) return { head: String(m.title), detail: clean(item.message || offer) };
+  const hk = `notif.h.${type}`;
+  const head = t(hk, { who });
+  if (head !== hk && head.trim()) {
+    if (OFFER_TYPES.has(type)) return { head, detail: offer || clean(item.message) };
+    const dk = `notif.d.${type}`;
+    const d = t(dk, { who, offer });
+    return { head, detail: d !== dk ? d : clean(item.message) };
+  }
+  // Aviso de la web de un tipo sin texto propio: se muestra el mensaje del servidor.
+  const msg = clean(item.message) || t(`notif.${type}`, { who, offer });
+  return { head: msg, detail: "" };
+}
+
+const clean = (s?: string | null) => String(s ?? "").replace(/\s+/g, " ").trim();
+
+// "2 h", "3 d", "1 sem": corto, para que no ocupe lugar.
+function timeAgoShort(t: (k: string, o?: any) => string, hours: number) {
+  if (hours < 1) return t("notif.ago.now");
+  if (hours < 24) return t("notif.ago.h", { n: Math.round(hours) });
+  const d = Math.floor(hours / 24);
+  if (d < 7) return t("notif.ago.d", { n: d });
+  return t("notif.ago.w", { n: Math.floor(d / 7) });
 }
 
 type Props = {
@@ -240,25 +285,26 @@ const styles = StyleSheet.create({
   sheet: { backgroundColor: COLORS.white, borderTopLeftRadius: 20, borderTopRightRadius: 20, padding: 20, paddingBottom: 34 },
   sheetTitle: { fontSize: 18, fontWeight: "800", color: COLORS.ink, marginBottom: 4 },
   reason: { paddingVertical: 13, borderBottomWidth: StyleSheet.hairlineWidth, borderBottomColor: COLORS.border },
-  iconBubble: { width: 40, height: 40, borderRadius: 20, alignItems: "center", justifyContent: "center" },
+  iconBubble: { width: VIS, height: VIS, borderRadius: VIS / 2, alignItems: "center", justifyContent: "center" },
   brandBubble: { backgroundColor: COLORS.white, borderWidth: StyleSheet.hairlineWidth, borderColor: COLORS.border },
-  brandLogo: { width: 22, height: 24 },
+  brandLogo: { width: 26, height: 28 },
   screen: { flex: 1, backgroundColor: COLORS.background },
   content: { paddingHorizontal: 16, paddingBottom: 32 },
   row: {
     flexDirection: "row",
     alignItems: "flex-start",
     gap: 12,
-    paddingVertical: 14,
-    borderBottomWidth: 1,
-    borderBottomColor: COLORS.divider,
+    paddingVertical: 12,
   },
-  body: { flex: 1 },
-  text: { fontSize: 14, color: COLORS.ink, lineHeight: 20 },
-  time: { fontSize: 12, color: COLORS.muted, marginTop: 2 },
-  dot: { width: 8, height: 8, borderRadius: 4, backgroundColor: COLORS.primary },
+  body: { flex: 1, minHeight: VIS, justifyContent: "center" },
+  headRow: { flexDirection: "row", alignItems: "baseline", gap: 8 },
+  head: { flex: 1, fontSize: 15, fontWeight: "600", color: COLORS.ink },
+  headUnread: { fontWeight: "800" },
+  text: { fontSize: 14, color: COLORS.muted, lineHeight: 19, marginTop: 2 },
+  time: { fontSize: 12, color: COLORS.subtle },
+  dot: { width: 9, height: 9, borderRadius: 5, backgroundColor: COLORS.primary, marginTop: 18 },
   markAll: { fontSize: 13, color: COLORS.primaryDark, fontWeight: "500" },
-  jobImg: { width: 40, height: 40, borderRadius: 10, backgroundColor: COLORS.surface },
+  jobImg: { width: VIS, height: VIS, borderRadius: 12, backgroundColor: COLORS.white, borderWidth: StyleSheet.hairlineWidth, borderColor: COLORS.border },
   unread: { backgroundColor: "#F3FAF4", marginHorizontal: -16, paddingHorizontal: 16 },
   title: { fontSize: 14, fontWeight: "700", color: COLORS.ink, marginBottom: 2 },
   extra: { fontSize: 13, color: COLORS.muted, marginTop: 2 },

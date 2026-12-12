@@ -140,7 +140,7 @@ export default function OrgDetailScreen(props: Props) {
         )}
 
         <View style={[styles.head, banner ? styles.headOverCover : null]}>
-          <Animated.View entering={FadeInDown.springify().damping(15)} style={styles.logoWrap}>
+          <Animated.View entering={FadeInDown.duration(240)} style={styles.logoWrap}>
             {isLeague && league?.logo ? (
               <Crest name={league.name} logo={league.logo} size={104} />
             ) : isLeague ? (

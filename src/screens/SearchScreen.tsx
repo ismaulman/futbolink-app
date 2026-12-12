@@ -1,5 +1,6 @@
 import { Ionicons } from "@expo/vector-icons";
 import { useEffect, useMemo, useState } from "react";
+import VerifiedBadge from "../components/VerifiedBadge";
 import Flag from "../components/Flag";
 import { ActivityIndicator, Modal, Pressable, ScrollView, StyleSheet, TextInput, View } from "react-native";
 import Animated, { FadeIn, FadeInDown } from "react-native-reanimated";
@@ -289,7 +290,7 @@ export default function SearchScreen({ mode, live, userId, onOpenUser, initialTa
                     <View style={styles.flex}>
                       <View style={styles.nameRow}>
                         <Text style={styles.rowTitle} numberOfLines={1}>{u.name}</Text>
-                        {u.verified && <Ionicons name="checkmark-circle" size={15} color={COLORS.primary} />}
+                        {u.verified && <VerifiedBadge size={16} />}
                       </View>
                       <Text style={styles.rowSub} numberOfLines={1}>
                         {u.isPlayer ? [u.position && `${abbrOf(u.position)} · ${tc(u.position)}`, u.age].filter(Boolean).join(" · ") : u.puesto || u.agencyName}
@@ -316,7 +317,7 @@ export default function SearchScreen({ mode, live, userId, onOpenUser, initialTa
                           <Text style={styles.rowTitle} numberOfLines={1}>
                             {row.p.name}
                           </Text>
-                          {row.p.verified && <Ionicons name="checkmark-circle" size={15} color={COLORS.primary} />}
+                          {row.p.verified && <VerifiedBadge size={16} />}
                         </View>
                         <Text style={styles.rowSub} numberOfLines={1}>
                           {abbrOf(row.p.position)} · {tc(row.p.position)} · {row.p.age}
@@ -540,7 +541,7 @@ function ProRow({ pro, first }: { pro: Pro; first: boolean }) {
           <Text style={styles.rowTitle} numberOfLines={1}>
             {pro.name}
           </Text>
-          {pro.verified && <Ionicons name="checkmark-circle" size={15} color={COLORS.primary} />}
+          {pro.verified && <VerifiedBadge size={16} />}
         </View>
         <Text style={styles.rowSub} numberOfLines={1}>
           {t(`puesto.${pro.puesto}`)}

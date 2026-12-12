@@ -38,7 +38,7 @@ const SPRING = { damping: 18, stiffness: 220, mass: 0.8 };
 function TabIcon({ tab, active }: { tab: TabItem; active: boolean }) {
   const scale = useSharedValue(1);
   useEffect(() => {
-    if (active) scale.value = withSequence(withTiming(0.82, { duration: 90 }), withSpring(1, { damping: 9, stiffness: 300 }));
+    if (active) scale.value = withSequence(withTiming(0.92, { duration: 90 }), withTiming(1, { duration: 140 }));
   }, [active, scale]);
   const anim = useAnimatedStyle(() => ({ transform: [{ scale: scale.value }] }));
   return (

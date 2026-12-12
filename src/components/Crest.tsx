@@ -24,8 +24,17 @@ const hash = (s: string) => s.split("").reduce((a, c) => (a * 31 + c.charCodeAt(
 type Props = { name: string; size?: number; colors?: [string, string]; rounded?: boolean; logo?: string | null };
 
 // Escudo del club: hasta tener los logos reales, un escudo con sus colores e iniciales.
+// Imagen de "sin club / agente libre": la misma que usa la web (sinclub.png).
+export const NO_CLUB_IMG = require("../../assets/sinclub.png");
+export const isNoClub = (name?: string | null) => !name?.trim() || /^(sin club|sin equipo|free agent|agente libre|libre|senza squadra|svincolato|sem clube|none|-|—)$/i.test(name.trim());
+
+export function NoClubCrest({ size = 44 }: { size?: number }) {
+  return <Image source={NO_CLUB_IMG} style={{ width: size, height: size }} resizeMode="contain" />;
+}
+
 export default function Crest({ name, size = 44, colors, rounded, logo }: Props) {
   const [broken, setBroken] = useState(false);
+  if (isNoClub(name) && !logo) return <NoClubCrest size={size} />;
   // Si el club o la liga tienen logo cargado en la web, se usa ese.
   logo = logo ?? clubByName(name)?.logo ?? LEAGUES.find((l) => l.name === name)?.logo ?? null;
   if (logo && !broken) {

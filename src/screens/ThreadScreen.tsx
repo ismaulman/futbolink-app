@@ -137,7 +137,7 @@ export default function ThreadScreen({ thread, onBack, onSend, onRespond, onCoun
           </Animated.View>
         )}
         {thread.messages.map((m) => (
-          <Animated.View key={m.id} entering={FadeInDown.springify().damping(16)} layout={LinearTransition} style={[styles.bubbleRow, m.fromMe && styles.bubbleRowMe]}>
+          <Animated.View key={m.id} entering={FadeInDown.duration(240)} layout={LinearTransition} style={[styles.bubbleRow, m.fromMe && styles.bubbleRowMe]}>
             {!m.fromMe && <ThreadAvatar name={m.fromName ?? thread.withName} uri={m.fromImg ?? thread.withImg} platform={m.platform || thread.withPlatform} size={28} />}
             <View style={[styles.bubble, m.fromMe ? styles.bubbleMe : styles.bubbleOther]}>
               <Text style={styles.bubbleText}>{m.bodyKey ? t(m.bodyKey) : m.body}</Text>

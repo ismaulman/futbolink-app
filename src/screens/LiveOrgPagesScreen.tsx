@@ -475,7 +475,7 @@ function OrgWizard({ mode, page, agencyOnly, fresh, onClose, onCreated, onSaved 
   if (showFresh) {
     return (
       <View style={[styles.screen, styles.freshWrap]}>
-        <Animated.View entering={FadeInDown.springify()} style={styles.freshIcon}>
+        <Animated.View entering={FadeInDown.duration(240)} style={styles.freshIcon}>
           <Ionicons name="checkmark" size={40} color={COLORS.white} />
         </Animated.View>
         <Text style={styles.freshTitle}>{t("orgw.createdTitle")}</Text>

@@ -23,7 +23,7 @@ export default function Celebration({ data, onDone }: Props) {
   if (!data) return null;
   return (
     <Animated.View
-      entering={SlideInDown.springify().damping(20).stiffness(220)}
+      entering={SlideInDown.duration(240)}
       exiting={FadeOutDown.duration(200)}
       style={[styles.wrap, { bottom: Math.max(insets.bottom, 8) + 64 }]}
       pointerEvents="box-none"

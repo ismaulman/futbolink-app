@@ -1,5 +1,6 @@
 import { Ionicons } from "@expo/vector-icons";
 import { useMemo, useState } from "react";
+import VerifiedBadge from "../components/VerifiedBadge";
 import Flag from "../components/Flag";
 import { Image, Linking, Pressable, ScrollView, Share, StyleSheet, View } from "react-native";
 import { shareLinks } from "../deepLinks";
@@ -312,7 +313,7 @@ export default function PlayerProfileScreen({
                 <Text style={styles.name} numberOfLines={2}>
                   {v.name}
                 </Text>
-                {v.verified && <Ionicons name="checkmark-circle" size={19} color={COLORS.primary} />}
+                {v.verified && <VerifiedBadge size={20} />}
               </View>
               <View style={styles.posRow}>
                 {!!v.staffRole && (
@@ -699,7 +700,7 @@ const styles = StyleSheet.create({
   photoImg: { width: "100%", height: "100%" },
   embedTop: { flexDirection: "row", alignItems: "center", justifyContent: "space-between", paddingHorizontal: 16, height: 52, backgroundColor: COLORS.surface },
   embedTitle: { flex: 1, fontSize: 20, fontWeight: "700", color: COLORS.ink },
-  screen: { flex: 1, backgroundColor: COLORS.surface },
+  screen: { flex: 1, backgroundColor: COLORS.background },
   flex: { flex: 1, minWidth: 0 },
   mt12: { marginTop: 12 },
   pressed: { opacity: 0.85 },

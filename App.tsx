@@ -1989,7 +1989,6 @@ export default function App() {
               }
             : undefined
         }
-        onOpenReview={() => setOverlay("review")}
         onOpenNotification={openNotification}
         onRepDone={repAnswered}
       />

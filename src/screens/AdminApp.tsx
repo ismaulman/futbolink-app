@@ -240,7 +240,7 @@ export default function AdminApp({ userName, onOpenOffer, onOpenUser, onPublish,
       <View style={styles.flex}>{body}</View>
 
       {feed.banner && (
-        <Animated.View entering={FadeInDown.springify()} exiting={FadeOutUp} style={[styles.banner, { top: 8 }]}>
+        <Animated.View entering={FadeInDown.duration(240)} exiting={FadeOutUp} style={[styles.banner, { top: 8 }]}>
           <Pressable onPress={() => openFeedItem(feed.banner!)} style={styles.bannerInner}>
             <View style={[styles.feedIcon, { backgroundColor: FEED_ICON[feed.banner.kind].bg }]}>
               <Ionicons name={FEED_ICON[feed.banner.kind].icon} size={18} color={FEED_ICON[feed.banner.kind].color} />
@@ -277,7 +277,7 @@ export default function AdminApp({ userName, onOpenOffer, onOpenUser, onPublish,
       <Modal visible={plus} transparent animationType="none" onRequestClose={() => setPlus(false)}>
         <Animated.View entering={FadeIn.duration(150)} style={styles.backdrop}>
           <Pressable style={StyleSheet.absoluteFill} onPress={() => setPlus(false)} />
-          <Animated.View entering={SlideInDown.springify().damping(18)} style={[styles.sheet, { paddingBottom: Math.max(insets.bottom, 16) }]}>
+          <Animated.View entering={SlideInDown.duration(240)} style={[styles.sheet, { paddingBottom: Math.max(insets.bottom, 16) }]}>
             <View style={styles.grab} />
             <Text style={styles.sheetTitle}>{a("plusTitle")}</Text>
             {(

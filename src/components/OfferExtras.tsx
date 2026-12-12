@@ -135,7 +135,7 @@ export function ShareFriendSheet({ open, offer, onClose }: { open: boolean; offe
         </View>
         {done ? (
           <Animated.View entering={FadeIn} style={styles.doneBox}>
-            <Animated.View entering={ZoomIn.springify()} style={styles.doneIcon}>
+            <Animated.View entering={ZoomIn.duration(240)} style={styles.doneIcon}>
               <Ionicons name="paper-plane" size={30} color={COLORS.white} />
             </Animated.View>
             <Text style={[styles.cardTitle, { textAlign: "center" }]}>{j("shareFriendSent")}</Text>

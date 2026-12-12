@@ -1,5 +1,6 @@
 import { Ionicons } from "@expo/vector-icons";
 import { BookmarkIcon } from "../components/OfferCard";
+import VerifiedBadge from "../components/VerifiedBadge";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { ActivityIndicator, FlatList, Modal, Pressable, ScrollView, StyleSheet, Switch, TextInput, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
@@ -322,7 +323,7 @@ export default function BuscarScreen({ initialQuery = "", live, savedIds, onOpen
                   <Text style={styles.name} numberOfLines={1}>
                     {item.name}
                   </Text>
-                  {item.verified && <Ionicons name="checkmark-circle" size={15} color={COLORS.primary} />}
+                  {item.verified && <VerifiedBadge size={16} />}
                 </View>
                 {item.isPlayer ? (
                   <Text style={styles.position} numberOfLines={1}>
@@ -359,7 +360,7 @@ export default function BuscarScreen({ initialQuery = "", live, savedIds, onOpen
                   <Text style={styles.name} numberOfLines={1}>
                     {item.name}
                   </Text>
-                  {item.verified && <Ionicons name="checkmark-circle" size={15} color={COLORS.primary} />}
+                  {item.verified && <VerifiedBadge size={16} />}
                 </View>
                 <Text style={styles.position} numberOfLines={1}>
                   <Text style={styles.abbr}>{abbrOf(item.position)} </Text>
@@ -465,7 +466,7 @@ export default function BuscarScreen({ initialQuery = "", live, savedIds, onOpen
 }
 
 const styles = StyleSheet.create({
-  screen: { flex: 1, backgroundColor: COLORS.surface },
+  screen: { flex: 1, backgroundColor: COLORS.background },
   flex: { flex: 1, minWidth: 0 },
   pressed: { opacity: 0.8 },
   content: { padding: 16, paddingBottom: 40 },

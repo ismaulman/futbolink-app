@@ -1,5 +1,6 @@
 import { Ionicons } from "@expo/vector-icons";
 import { useEffect, useMemo, useState } from "react";
+import VerifiedBadge from "../components/VerifiedBadge";
 import Flag from "../components/Flag";
 import Crest from "../components/Crest";
 import { ActivityIndicator, Pressable, ScrollView, StyleSheet, TextInput, View } from "react-native";
@@ -334,7 +335,7 @@ export default function CandidatesScreen({
                       <Text style={styles.name} numberOfLines={1}>
                         {r.name}
                       </Text>
-                      {r.verified && <Ionicons name="checkmark-circle" size={15} color={COLORS.primary} />}
+                      {r.verified && <VerifiedBadge size={16} />}
                     </View>
                     <Text style={styles.meta} numberOfLines={1}>
                       {[r.role ? tc(r.role) : "", r.age > 0 ? t("player.age", { count: r.age }) : ""].filter(Boolean).join(" · ")}

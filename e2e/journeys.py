@@ -63,7 +63,7 @@ async def jugador(pw, run):
             await s.tab("inicio")
             await s.label("Avisos")
             await pg.wait_for_timeout(500)
-            await s.click("ASD Bari Nord vio tu perfil.", exact=False)
+            await s.click("ASD Bari Nord", exact=False)
         await s.step("Avisos: tocar un aviso", notifs)
 
         async def search(pg):

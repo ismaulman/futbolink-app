@@ -1,5 +1,6 @@
 import { Ionicons } from "@expo/vector-icons";
 import { LinearGradient } from "expo-linear-gradient";
+import VerifiedBadge from "../components/VerifiedBadge";
 import { ScrollView, StyleSheet, View } from "react-native";
 import Animated, { FadeInDown } from "react-native-reanimated";
 import PressableScale from "../ui/PressableScale";
@@ -13,6 +14,9 @@ import { NotificationRow } from "./NotificationsScreen";
 import { MONTH_REVIEW } from "../growth";
 import { completeness } from "../profileProgress";
 import ProgressRing from "../components/ProgressRing";
+import Flag from "../components/Flag";
+import { OfferLogo } from "../components/OfferCard";
+import { tc } from "../i18n";
 
 type Props = {
   offers: Offer[];
@@ -75,7 +79,7 @@ export default function HomeScreen(props: Props) {
     <ScrollView contentContainerStyle={styles.content} showsVerticalScrollIndicator={false}>
       <View style={styles.hello}>
         <Text style={styles.heading}>{t("home.hello", { name: firstName })}</Text>
-        {props.verified && <Ionicons name="checkmark-circle" size={18} color={COLORS.primary} />}
+        {props.verified && <VerifiedBadge size={19} />}
       </View>
       <Text style={styles.subtitle}>{t(isAgency ? "home.subtitleAgency" : "home.subtitleSeeker")}</Text>
 
@@ -144,7 +148,7 @@ export default function HomeScreen(props: Props) {
                 <Text style={styles.rowTitle} numberOfLines={1}>
                   {offer.title}
                 </Text>
-                <Text style={styles.rowMeta}>
+                <Text style={[styles.rowMeta, { marginTop: 3 }]}>
                   {t("panel.candidatesCount", { count: offer.candidates.length })} · {timeAgo(t, offer.postedHoursAgo)}
                 </Text>
               </View>
@@ -164,19 +168,27 @@ export default function HomeScreen(props: Props) {
           {applied.length === 0 ? (
             <Text style={styles.empty}>{t("home.noApplications")}</Text>
           ) : (
-            applied.slice(0, 5).map((offer) => (
-              <PressableScale key={offer.id} onPress={() => props.onOpenOffer(offer)} style={styles.row}>
-                <View style={styles.rowBody}>
-                  <Text style={styles.rowTitle} numberOfLines={1}>
-                    {offer.title}
-                  </Text>
-                  <Text style={styles.rowMeta} numberOfLines={1}>
-                    {offer.club}
-                  </Text>
-                </View>
-                <StatusPill status={props.appStatuses[offer.id] ?? "PENDING"} />
-                <Ionicons name="chevron-forward" size={18} color={COLORS.subtle} />
-              </PressableScale>
+            applied.slice(0, 3).map((offer, i) => (
+              <Animated.View key={offer.id} entering={FadeInDown.delay(i * 50).duration(220)}>
+                <PressableScale onPress={() => props.onOpenOffer(offer)} scaleTo={0.98} style={styles.appCard}>
+                  <OfferLogo offer={offer} size={56} />
+                  <View style={styles.rowBody}>
+                    <Text style={styles.appTitle} numberOfLines={2}>
+                      {offer.title}
+                    </Text>
+                    <View style={styles.appMeta}>
+                      {!!offer.country && <Flag country={offer.country} size={14} />}
+                      <Text style={styles.rowMeta} numberOfLines={1}>
+                        {[tc(offer.country), tc(offer.category)].filter(Boolean).join(" · ")}
+                      </Text>
+                    </View>
+                    <View style={{ marginTop: 6, alignSelf: "flex-start" }}>
+                      <StatusPill status={props.appStatuses[offer.id] ?? "PENDING"} />
+                    </View>
+                  </View>
+                  <Ionicons name="chevron-forward" size={18} color={COLORS.subtle} />
+                </PressableScale>
+              </Animated.View>
             ))
           )}
         </>
@@ -275,5 +287,8 @@ const styles = StyleSheet.create({
   },
   rowBody: { flex: 1 },
   rowTitle: { fontSize: 16, fontWeight: "500", color: COLORS.ink },
-  rowMeta: { fontSize: 13, color: COLORS.muted, marginTop: 3 },
+  appCard: { flexDirection: "row", alignItems: "center", gap: 12, padding: 12, marginBottom: 10, borderRadius: RADIUS.md, backgroundColor: COLORS.white, borderWidth: 1, borderColor: COLORS.border },
+  appTitle: { fontSize: 15, fontWeight: "700", color: COLORS.ink, lineHeight: 20 },
+  appMeta: { flexDirection: "row", alignItems: "center", gap: 6, marginTop: 3 },
+  rowMeta: { fontSize: 13, color: COLORS.muted, flexShrink: 1 },
 });

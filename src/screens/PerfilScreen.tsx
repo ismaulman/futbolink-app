@@ -1,5 +1,6 @@
 import { Ionicons } from "@expo/vector-icons";
 import { Image, Pressable, ScrollView, StyleSheet, View } from "react-native";
+import VerifiedBadge from "../components/VerifiedBadge";
 import Text from "../components/AppText";
 import Avatar from "../components/Avatar";
 import Crest from "../components/Crest";
@@ -170,7 +171,7 @@ export default function PerfilScreen({ user, profile, appliedCount, onEdit, onSe
       <View style={styles.bio}>
         <View style={styles.nameRow}>
           <Text style={styles.name}>{user.name}</Text>
-          {verified && <Ionicons name="checkmark-circle" size={16} color={COLORS.primary} />}
+          {verified && <VerifiedBadge size={17} />}
         </View>
         <Text style={styles.role}>
           {roleLabel}

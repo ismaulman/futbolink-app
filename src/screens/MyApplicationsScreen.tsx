@@ -19,10 +19,17 @@ export const STATUS_LABEL_KEY: Record<ApplicationStatus, string> = {
 
 // Colores de la pastilla de estado (misma lógica que la web).
 export const STATUS_COLOR: Record<ApplicationStatus, { bg: string; fg: string }> = {
-  PENDING: { bg: COLORS.divider, fg: COLORS.muted },
+  PENDING: { bg: "#eef2ff", fg: "#3730a3" },
   IN_REVIEW: { bg: "#fef3c7", fg: "#92400e" },
   PROFILE_VIEWED: { bg: "#dbeafe", fg: "#1e40af" },
   INTERESTED: { bg: COLORS.primarySoft, fg: COLORS.primaryDark },
+};
+
+export const STATUS_ICON: Record<ApplicationStatus, keyof typeof Ionicons.glyphMap> = {
+  PENDING: "paper-plane",
+  IN_REVIEW: "time",
+  PROFILE_VIEWED: "eye",
+  INTERESTED: "heart",
 };
 
 export function StatusPill({ status }: { status: ApplicationStatus }) {
@@ -30,7 +37,8 @@ export function StatusPill({ status }: { status: ApplicationStatus }) {
   const c = STATUS_COLOR[status];
   return (
     <View style={[styles.pill, { backgroundColor: c.bg }]}>
-      <Text style={[styles.pillText, { color: c.fg }]}>{t(STATUS_LABEL_KEY[status])}</Text>
+      <Ionicons name={STATUS_ICON[status]} size={12} color={c.fg} />
+      <Text style={[styles.pillText, { color: c.fg }]}>{t(`apps.st.${status}`)}</Text>
     </View>
   );
 }
@@ -106,7 +114,7 @@ export default function MyApplicationsScreen({ offers, statuses, onOpenOffer, on
 }
 
 const styles = StyleSheet.create({
-  screen: { flex: 1, backgroundColor: COLORS.surface },
+  screen: { flex: 1, backgroundColor: COLORS.background },
   content: { paddingBottom: 32 },
   filters: { paddingHorizontal: 16, gap: 20, borderBottomWidth: 1, borderBottomColor: COLORS.border },
   filter: { paddingTop: 12 },
@@ -127,8 +135,8 @@ const styles = StyleSheet.create({
   rowBody: { flex: 1 },
   rowTitle: { fontSize: 15, fontWeight: "500", color: COLORS.ink },
   rowMeta: { fontSize: 13, color: COLORS.muted, marginTop: 2 },
-  pill: { paddingHorizontal: 10, paddingVertical: 4, borderRadius: RADIUS.pill },
-  pillText: { fontSize: 11, fontWeight: "500" },
+  pill: { flexDirection: "row", alignItems: "center", gap: 5, paddingHorizontal: 10, paddingVertical: 5, borderRadius: RADIUS.pill },
+  pillText: { fontSize: 12, fontWeight: "700" },
   empty: { alignItems: "center", padding: 32 },
   emptyTitle: { fontSize: 16, fontWeight: "500", color: COLORS.ink },
   emptyText: { fontSize: 13, color: COLORS.muted, textAlign: "center", marginTop: 6, padding: 16 },

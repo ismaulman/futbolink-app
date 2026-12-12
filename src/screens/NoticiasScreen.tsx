@@ -136,7 +136,7 @@ function LikeButton({ on, onToggle, compact }: { on: boolean; onToggle: () => vo
       onPress={() => {
         if (!on) {
           haptic.success();
-          scale.value = withSequence(withTiming(1.35, { duration: 110 }), withSpring(1, { damping: 6, stiffness: 260 }));
+          scale.value = withSequence(withTiming(1.12, { duration: 120 }), withTiming(1, { duration: 160 }));
         } else haptic.tap();
         onToggle();
       }}

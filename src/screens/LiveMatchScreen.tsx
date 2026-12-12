@@ -1,5 +1,6 @@
 import { Ionicons } from "@expo/vector-icons";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import VerifiedBadge from "../components/VerifiedBadge";
 import { ActivityIndicator, KeyboardAvoidingView, Linking, Modal, Platform, Pressable, ScrollView, type ScrollViewInstance, StyleSheet, TextInput, View } from "react-native";
 import Animated, { FadeIn, FadeInDown, FadeOut, LinearTransition, useAnimatedStyle, useSharedValue, withRepeat, withTiming, Easing } from "react-native-reanimated";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
@@ -612,7 +613,7 @@ function MatchCard({ r, i, locked, hideWhy, onOpen }: { r: api.MatchRow; i: numb
             <Text style={styles.name} numberOfLines={1}>
               {u.name}
             </Text>
-            {u.verified && <Ionicons name="checkmark-circle" size={14} color={COLORS.primary} />}
+            {u.verified && <VerifiedBadge size={15} />}
           </View>
           <Text style={styles.meta} numberOfLines={1}>
             {[role ? tc(role) : "", u.age ? t("player.age", { count: u.age }) : ""].filter(Boolean).join(" · ")}
