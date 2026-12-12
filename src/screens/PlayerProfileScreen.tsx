@@ -3,9 +3,9 @@ import { useEffect, useMemo, useState } from "react";
 import * as api from "../api";
 import VerifiedBadge from "../components/VerifiedBadge";
 import Flag from "../components/Flag";
-import { Image, Linking, Pressable, ScrollView, Share, StyleSheet, View, useWindowDimensions } from "react-native";
+import { Image, Linking, Modal, Pressable, ScrollView, Share, StyleSheet, View, useWindowDimensions } from "react-native";
 import { shareLinks } from "../deepLinks";
-import Animated, { Extrapolation, FadeIn, FadeInDown, SharedValue, interpolate, useAnimatedScrollHandler, useAnimatedStyle, useSharedValue } from "react-native-reanimated";
+import Animated, { Easing, FadeIn, FadeInDown, SharedValue, useAnimatedReaction, useAnimatedScrollHandler, useAnimatedStyle, useSharedValue, withDelay, withTiming } from "react-native-reanimated";
 import { useTranslation } from "react-i18next";
 import Text from "../components/AppText";
 import Avatar from "../components/Avatar";
@@ -13,6 +13,7 @@ import Crest, { NoClubCrest } from "../components/Crest";
 import { BookmarkIcon } from "../components/OfferCard";
 import { abbrOf } from "../components/PositionField";
 import PositionPitch from "../components/PositionPitch";
+import FootIcons from "../components/FootIcons";
 import PhotoViewer from "../components/PhotoViewer";
 import ScreenHeader from "../components/ScreenHeader";
 import SafetySheet from "../components/SafetySheet";
@@ -129,14 +130,23 @@ function CareerStrip({ items, onMore }: { items: PlayerView["items"]; onMore: ()
   );
 }
 
-// Aparece suave (sube y se hace visible) cuando entra en pantalla al bajar.
-function Reveal({ scrollY, base, winH, children }: { scrollY: SharedValue<number>; base: number; winH: number; children: React.ReactNode }) {
-  const y = useSharedValue(0);
-  const st = useAnimatedStyle(() => {
-    const seen = scrollY.value + winH - 90 - (base + y.value);
-    const p = interpolate(seen, [0, 120], [0, 1], Extrapolation.CLAMP);
-    return { opacity: p, transform: [{ translateX: (1 - p) * -28 }] };
-  });
+// Cada club entra con una animación cuando aparece en pantalla al bajar (una sola vez):
+// se desliza desde el costado y se hace visible. Los que ya se ven al abrir entran uno tras otro.
+function Reveal({ scrollY, base, winH, index, children }: { scrollY: SharedValue<number>; base: number; winH: number; index: number; children: React.ReactNode }) {
+  const y = useSharedValue(-1);
+  const p = useSharedValue(0);
+  const shown = useSharedValue(false);
+  useAnimatedReaction(
+    () => (y.value < 0 ? -1 : scrollY.value + winH - 60 - (base + y.value)),
+    (seen) => {
+      if (seen > 0 && !shown.value) {
+        shown.value = true;
+        p.value = withDelay(Math.min(index, 4) * 110, withTiming(1, { duration: 520, easing: Easing.out(Easing.cubic) }));
+      }
+    },
+    [base, winH, index],
+  );
+  const st = useAnimatedStyle(() => ({ opacity: p.value, transform: [{ translateX: (1 - p.value) * -36 }, { scale: 0.96 + p.value * 0.04 }] }));
   return (
     <Animated.View onLayout={(e) => (y.value = e.nativeEvent.layout.y)} style={st}>
       {children}
@@ -144,9 +154,9 @@ function Reveal({ scrollY, base, winH, children }: { scrollY: SharedValue<number
   );
 }
 
-// Un club de la trayectoria, suelto (sin tarjeta): el escudo solo y la info al lado, con el
-// período chico arriba. Se toca para ir al club.
-function TimelineItem({ item, onOpenClub }: { item: PlayerView["items"][number]; last?: boolean; onOpenClub?: (name: string) => void }) {
+// Un club de la trayectoria: línea de tiempo a la izquierda (punto verde en el actual) y, suelto
+// al lado, el escudo solo con el período chico, el club, la liga con su logo y el país.
+function TimelineItem({ item, last, onOpenClub }: { item: PlayerView["items"][number]; last?: boolean; onOpenClub?: (name: string) => void }) {
   const { t } = useTranslation();
   const [a, b] = item.period.split(/\s+[–-]\s+/);
   const from = yearOf(a) || a || "";
@@ -154,30 +164,36 @@ function TimelineItem({ item, onOpenClub }: { item: PlayerView["items"][number];
   const period = to && to !== from ? `${from} – ${to}` : from;
   const open = () => item.club && onOpenClub && (haptic.tap(), onOpenClub(item.club));
   return (
-    <Pressable onPress={open} disabled={!onOpenClub} style={({ pressed }) => [styles.tlRow, pressed && styles.pressed]}>
-      <Crest name={item.club} size={46} logo={item.logo} />
-      <View style={styles.flex}>
-        <Text style={[styles.tlPeriod, item.current && styles.tlPeriodNow]}>{period}</Text>
-        <Text style={styles.tlClub} numberOfLines={2}>
-          {item.club}
-        </Text>
-        {(!!item.league || !!item.category) && (
-          <View style={styles.leagueRow}>
-            {!!item.league && !!item.leagueLogo && <Crest name={item.league} size={16} logo={item.leagueLogo} />}
-            <Text style={styles.tlMeta} numberOfLines={1}>
-              {[item.league, item.category ? tc(item.category) : ""].filter(Boolean).join(" · ")}
-            </Text>
-          </View>
-        )}
-        {!!item.country && (
-          <View style={styles.leagueRow}>
-            <Flag country={item.country} size={13} />
-            <Text style={styles.tlMeta}>{tc(item.country)}</Text>
-          </View>
-        )}
+    <View style={styles.tlRow}>
+      <View style={styles.tlRail}>
+        <View style={[styles.tlDot, item.current && styles.tlDotNow]} />
+        {!last && <View style={styles.tlLine} />}
       </View>
-      {!!onOpenClub && <Ionicons name="chevron-forward" size={16} color={COLORS.subtle} />}
-    </Pressable>
+      <Pressable onPress={open} disabled={!onOpenClub} style={({ pressed }) => [styles.tlBody, pressed && styles.pressed]}>
+        <Crest name={item.club} size={46} logo={item.logo} />
+        <View style={styles.flex}>
+          <Text style={[styles.tlPeriod, item.current && styles.tlPeriodNow]}>{period}</Text>
+          <Text style={styles.tlClub} numberOfLines={2}>
+            {item.club}
+          </Text>
+          {(!!item.league || !!item.category) && (
+            <View style={styles.leagueRow}>
+              {!!item.league && !!item.leagueLogo && <Crest name={item.league} size={16} logo={item.leagueLogo} />}
+              <Text style={styles.tlMeta} numberOfLines={1}>
+                {[item.league, item.category ? tc(item.category) : ""].filter(Boolean).join(" · ")}
+              </Text>
+            </View>
+          )}
+          {!!item.country && (
+            <View style={styles.leagueRow}>
+              <Flag country={item.country} size={13} />
+              <Text style={styles.tlMeta}>{tc(item.country)}</Text>
+            </View>
+          )}
+        </View>
+        {!!onOpenClub && <Ionicons name="chevron-forward" size={16} color={COLORS.subtle} />}
+      </Pressable>
+    </View>
   );
 }
 
@@ -248,6 +264,8 @@ export default function PlayerProfileScreen({
     </Pressable>
   ) : null;
   const [safety, setSafety] = useState(false);
+  const [personalOpen, setPersonalOpen] = useState(false);
+  const hasMedia = (v.videoUrls?.length ?? 0) > 0 || v.photos.length > 0;
   const [tab, setTab] = useState<Tab>("info");
   // Trayectoria: cada club aparece suave a medida que se baja.
   const scrollY = useSharedValue(0);
@@ -502,6 +520,33 @@ export default function PlayerProfileScreen({
               </View>
             )}
           </Pressable>
+
+          {/* Highlights: la presentación del jugador, arriba y grande (videos que se pasan de a uno) */}
+          {(hasMedia || isOwn) && (
+            <View style={styles.hl}>
+              <View style={styles.hlHead}>
+                <Text style={styles.hlTitle}>Highlights</Text>
+                {hasMedia && <Text style={styles.hlCount}>{(v.videoUrls?.length ?? 0) + v.photos.length}</Text>}
+              </View>
+              {!!v.videoUrls?.length && <VideoList urls={v.videoUrls} horizontal big />}
+              {v.photos.length > 0 && (
+                <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.hlPhotos}>
+                  {v.photos.map((uri, i) => (
+                    <Pressable key={uri} onPress={() => setViewer(i)} style={({ pressed }) => [styles.hlPhoto, pressed && styles.pressed]}>
+                      <Image source={{ uri }} style={styles.photoImg} resizeMode="cover" />
+                    </Pressable>
+                  ))}
+                </ScrollView>
+              )}
+              {!hasMedia && isOwn && (
+                <Pressable onPress={onEdit} disabled={!onEdit} style={styles.hlEmpty}>
+                  <Ionicons name="videocam-outline" size={22} color={COLORS.muted} />
+                  <Text style={[styles.flex, styles.hlEmptyText]}>{t("pp2.addHighlights")}</Text>
+                  {!!onEdit && <Ionicons name="chevron-forward" size={16} color={COLORS.subtle} />}
+                </Pressable>
+              )}
+            </View>
+          )}
         </View>
 
         {ownBlock}
@@ -531,12 +576,22 @@ export default function PlayerProfileScreen({
         {tab === "info" && (
           <View key="info">
             <CareerStrip items={v.items} onMore={() => setTab("career")} />
-            <Card title={t("pp.personal")}>
-              <Row label={t("pp.birthdate")} value={v.birthday ? `${v.birthday}${v.age ? ` (${t("player.age", { count: v.age })})` : ""}` : dash} />
-              <Row label={t("profile.nationality")} value={nationality || dash} flags={nationalityFlags} />
-              <Row label={t("profile.euPassport")} value={v.euPassport === null ? dash : v.euPassport ? t("pp.yes") : t("pp.no")} />
-              <Row label={t("pp.residence")} value={v.residence ? [tc(v.residence), v.residenceRegion].filter(Boolean).join(" · ") : dash} flag={v.residence} last />
-            </Card>
+            {/* Información personal y idiomas: en un botón aparte, para no ocupar lugar */}
+            <Pressable onPress={() => (haptic.tap(), setPersonalOpen(true))} style={({ pressed }) => [styles.personalBtn, pressed && styles.pressed]}>
+              <Ionicons name="person-circle-outline" size={22} color={COLORS.ink} />
+              <View style={styles.flex}>
+                <Text style={styles.personalTitle}>{t("pp.personal")}</Text>
+                <View style={styles.personalSub}>
+                  {nationalityFlags.map((c) => (
+                    <Flag key={c} country={c} size={13} />
+                  ))}
+                  <Text style={styles.meta} numberOfLines={1}>
+                    {[nationality, v.residence ? `${t("pp.residence")}: ${tc(v.residence)}` : "", v.languages.length ? t("pp2.langCount", { count: v.languages.length }) : ""].filter(Boolean).join(" · ")}
+                  </Text>
+                </View>
+              </View>
+              <Ionicons name="chevron-forward" size={18} color={COLORS.subtle} />
+            </Pressable>
 
             {isStaff && (
               <Card title={t("pp.staffRole")}>
@@ -549,69 +604,41 @@ export default function PlayerProfileScreen({
               </Card>
             )}
 
+            {/* Posición con el físico adentro (como la web): cancha, posiciones y abajo pie, altura y peso */}
             {!isStaff && (
-            <Card title={t("pp.physical")}>
-              <Row label={t("profile.height")} value={v.height || dash} />
-              <Row label={t("profile.weight")} value={v.weightKg ? `${v.weightKg} kg` : dash} />
-              <Row label={t("profile.foot")} value={v.foot ? tc(v.foot) : dash} last={!v.bodyStructure} />
-              {!!v.bodyStructure && <Row label={t("pp.body")} value={tc(v.bodyStructure)} last />}
-            </Card>
-            )}
-
-            {!isStaff && (
-            <Card title={t("profile.position")}>
-              <View style={styles.pitchRow}>
-                <View style={styles.pitchBox}>
-                  <PositionPitch position={v.position} secondary={v.secondaryPosition} width={140} />
-                </View>
-                <View style={styles.flex}>
-                  <Text style={styles.rowLabel}>{t("pp.primary")}</Text>
-                  <Text style={styles.posBig}>{v.position ? tc(v.position) : dash}</Text>
-                  {!!v.secondaryPosition && (
-                    <>
-                      <Text style={[styles.rowLabel, styles.mt12]}>{t("pp.secondary")}</Text>
-                      <Text style={styles.posSmall}>{tc(v.secondaryPosition)}</Text>
-                    </>
-                  )}
-                </View>
-              </View>
-            </Card>
-            )}
-
-            <Card title={t("pp.languages")}>
-              {v.languages.length === 0 ? (
-                <Text style={styles.empty}>{t("pp.notSpecified")}</Text>
-              ) : (
-                v.languages.map((l, i) => <Row key={l.language} label={tc(l.language)} value={tc(l.level)} last={i === v.languages.length - 1} />)
-              )}
-            </Card>
-
-            <Card title={t("pp.multimedia")}>
-              {(v.videoUrls?.length ?? 0) === 0 && v.photos.length === 0 && (
-                <View style={styles.emptyBox}>
-                  <Ionicons name="videocam-outline" size={26} color={COLORS.subtle} />
-                  <Text style={styles.empty}>{t("pp.noMedia")}</Text>
-                </View>
-              )}
-              {!!v.videoUrls?.length && (
-                <>
-                  <Text style={styles.mediaLabel}>{t("pp.videos", { count: v.videoUrls.length })}</Text>
-                  <VideoList urls={v.videoUrls} horizontal />
-                </>
-              )}
-              {v.photos.length > 0 && (
-                <>
-                  <Text style={[styles.mediaLabel, !!v.videoUrls?.length && { marginTop: 16 }]}>{t("pp.photos", { count: v.photos.length })}</Text>
-                  <View style={styles.photos}>
-                    {v.photos.map((uri, i) => (
-                      <Pressable key={uri} onPress={() => setViewer(i)} style={({ pressed }) => [styles.photoBox, pressed && styles.pressed]}>
-                        <Image source={{ uri }} style={styles.photoImg} resizeMode="cover" />
-                      </Pressable>
-                    ))}
+              <Card title={t("profile.position")}>
+                <View style={styles.pitchRow}>
+                  <View style={styles.pitchBox}>
+                    <PositionPitch position={v.position} secondary={v.secondaryPosition} width={140} />
                   </View>
-                </>
-              )}
-            </Card>
+                  <View style={styles.flex}>
+                    <Text style={styles.rowLabel}>{t("pp.primary")}</Text>
+                    <Text style={styles.posBig}>{v.position ? tc(v.position) : dash}</Text>
+                    {!!v.secondaryPosition && (
+                      <>
+                        <Text style={[styles.rowLabel, styles.mt12]}>{t("pp.secondary")}</Text>
+                        <Text style={styles.posSmall}>{tc(v.secondaryPosition)}</Text>
+                      </>
+                    )}
+                  </View>
+                </View>
+                <View style={styles.physRow}>
+                  <View style={styles.physItem}>
+                    <FootIcons foot={v.foot} size={30} />
+                    <Text style={styles.physValue}>{v.foot ? tc(v.foot) : dash}</Text>
+                    <Text style={styles.physLabel}>{t("profile.foot")}</Text>
+                  </View>
+                  <View style={[styles.physItem, styles.physSep]}>
+                    <Text style={styles.physBig}>{v.height ? v.height.replace(/\s*m$/, "") : dash}<Text style={styles.physUnit}>{v.height ? " m" : ""}</Text></Text>
+                    <Text style={styles.physLabel}>{t("profile.height")}</Text>
+                  </View>
+                  <View style={[styles.physItem, styles.physSep]}>
+                    <Text style={styles.physBig}>{v.weightKg || dash}<Text style={styles.physUnit}>{v.weightKg ? " kg" : ""}</Text></Text>
+                    <Text style={styles.physLabel}>{t("profile.weight")}</Text>
+                  </View>
+                </View>
+              </Card>
+            )}
 
             {canPropose && (
               <Card title={t("folders.inProfile")}>
@@ -734,8 +761,8 @@ export default function PlayerProfileScreen({
               <Text style={[styles.empty, { marginHorizontal: 16 }]}>{isOwn ? t("pp.careerEmptyOwn") : t("pp.careerEmpty")}</Text>
             ) : (
               v.items.map((it, i) => (
-                <Reveal key={it.club + it.period} scrollY={scrollY} base={careerY} winH={winH}>
-                  <TimelineItem item={it} onOpenClub={onOpenCurrentClub} />
+                <Reveal key={it.club + it.period} scrollY={scrollY} base={careerY} winH={winH} index={i}>
+                  <TimelineItem item={it} last={i === v.items.length - 1} onOpenClub={onOpenCurrentClub} />
                 </Reveal>
               ))
             )}
@@ -744,6 +771,25 @@ export default function PlayerProfileScreen({
       </Animated.ScrollView>
 
       <PhotoViewer photos={v.photos} index={viewer} onClose={() => setViewer(null)} />
+      <Modal visible={personalOpen} transparent animationType="fade" onRequestClose={() => setPersonalOpen(false)}>
+        <Pressable style={styles.backdrop} onPress={() => setPersonalOpen(false)}>
+          <Pressable style={styles.sheet}>
+            <View style={styles.grab} />
+            <Text style={styles.sheetTitle}>{t("pp.personal")}</Text>
+            <Row label={t("pp.birthdate")} value={v.birthday ? `${v.birthday}${v.age ? ` (${t("player.age", { count: v.age })})` : ""}` : dash} />
+            <Row label={t("profile.nationality")} value={nationality || dash} flags={nationalityFlags} />
+            <Row label={t("profile.euPassport")} value={v.euPassport === null ? dash : v.euPassport ? t("pp.yes") : t("pp.no")} />
+            <Row label={t("pp.residence")} value={v.residence ? [tc(v.residence), v.residenceRegion].filter(Boolean).join(" · ") : dash} flag={v.residence} last={!v.bodyStructure} />
+            {!!v.bodyStructure && <Row label={t("pp.body")} value={tc(v.bodyStructure)} last />}
+            <Text style={[styles.sheetTitle, { fontSize: 16, marginTop: 18 }]}>{t("pp.languages")}</Text>
+            {v.languages.length === 0 ? (
+              <Text style={styles.empty}>{t("pp.notSpecified")}</Text>
+            ) : (
+              v.languages.map((l, i) => <Row key={l.language} label={tc(l.language)} value={tc(l.level)} last={i === v.languages.length - 1} />)
+            )}
+          </Pressable>
+        </Pressable>
+      </Modal>
       {!!onAdminEditCareer && !isOwn && (
         <View style={styles.footer}>
           <Pressable onPress={onAdminEditCareer} style={({ pressed }) => [styles.button, styles.adminBtn, pressed && styles.pressed]}>
@@ -790,6 +836,28 @@ function Num({ v, l }: { v: number; l: string }) {
 }
 
 const styles = StyleSheet.create({
+  hl: { marginTop: 22 },
+  hlHead: { flexDirection: "row", alignItems: "center", gap: 8, marginHorizontal: 16, marginBottom: 10 },
+  hlTitle: { fontSize: 19, fontWeight: "800", color: COLORS.ink, letterSpacing: -0.3 },
+  hlCount: { fontSize: 13, fontWeight: "700", color: COLORS.muted, backgroundColor: COLORS.surface, paddingHorizontal: 8, paddingVertical: 2, borderRadius: 10, overflow: "hidden" },
+  hlPhotos: { gap: 8, paddingHorizontal: 16, marginTop: 10 },
+  hlPhoto: { width: 96, height: 96, borderRadius: RADIUS.sm, overflow: "hidden", backgroundColor: COLORS.surface },
+  hlEmpty: { flexDirection: "row", alignItems: "center", gap: 10, marginHorizontal: 16, padding: 14, borderRadius: RADIUS.md, borderWidth: 1, borderStyle: "dashed", borderColor: COLORS.border },
+  hlEmptyText: { fontSize: 14, color: COLORS.muted },
+  personalBtn: { flexDirection: "row", alignItems: "center", gap: 12, marginHorizontal: 16, marginTop: 14, padding: 14, borderRadius: RADIUS.md, borderWidth: 1, borderColor: COLORS.border, backgroundColor: COLORS.white },
+  personalTitle: { fontSize: 15, fontWeight: "700", color: COLORS.ink },
+  personalSub: { flexDirection: "row", alignItems: "center", gap: 4, marginTop: 1 },
+  physRow: { flexDirection: "row", marginTop: 14, paddingTop: 14, borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: COLORS.border },
+  physItem: { flex: 1, alignItems: "center", justifyContent: "flex-end", gap: 2 },
+  physSep: { borderLeftWidth: StyleSheet.hairlineWidth, borderLeftColor: COLORS.border },
+  physValue: { fontSize: 14, fontWeight: "700", color: COLORS.ink, marginTop: 4 },
+  physBig: { fontSize: 24, fontWeight: "800", color: COLORS.primaryDark },
+  physUnit: { fontSize: 13, fontWeight: "600", color: COLORS.muted },
+  physLabel: { fontSize: 12, color: COLORS.muted },
+  backdrop: { flex: 1, backgroundColor: COLORS.overlay, justifyContent: "flex-end" },
+  sheet: { backgroundColor: COLORS.white, borderTopLeftRadius: 24, borderTopRightRadius: 24, paddingHorizontal: 20, paddingTop: 10, paddingBottom: 34 },
+  grab: { alignSelf: "center", width: 40, height: 5, borderRadius: 3, backgroundColor: COLORS.divider, marginBottom: 12 },
+  sheetTitle: { fontSize: 19, fontWeight: "800", color: COLORS.ink, marginBottom: 4 },
   head: { flexDirection: "row", alignItems: "center", gap: 16, paddingHorizontal: 16, paddingTop: 18 },
   firstRow: { flexDirection: "row", alignItems: "center", gap: 6 },
   firstName: { fontSize: 18, fontWeight: "400", color: COLORS.ink, flexShrink: 1 },
@@ -938,15 +1006,16 @@ const styles = StyleSheet.create({
   numL: { fontSize: 10, color: COLORS.muted, marginTop: 1 },
   note: { fontSize: 12, color: COLORS.subtle, marginTop: 10 },
   tlTitle: { fontSize: 17, fontWeight: "800", color: COLORS.ink, marginHorizontal: 16, marginTop: 18, marginBottom: 4 },
-  tlRow: { flexDirection: "row", alignItems: "center", gap: 14, paddingHorizontal: 16, paddingVertical: 12 },
+  tlRow: { flexDirection: "row", paddingHorizontal: 16 },
+  tlBody: { flex: 1, flexDirection: "row", alignItems: "center", gap: 14, paddingVertical: 12, paddingLeft: 6 },
   tlYears: { width: 56, paddingTop: 14, alignItems: "flex-end" },
   tlYear: { fontSize: 18, fontWeight: "800", color: COLORS.ink, letterSpacing: -0.3 },
   tlTo: { fontSize: 12, color: COLORS.muted, marginTop: 1 },
   tlToNow: { color: COLORS.primaryDark, fontWeight: "700" },
-  tlRail: { alignItems: "center", width: 28 },
-  tlDot: { width: 12, height: 12, borderRadius: 6, backgroundColor: COLORS.white, borderWidth: 2.5, borderColor: COLORS.subtle, marginTop: 20 },
+  tlRail: { alignItems: "center", width: 18 },
+  tlDot: { width: 12, height: 12, borderRadius: 6, backgroundColor: COLORS.white, borderWidth: 2.5, borderColor: COLORS.subtle, marginTop: 30 },
   tlDotNow: { borderColor: COLORS.primary, backgroundColor: COLORS.primary },
-  tlLine: { flex: 1, width: 2, backgroundColor: COLORS.border, marginTop: 4 },
+  tlLine: { flex: 1, width: 2, backgroundColor: COLORS.border, marginTop: 4, marginBottom: -30 },
   tlCard: { flex: 1, flexDirection: "row", alignItems: "center", gap: 12, padding: 12, marginBottom: 12, borderRadius: RADIUS.md, borderWidth: 1, borderColor: COLORS.border, backgroundColor: COLORS.white },
   tlCardNow: { borderColor: COLORS.primaryBorder, backgroundColor: COLORS.primarySoft },
   tlPeriod: { fontSize: 12, fontWeight: "600", color: COLORS.muted },

@@ -5094,5 +5094,8 @@
   "ce.invalid": "Escribí un mail válido.",
   "ce.unavailable": "Esta función todavía no está disponible. Probá más adelante.",
   "pp2.verifyCta": "Verificá tu perfil: pedí el sello de FutboLink",
-  "pp2.representation": "Representación"
+  "pp2.representation": "Representación",
+  "pp2.addHighlights": "Subí tus videos y fotos: son tu presentación para los clubes",
+  "pp2.langCount_other": "{{count}} idiomas",
+  "pp2.langCount_one": "1 idioma"
 }

@@ -5109,5 +5109,8 @@
   "ce.invalid": "Enter a valid email.",
   "ce.unavailable": "This isn't available yet. Please try again later.",
   "pp2.verifyCta": "Verify your profile: request the FutboLink seal",
-  "pp2.representation": "Representation"
+  "pp2.representation": "Representation",
+  "pp2.addHighlights": "Upload your videos and photos: they're how clubs get to know you",
+  "pp2.langCount_other": "{{count}} languages",
+  "pp2.langCount_one": "1 language"
 }

@@ -1,6 +1,6 @@
 import { Ionicons } from "@expo/vector-icons";
 import { useEffect, useState } from "react";
-import { Image, Linking, Modal, Platform, Pressable, ScrollView, StatusBar, StyleSheet, View } from "react-native";
+import { Image, Linking, Modal, Platform, Pressable, ScrollView, StatusBar, StyleSheet, View, useWindowDimensions } from "react-native";
 import * as ScreenOrientation from "expo-screen-orientation";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { WebView } from "react-native-webview";
@@ -9,7 +9,7 @@ import { parseVideo } from "../video";
 import Text from "./AppText";
 import { COLORS, RADIUS } from "../theme";
 
-type Props = { urls: string[]; onRemove?: (url: string) => void; horizontal?: boolean };
+type Props = { urls: string[]; onRemove?: (url: string) => void; horizontal?: boolean; big?: boolean };
 
 // Reproductor a pantalla completa dentro de la app: se puede girar el teléfono.
 // YouTube rechaza el video ("error de configuración") si la página que lo muestra no dice de
@@ -73,19 +73,29 @@ export function VideoPlayerModal({ id, onClose }: { id: string | null; onClose: 
 }
 
 // Videos del perfil: miniatura de YouTube con botón de play; al tocar se reproduce acá mismo.
-export default function VideoList({ urls, onRemove, horizontal }: Props) {
+export default function VideoList({ urls, onRemove, horizontal, big }: Props) {
+  // "big": videos grandes (Highlights del perfil), casi a lo ancho, que se pasan de a uno.
+  const { width } = useWindowDimensions();
+  const bigW = Math.min(520, width - 48);
   const { t } = useTranslation();
   const [playing, setPlaying] = useState<string | null>(null);
   const Wrap = horizontal ? ScrollView : View;
   return (
     <Wrap
-      {...(horizontal ? { horizontal: true, showsHorizontalScrollIndicator: false, contentContainerStyle: styles.row } : { style: styles.list })}
+      {...(horizontal
+        ? {
+            horizontal: true,
+            showsHorizontalScrollIndicator: false,
+            contentContainerStyle: [styles.row, big && { paddingHorizontal: 16, gap: 12 }],
+            ...(big ? { snapToInterval: bigW + 12, decelerationRate: "fast" as const } : {}),
+          }
+        : { style: styles.list })}
     >
       {urls.map((raw) => {
         const video = parseVideo(raw);
         if (!video) return null;
         return (
-          <View key={raw} style={[styles.item, horizontal && styles.itemH]}>
+          <View key={raw} style={[styles.item, horizontal && styles.itemH, big && { width: bigW }]}>
             <Pressable
               onPress={() => (Platform.OS === "web" ? Linking.openURL(video.url) : setPlaying(video.id))}
               accessibilityLabel={t("video.watch")}
@@ -93,7 +103,7 @@ export default function VideoList({ urls, onRemove, horizontal }: Props) {
             >
               <Image source={{ uri: video.thumbnail }} style={styles.thumb} resizeMode="cover" />
               <View style={styles.play}>
-                <Ionicons name="play" size={22} color={COLORS.white} />
+                <Ionicons name="play" size={big ? 30 : 22} color={COLORS.white} />
               </View>
             </Pressable>
             {onRemove && (
