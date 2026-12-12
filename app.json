@@ -107,7 +107,8 @@
         {
           "microphonePermission": "FutboLink usa el micrófono para que puedas dictar tu búsqueda y la IA la arme."
         }
-      ]
+      ],
+      "expo-sharing"
     ],
     "extra": {
       "posthogKey": "phc_pmiMJ7VxCVP6MCkoYvv7bzcrwKEgVesx5abaXdJhaP8q",

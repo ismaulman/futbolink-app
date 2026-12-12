@@ -101,11 +101,11 @@ async def jugador(pw, run):
         async def lang(pg):
             await s.open("settings")
             await pg.wait_for_timeout(500)
-            await s.click("English")
+            await s.page.get_by_label("English").first.click()
         await s.step("Ajustes: cambiar idioma a inglés", lang, must_see="Settings")
 
         async def lang_back(pg):
-            await s.click("Español")
+            await s.page.get_by_label("Español").first.click()
         await s.step("Ajustes: volver a español", lang_back, must_see="Ajustes")
 
         async def logout(pg):

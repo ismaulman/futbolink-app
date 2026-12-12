@@ -6,7 +6,7 @@ TABS = {"inicio": "Hola", "mercado": "Mercado", "explorar": None, "panel": None,
 OVERLAYS = {
     "settings": "Ajustes", "messages": "Mensajes", "publish": "¿Qué estás buscando?", "folders": "Mis carpetas",
     "match": "Recruit Match", "plan": "Mi plan", "verification": "Verificar mi perfil", "pages": "Mis páginas",
-    "notifications": "Avisos", "applications": "Mis postulaciones", "help": "Centro de ayuda", "cv": "Mi CV",
+    "notifications": "Avisos", "applications": "Mis postulaciones", "help": "Centro de ayuda", "coach": "Coach", "cv": "Mi ficha FutboLink",
     "representation": "Representación", "proposals": "Mis propuestas", "invite": "Invitar amigos",
     "reports": "Informes de scouting", "compare": "Comparar jugadores", "myClub": "Mi club", "tryouts": "Pruebas y cursos",
     "guides": "Guías", "leagues": "Ligas", "clubs": "Clubes", "signings": "Fichajes", "countries": "Mercado por país",

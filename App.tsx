@@ -72,6 +72,7 @@ import CVScreen from "./src/screens/CVScreen";
 import SuccessCasesScreen from "./src/screens/SuccessCasesScreen";
 import { JobAlert } from "./src/forYou";
 import HelpScreen from "./src/screens/HelpScreen";
+import CoachScreen from "./src/screens/CoachScreen";
 import MyApplicationsScreen from "./src/screens/MyApplicationsScreen";
 import NotificationsScreen from "./src/screens/NotificationsScreen";
 import OrgFormScreen from "./src/screens/OrgFormScreen";
@@ -113,7 +114,7 @@ import ScreenHeader from "./src/components/ScreenHeader";
 import NetBanner from "./src/components/NetBanner";
 import UpdateBanner from "./src/components/UpdateBanner";
 import { onBackOnline } from "./src/net";
-import { parseLink } from "./src/deepLinks";
+import { parseLink, shareLinks } from "./src/deepLinks";
 import { registerPush, setBadge, startPush, unregisterPush } from "./src/push";
 import PublishedSheet, { PublishedInfo } from "./src/components/PublishedSheet";
 import OnboardingScreen, { onboardingSteps } from "./src/screens/OnboardingScreen";
@@ -183,7 +184,7 @@ export default function App() {
   const [proposalIds, setProposalIds] = useState<string[]>([]);
   const [proposalFor, setProposalFor] = useState<{ id: string; name: string; imgUrl: string | null } | null>(null);
   const [overlay, setOverlay] = useState<
-    "edit" | "settings" | "messages" | "publish" | "candidates" | "folders" | "portfolio" | "match" | "plan" | "verification" | "pages" | "pageForm" | "pageDetail" | "notifications" | "applications" | "help" | "success" | "cv" | "representation" | "proposals" | "invite" | "review" | "reports" | "compare" | "myClub" | "tryouts" | "guides" | "leagues" | "clubs" | "signings" | "countries" | "news" | "search" | "board" | "admin" | null
+    "edit" | "settings" | "messages" | "publish" | "candidates" | "folders" | "portfolio" | "match" | "plan" | "verification" | "pages" | "pageForm" | "pageDetail" | "notifications" | "applications" | "help" | "coach" | "success" | "cv" | "representation" | "proposals" | "invite" | "review" | "reports" | "compare" | "myClub" | "tryouts" | "guides" | "leagues" | "clubs" | "signings" | "countries" | "news" | "search" | "board" | "admin" | null
   >(null);
   const [myOffers, setMyOffers] = useState<MyOffer[]>(INITIAL_MY_OFFERS);
   const [activeOfferId, setActiveOfferId] = useState<string | null>(null);
@@ -1652,7 +1653,16 @@ export default function App() {
       />
     );
   } else if (overlay === "cv") {
-    content = <CVScreen user={user} profile={profile} verified={verification === "verified"} onBack={() => setOverlay(null)} />;
+    content = (
+      <CVScreen
+        user={user}
+        profile={profile}
+        verified={verification === "verified"}
+        profileUrl={shareLinks.user(session?.userId ?? "demo")}
+        canDownload={plans.visibility === "profesional"}
+        onBack={() => setOverlay(null)}
+      />
+    );
   } else if (overlay === "proposals") {
     content = (
       <ProposalsScreen
@@ -1837,7 +1847,9 @@ export default function App() {
   } else if (overlay === "success") {
     content = <SuccessCasesScreen onBack={() => setOverlay(null)} />;
   } else if (overlay === "help") {
-    content = <HelpScreen onBack={() => setOverlay("settings")} />;
+    content = <HelpScreen onBack={() => setOverlay("settings")} onOpenCoach={() => setOverlay("coach")} />;
+  } else if (overlay === "coach") {
+    content = <CoachScreen live={!!session} firstName={String(user.name ?? "").trim().split(" ")[0] || undefined} onBack={() => setOverlay("help")} />;
   } else if (overlay === "applications") {
     content = (
       <MyApplicationsScreen
@@ -2211,7 +2223,7 @@ export default function App() {
           </Animated.View>
           {depth > 0 && <View style={styles.edge} {...edgeSwipe.panHandlers} />}
         </SafeAreaView>
-        {!adminMode && overlay !== "edit" && overlay !== "publish" && !((overlay === "pages" || overlay === "reports" || overlay === "myClub" || overlay === "portfolio" || overlay === "admin" || overlay === "news") && pagesWizard && !selectedClub && !selectedLeague && !selectedPlayer) && <TabBar active={tab} onChange={changeTab} showPanel={canRecruit} />}
+        {!adminMode && overlay !== "edit" && overlay !== "publish" && overlay !== "coach" && !((overlay === "pages" || overlay === "reports" || overlay === "myClub" || overlay === "portfolio" || overlay === "admin" || overlay === "news") && pagesWizard && !selectedClub && !selectedLeague && !selectedPlayer) && <TabBar active={tab} onChange={changeTab} showPanel={canRecruit} />}
         <Celebration data={celebrate} onDone={endCelebrate} />
         <NetBanner />
         <UpdateBanner />

@@ -216,3 +216,43 @@ async def explore_top(pw, run):
             await s.tab("explorar")
             await pg.wait_for_timeout(1500)
         await s.step("Top 10 de la semana y fichajes reales", open_, must_see=["Top 10 de la semana", "Ariel Top", "50 visitas", "Últimos fichajes", "Fede Fichaje"])
+
+
+async def coach_ficha(pw, run):
+    """Coach (soporte con IA) con cuenta real, y la ficha sin datos de contacto."""
+    acc = ACCOUNTS["jugador (cuenta)"]
+    base = make_server(acc, {})
+    reply = {"id": "c1", "status": "AI", "messages": [
+        {"id": "m1", "role": "USER", "body": "Tengo una duda sobre mi cuenta", "createdAt": "2026-12-12T10:00:00Z"},
+        {"id": "m2", "role": "AI", "body": "Podés cambiar tu contraseña desde **Ajustes**.", "createdAt": "2026-12-12T10:00:02Z"}]}
+
+    async def handler(route):
+        url = route.request.url.split("railway.app", 1)[-1]
+        if url.startswith("/support/message"):
+            return await route.fulfill(status=200, content_type="application/json", body=json.dumps(reply))
+        if url.startswith("/support/me"):
+            return await route.fulfill(status=200, content_type="application/json", body=json.dumps({"enabled": True, "unread": 0}))
+        if url.startswith("/support/case"):
+            return await route.fulfill(status=200, content_type="application/json", body="null")
+        if url.startswith("/support/message"):
+            return await route.fulfill(status=200, content_type="application/json", body=json.dumps(reply))
+        await base(route)
+
+    async with LiveSession(pw, run, "coach", acc, handler) as s:
+        s.suite = "Coach y ficha (cuenta real)"
+
+        async def coach(pg):
+            await s.open("help")
+            await pg.wait_for_timeout(500)
+            await s.click("Hablar con Coach")
+            await pg.wait_for_timeout(800)
+            await s.click("Mi cuenta", last=True)
+            await pg.wait_for_timeout(1500)
+        await s.step("Coach responde y pregunta si se resolvió", coach, must_see=["Podés cambiar tu contraseña desde", "¿Pudimos resolver tu consulta?"])
+
+        async def ficha(pg):
+            await s.open("cv")
+            await pg.wait_for_timeout(900)
+            txt = await s.visible_text()
+            assert "@" not in txt, "la ficha muestra un mail"
+        await s.step("Ficha sin mail ni teléfono", ficha, must_see=["Mi ficha FutboLink", "Contacto a través de FutboLink"])

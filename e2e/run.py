@@ -26,6 +26,7 @@ async def main():
             await live.proposal(pw, run)
             await live.search_rep(pw, run)
             await live.explore_top(pw, run)
+            await live.coach_ficha(pw, run)
         for j in journeys.ALL:
             if ONLY and j.__name__ not in ONLY and "journeys" not in ONLY: continue
             try:

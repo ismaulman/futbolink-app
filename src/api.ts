@@ -2782,6 +2782,31 @@ export function viewSigning(id: string) {
   return request<any>("POST", `/fichajes/${encodeURIComponent(id)}/view`).catch(() => undefined);
 }
 
+// ---------------------------------------------------------------- Coach (soporte con IA, el mismo chat de la web)
+export type CoachMessage = { id: string; role: "USER" | "AI" | "ADMIN"; body: string; imageUrl?: string | null; action?: "OFFER_CANCEL" | null; createdAt: string };
+export type CoachCase = { id: string; status: "AI" | "ESCALATED" | "ANSWERED" | "RESOLVED"; messages: CoachMessage[] };
+export async function fetchCoachMe(): Promise<{ enabled: boolean; unread: number }> {
+  const r = await request<any>("GET", "/support/me");
+  return { enabled: !!r?.enabled, unread: Number(r?.unread) || 0 };
+}
+export async function fetchCoachCase(): Promise<CoachCase | null> {
+  const r = await request<any>("GET", "/support/case");
+  return r && r.id ? { ...r, messages: Array.isArray(r.messages) ? r.messages : [] } : null;
+}
+export async function sendCoachMessage(text: string, imageUrl?: string): Promise<CoachCase> {
+  const r = await request<any>("POST", "/support/message", imageUrl ? { text, imageUrl } : { text });
+  return { ...r, messages: Array.isArray(r?.messages) ? r.messages : [] };
+}
+export function closeCoachCase(id: string) {
+  return request<{ ok: true }>("POST", `/support/cases/${encodeURIComponent(id)}/close`);
+}
+export function respondCoachCancelOffer(id: string, confirm: boolean) {
+  return request<CoachCase>("POST", `/support/cases/${encodeURIComponent(id)}/cancel-offer`, { confirm });
+}
+export function escalateCoachCase(id: string) {
+  return request<CoachCase>("POST", `/support/cases/${encodeURIComponent(id)}/unresolved`);
+}
+
 // ---------------------------------------------------------------- top 10 más vistos de la semana (Explorar)
 export type MostViewed = { id: string; rank: number; name: string; position: string; nationality: string; imgUrl: string | null; age: number; views: number };
 export async function fetchMostViewedWeek(): Promise<MostViewed[]> {

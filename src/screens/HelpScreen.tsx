@@ -4,6 +4,7 @@ import { Linking, Pressable, ScrollView, StyleSheet, TextInput, View } from "rea
 import { useTranslation } from "react-i18next";
 import Text from "../components/AppText";
 import ScreenHeader from "../components/ScreenHeader";
+import { CoachAvatar } from "./CoachScreen";
 import { COLORS, FONT, RADIUS } from "../theme";
 
 const SUPPORT_EMAIL = "futbolink.contacto@gmail.com";
@@ -17,9 +18,9 @@ const CATEGORIES: { key: string; count: number }[] = [
   { key: "safety", count: 5 },
 ];
 
-type Props = { onBack: () => void };
+type Props = { onBack: () => void; onOpenCoach?: () => void };
 
-export default function HelpScreen({ onBack }: Props) {
+export default function HelpScreen({ onBack, onOpenCoach }: Props) {
   const { t } = useTranslation();
   const [query, setQuery] = useState("");
   const [category, setCategory] = useState<string>("ALL");
@@ -49,6 +50,22 @@ export default function HelpScreen({ onBack }: Props) {
     <View style={styles.screen}>
       <ScreenHeader title={t("help.title")} onBack={onBack} />
       <ScrollView contentContainerStyle={styles.content} keyboardShouldPersistTaps="handled" showsVerticalScrollIndicator={false}>
+        {!!onOpenCoach && (
+          <Pressable onPress={onOpenCoach} style={({ pressed }) => [styles.coach, pressed && { opacity: 0.9 }]}>
+            <View style={styles.coachTop}>
+              <CoachAvatar size={52} />
+              <View style={{ flex: 1 }}>
+                <Text style={styles.coachTitle}>{t("coach.teaserTitle")}</Text>
+                <Text style={styles.coachText}>{t("coach.teaserBody")}</Text>
+              </View>
+            </View>
+            <View style={styles.coachBtn}>
+              <Ionicons name="chatbubble-ellipses-outline" size={18} color={COLORS.white} />
+              <Text style={styles.coachBtnText}>{t("coach.cta")}</Text>
+            </View>
+          </Pressable>
+        )}
+        <Text style={styles.faqTitle}>{t("coach.faqTitle")}</Text>
         <View style={styles.search}>
           <Ionicons name="search-outline" size={18} color={COLORS.subtle} />
           <TextInput
@@ -97,8 +114,8 @@ export default function HelpScreen({ onBack }: Props) {
         <View style={styles.support}>
           <Text style={styles.supportTitle}>{t("help.stillNeed")}</Text>
           <Text style={styles.supportText}>{t("help.stillNeedText")}</Text>
-          <Pressable onPress={() => Linking.openURL(`mailto:${SUPPORT_EMAIL}`)} style={styles.cta}>
-            <Text style={styles.ctaText}>{t("help.contact")}</Text>
+          <Pressable onPress={onOpenCoach ?? (() => Linking.openURL(`mailto:${SUPPORT_EMAIL}`))} style={styles.cta}>
+            <Text style={styles.ctaText}>{onOpenCoach ? t("coach.cta") : t("help.contact")}</Text>
           </Pressable>
         </View>
       </ScrollView>
@@ -109,6 +126,13 @@ export default function HelpScreen({ onBack }: Props) {
 const styles = StyleSheet.create({
   screen: { flex: 1, backgroundColor: COLORS.background },
   content: { paddingBottom: 32 },
+  coach: { margin: 16, marginBottom: 6, padding: 16, gap: 14, borderRadius: RADIUS.md, borderWidth: 1, borderColor: COLORS.border, backgroundColor: COLORS.white },
+  coachTop: { flexDirection: "row", alignItems: "center", gap: 14 },
+  coachTitle: { fontSize: 17, fontWeight: "700", color: COLORS.ink },
+  coachText: { fontSize: 14, color: COLORS.muted, marginTop: 2 },
+  coachBtn: { flexDirection: "row", alignItems: "center", justifyContent: "center", gap: 8, height: 46, borderRadius: RADIUS.pill, backgroundColor: COLORS.primary },
+  coachBtnText: { fontSize: 15, fontWeight: "700", color: COLORS.white },
+  faqTitle: { fontSize: 18, fontWeight: "800", color: COLORS.ink, marginHorizontal: 16, marginTop: 18, letterSpacing: -0.3 },
   search: {
     flexDirection: "row",
     alignItems: "center",
@@ -137,6 +161,6 @@ const styles = StyleSheet.create({
   support: { alignItems: "center", padding: 24, marginTop: 8 },
   supportTitle: { fontSize: 16, fontWeight: "500", color: COLORS.ink },
   supportText: { fontSize: 13, color: COLORS.muted, marginTop: 4 },
-  cta: { marginTop: 16, backgroundColor: COLORS.primary, borderRadius: RADIUS.md, paddingHorizontal: 20, paddingVertical: 12 },
+  cta: { marginTop: 16, backgroundColor: COLORS.primary, borderRadius: RADIUS.pill, paddingHorizontal: 22, paddingVertical: 12 },
   ctaText: { color: "#fff", fontWeight: "500", fontSize: 14 },
 });

@@ -10,6 +10,7 @@ import ScreenHeader from "../components/ScreenHeader";
 import { NotificationPrefs, VerificationStatus } from "../data";
 import { analyticsAllowed, analyticsOn, setAnalyticsAllowed } from "../analytics";
 import i18n, { LANGUAGES } from "../i18n";
+import Flag from "../components/Flag";
 import { COLORS, RADIUS } from "../theme";
 import { DeleteAccountButton, IntentSection, MyPlanSection, SearchVisibilityRow, TalentAlertsList } from "../components/AccountLive";
 
@@ -153,22 +154,25 @@ export default function SettingsScreen({
     <View style={styles.screen}>
       <ScreenHeader title={t("settings.title")} onBack={onBack} />
       <ScrollView contentContainerStyle={styles.content} showsVerticalScrollIndicator={false}>
-        <Text style={styles.section}>{t("settings.language")}</Text>
-        <View style={styles.langRow}>
-          {LANGUAGES.map((lang) => {
-            const active = i18n.language === lang.code;
-            return (
-              <Pressable
-                key={lang.code}
-                onPress={() => i18n.changeLanguage(lang.code)}
-                style={[styles.chip, active && styles.chipActive]}
-              >
-                <Text style={[styles.chipText, active && styles.chipTextActive]}>
-                  {lang.label}
-                </Text>
-              </Pressable>
-            );
-          })}
+        <View style={styles.langLine}>
+          <Text style={[styles.section, styles.langLabel]}>{t("settings.language")}</Text>
+          <View style={styles.langSeg}>
+            {LANGUAGES.map((lang) => {
+              const active = i18n.language === lang.code;
+              return (
+                <Pressable
+                  key={lang.code}
+                  onPress={() => i18n.changeLanguage(lang.code)}
+                  style={[styles.langBtn, active && styles.langBtnOn]}
+                  accessibilityLabel={lang.label}
+                  accessibilityState={{ selected: active }}
+                >
+                  <Flag country={lang.flag} size={18} />
+                  <Text style={[styles.langCode, active && styles.langCodeOn]}>{lang.code.toUpperCase()}</Text>
+                </Pressable>
+              );
+            })}
+          </View>
         </View>
 
         {real && <MyPlanSection userId={userId!} role={role} onOpenPlans={onOpenPlan} />}
@@ -303,7 +307,13 @@ const styles = StyleSheet.create({
   screen: { flex: 1 },
   content: { padding: 16, paddingBottom: 32 },
   section: { fontSize: 16, fontWeight: "500", color: COLORS.ink, marginTop: 20, marginBottom: 10 },
-  langRow: { flexDirection: "row", flexWrap: "wrap", gap: 8 },
+  langLine: { flexDirection: "row", alignItems: "center", justifyContent: "space-between", gap: 10, marginTop: 8 },
+  langLabel: { marginTop: 0, marginBottom: 0 },
+  langSeg: { flexDirection: "row", padding: 3, gap: 2, borderRadius: RADIUS.pill, backgroundColor: COLORS.surface },
+  langBtn: { flexDirection: "row", alignItems: "center", gap: 5, height: 32, paddingHorizontal: 9, borderRadius: RADIUS.pill },
+  langBtnOn: { backgroundColor: COLORS.white, borderWidth: 1, borderColor: COLORS.border },
+  langCode: { fontSize: 12, fontWeight: "700", color: COLORS.muted },
+  langCodeOn: { color: COLORS.ink },
   chip: {
     paddingHorizontal: 14,
     paddingVertical: 8,

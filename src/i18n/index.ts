@@ -8,10 +8,10 @@ import pt from "./locales/pt.json";
 
 // Mismos idiomas que la web.
 export const LANGUAGES = [
-  { code: "es", label: "Español" },
-  { code: "en", label: "English" },
-  { code: "it", label: "Italiano" },
-  { code: "pt", label: "Português" },
+  { code: "es", label: "Español", flag: "ES" },
+  { code: "en", label: "English", flag: "GB" },
+  { code: "it", label: "Italiano", flag: "IT" },
+  { code: "pt", label: "Português", flag: "BR" },
 ] as const;
 
 export type LanguageCode = (typeof LANGUAGES)[number]["code"];
