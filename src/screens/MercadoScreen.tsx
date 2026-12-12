@@ -2,6 +2,8 @@ import { Ionicons } from "@expo/vector-icons";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { ActivityIndicator, FlatList, Modal, Pressable, ScrollView, StyleSheet, TextInput, View } from "react-native";
 import Animated, { FadeInDown } from "react-native-reanimated";
+import ReputationBadge from "../components/ReputationBadge";
+import OffersMap from "../components/OffersMap";
 import PressableScale from "../ui/PressableScale";
 import { haptic } from "../ui/feedback";
 import { useTranslation } from "react-i18next";
@@ -39,6 +41,26 @@ const ALL = "";
 const unique = (values: string[]) => Array.from(new Set(values.filter(Boolean)));
 type LeagueOpt = { id: string; name: string; logo: string | null; n?: number };
 
+const DEMO_REP: api.Reputation = {
+  kind: "PLAYER",
+  score: 64,
+  level: "MEDIUM",
+  factors: [
+    { key: "profile", points: 18, max: 30 },
+    { key: "responses", points: 20, max: 25 },
+    { key: "fit", points: 14, max: 20 },
+    { key: "views", points: 7, max: 15 },
+    { key: "constancy", points: 5, max: 10 },
+  ],
+  next: "profile",
+  answered: 3,
+  ignored: 0,
+  applied: 4,
+  matching: 3,
+  xp: { total: 340, level: 3, maxLevel: 10, inLevel: 90, levelSize: 200, toNext: 110, maxed: false },
+  missions: { week: "", items: [{ key: "match1", kind: "weekly", progress: 1, target: 1, done: true, xp: 20 }, { key: "video", kind: "profile", progress: 0, target: 1, done: false, xp: 40 }] },
+};
+
 type Props = {
   offers: Offer[];
   appliedIds: string[];
@@ -75,6 +97,17 @@ export default function MercadoScreen({
   const isSeeker = user.role !== "agency";
   const isStaff = user.role === "staff";
   const [view, setView] = useState<View_>(isSeeker ? "forYou" : "offers");
+  const [showMap, setShowMap] = useState(false);
+  // Reputación (solo la ve quien la tiene). En modo demo, un ejemplo.
+  const [rep, setRep] = useState<api.Reputation | null>(null);
+  useEffect(() => {
+    if (!live) return setRep(DEMO_REP);
+    let alive = true;
+    api.fetchReputation(isSeeker).then((r) => alive && setRep(r));
+    return () => {
+      alive = false;
+    };
+  }, [live, isSeeker]);
   const [showFilters, setShowFilters] = useState(false);
   const [showAlerts, setShowAlerts] = useState(false);
 
@@ -224,9 +257,15 @@ export default function MercadoScreen({
 
   return (
     <View style={styles.screen}>
+      <OffersMap open={showMap} offers={allOffers} onClose={() => setShowMap(false)} onOpenOffer={onOpenOffer} />
       <View style={styles.header}>
         <View style={styles.titleRow}>
           <Text style={styles.heading}>{t("market.title")}</Text>
+          {!!rep && <ReputationBadge rep={rep} />}
+          <View style={{ flex: 1 }} />
+          <PressableScale onPress={() => (haptic.tap(), setShowMap(true))} style={styles.iconBtn} scaleTo={0.9} accessibilityLabel={t("map.title")}>
+            <Ionicons name="map-outline" size={21} color={COLORS.ink} />
+          </PressableScale>
           <PressableScale onPress={() => setShowAlerts(true)} style={styles.iconBtn} scaleTo={0.9}>
             <Ionicons name="notifications-outline" size={21} color={COLORS.ink} />
             {alerts.length > 0 && <View style={styles.dot} />}
@@ -462,8 +501,8 @@ const styles = StyleSheet.create({
   bannerLink: { fontSize: 13, fontWeight: "500", color: COLORS.primaryDark, marginTop: 8 },
   header: { paddingHorizontal: 20, paddingTop: 14, paddingBottom: 4 },
   titleRow: { flexDirection: "row", alignItems: "center", gap: 8 },
-  heading: { flex: 1, fontSize: 30, fontWeight: "700", color: COLORS.ink, letterSpacing: -0.8 },
-  iconBtn: { width: 42, height: 42, borderRadius: 21, backgroundColor: COLORS.surface, alignItems: "center", justifyContent: "center" },
+  heading: { fontSize: 26, fontWeight: "700", color: COLORS.ink, letterSpacing: -0.8 },
+  iconBtn: { width: 40, height: 40, borderRadius: 20, backgroundColor: COLORS.white, borderWidth: 1, borderColor: COLORS.border, alignItems: "center", justifyContent: "center" },
   iconBtnOn: { backgroundColor: COLORS.primarySoft },
   dot: { position: "absolute", top: 10, right: 11, width: 8, height: 8, borderRadius: 4, backgroundColor: COLORS.primary },
   badge: {

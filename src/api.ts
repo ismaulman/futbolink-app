@@ -771,6 +771,9 @@ export async function fetchForYouFeed(labels: { salaryOpen: string }) {
         "position" | "secondaryPosition" | "country" | "recent"
       )[],
     }));
+  // El servidor las ordena por cuánto encajan y así quedaban arriba búsquedas viejas.
+  // Pedido de Ismael: siempre las más recientes primero (entre iguales, la que más encaja).
+  items.sort((a: { offer: Offer; score: number }, b: { offer: Offer; score: number }) => a.offer.postedHoursAgo - b.offer.postedHoursAgo || b.score - a.score);
   return { items, fallback: !!res?.fallback, profileComplete: res?.profileComplete !== false };
 }
 
@@ -2959,4 +2962,37 @@ export async function fetchEngagement(userId: string): Promise<Engagement | null
   } catch {
     return null;
   }
+}
+
+// Reputación (como la web): la del jugador viene en el panel del Mercado; la de quien recluta, aparte.
+// Solo la ve quien la tiene.
+export type Reputation = {
+  kind?: "PLAYER" | "RECRUITER" | "AGENCY";
+  score: number;
+  level: "HIGH" | "MEDIUM" | "LOW";
+  factors: { key: string; points: number; max: number }[];
+  next: string | null;
+  answered: number;
+  ignored: number;
+  applied?: number;
+  matching?: number;
+  offers?: number;
+  sent?: number;
+  penalty?: number;
+  genderPenalty?: number;
+  wrongGenderApplied?: number;
+  xp?: { total: number; level: number; maxLevel: number; inLevel: number; levelSize: number; toNext: number; maxed: boolean };
+  scope?: "CLUB" | "MULTI";
+  missions?: { week: string; items: { key: string; kind: string; progress: number; target: number; done: boolean; xp: number }[] };
+};
+export async function fetchReputation(seeker: boolean): Promise<Reputation | null> {
+  try {
+    const r = seeker ? (await request<any>("GET", "/market/seeker-panel"))?.reputation : await request<any>("GET", "/market/reputation");
+    return r && typeof r.score === "number" ? (r as Reputation) : null;
+  } catch {
+    return null;
+  }
+}
+export async function setRecruitScope(scope: "CLUB" | "MULTI") {
+  await request("PUT", "/market/recruit-scope", { scope });
 }

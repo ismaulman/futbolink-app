@@ -11,7 +11,7 @@ import { useTranslation } from "react-i18next";
 import Text from "../components/AppText";
 import Crest from "../components/Crest";
 import Flag from "../components/Flag";
-import { FeaturedSeal, SaveButton } from "../components/OfferCard";
+import { FeaturedSeal, OfferLogo, SaveButton } from "../components/OfferCard";
 import { Offer, Player } from "../data";
 import { tc } from "../i18n";
 import { timeAgo } from "../i18n/format";
@@ -44,13 +44,15 @@ type Props = {
 function Info({ icon, label, value, accent }: { icon: IconName; label: string; value: string; accent?: boolean }) {
   return (
     <View style={styles.info}>
-      <View style={styles.infoIcon}>
-        <Ionicons name={icon} size={17} color={COLORS.primaryDark} />
+      <View style={styles.infoHead}>
+        <Ionicons name={icon} size={15} color={COLORS.muted} />
+        <Text style={styles.infoLabel} numberOfLines={1}>
+          {label}
+        </Text>
       </View>
-      <View style={styles.flex}>
-        <Text style={styles.infoLabel}>{label}</Text>
-        <Text style={[styles.infoValue, accent && styles.accent]}>{value}</Text>
-      </View>
+      <Text style={[styles.infoValue, accent && styles.accent]} numberOfLines={2}>
+        {value}
+      </Text>
     </View>
   );
 }
@@ -172,11 +174,7 @@ export default function OfertaScreen({ offer, applied, live, onBack, onApply, on
           </Animated.View>
         )}
         <Animated.View entering={FadeIn.duration(300)} style={styles.hero}>
-          {offer.logo && !logoBroken ? (
-            <Image source={{ uri: offer.logo }} style={styles.logo} resizeMode="contain" onError={() => setLogoBroken(true)} />
-          ) : (
-            <Crest name={org.club?.name ?? offer.title} size={96} logo={org.club?.logo} />
-          )}
+          <OfferLogo offer={offer} size={112} />
         </Animated.View>
 
         {offer.featured && (
@@ -219,7 +217,8 @@ export default function OfertaScreen({ offer, applied, live, onBack, onApply, on
               <Text style={styles.chipText}>{tc(offer.country)}</Text>
             </PressableScale>
           )}
-          {!!org.club && (
+          {/* El club que publica nunca se muestra (regla de FutboLink); solo a quien la publicó. */}
+          {!!org.club && !!own && (
             <PressableScale onPress={() => onOpenClub?.(org.club!)} feel="select" style={styles.chip}>
               <Crest name={org.club.name} logo={org.club.logo} size={20} />
               <Text style={styles.chipText}>{org.club.name}</Text>
@@ -234,13 +233,13 @@ export default function OfertaScreen({ offer, applied, live, onBack, onApply, on
         </View>
 
         <View style={styles.salaryBox}>
-          <Ionicons name="cash-outline" size={20} color={COLORS.primaryDark} />
+          <Text style={styles.salaryLabel}>{t("offer.salaryLabel")}</Text>
           <Text style={styles.salary}>{offer.salary || t("api.salaryOpen")}</Text>
         </View>
 
         {me !== undefined && !own && !agency && <MatchCard player={me} offer={offer} />}
 
-        <View style={styles.card}>
+        <View style={styles.grid}>
           {rows
             .filter(([, , v]) => !!v && v !== "—")
             .map(([icon, label, value, accent]) => (
@@ -254,7 +253,7 @@ export default function OfertaScreen({ offer, applied, live, onBack, onApply, on
             <View style={styles.card}>
               {offer.requirements.map((item) => (
                 <View key={item} style={styles.bullet}>
-                  <Ionicons name="checkmark-circle" size={17} color={COLORS.primary} />
+                  <Ionicons name="checkmark" size={18} color={COLORS.primaryDark} />
                   <Text style={styles.bulletText}>{item}</Text>
                 </View>
               ))}
@@ -265,11 +264,11 @@ export default function OfertaScreen({ offer, applied, live, onBack, onApply, on
         {offer.extras.length > 0 && (
           <>
             <Text style={styles.section}>{t("offer.benefits")}</Text>
-            <View style={styles.card}>
+            <View style={styles.perks}>
               {offer.extras.map((item) => (
-                <View key={item} style={styles.bullet}>
-                  <Ionicons name="gift-outline" size={17} color={COLORS.primaryDark} />
-                  <Text style={styles.bulletText}>{tc(item)}</Text>
+                <View key={item} style={styles.perk}>
+                  <Ionicons name="checkmark-circle" size={15} color={COLORS.primaryDark} />
+                  <Text style={styles.perkText}>{tc(item)}</Text>
                 </View>
               ))}
             </View>
@@ -401,25 +400,30 @@ const styles = StyleSheet.create({
   logo: { width: 120, height: 120 },
   featured: { flexDirection: "row", alignItems: "center", gap: 5, alignSelf: "center", marginTop: 10, paddingHorizontal: 10, paddingVertical: 4, borderRadius: RADIUS.pill, backgroundColor: "#FEF6E0" },
   featuredText: { fontSize: 12, fontWeight: "700", color: "#9A6B00" },
-  title: { fontSize: 22, lineHeight: 28, fontWeight: "700", color: COLORS.ink, textAlign: "center", marginTop: 10 },
+  title: { fontSize: 24, lineHeight: 30, fontWeight: "800", color: COLORS.ink, textAlign: "center", marginTop: 14, letterSpacing: -0.3 },
   links: { flexDirection: "row", flexWrap: "wrap", justifyContent: "center", gap: 8, marginTop: 14 },
   chip: { flexDirection: "row", alignItems: "center", gap: 7, height: 36, paddingHorizontal: 12, borderRadius: RADIUS.pill, backgroundColor: COLORS.white, borderWidth: 1, borderColor: COLORS.border },
   chipText: { fontSize: 14, fontWeight: "600", color: COLORS.ink },
-  salaryBox: { flexDirection: "row", alignItems: "center", gap: 8, marginTop: 18, padding: 14, borderRadius: RADIUS.md, backgroundColor: COLORS.primarySoft },
-  salary: { flex: 1, fontSize: 18, fontWeight: "700", color: COLORS.primaryDark },
+  salaryBox: { marginTop: 18, paddingVertical: 14, paddingHorizontal: 16, borderRadius: RADIUS.md, backgroundColor: COLORS.primarySoft, alignItems: "center" },
+  salaryLabel: { fontSize: 12, fontWeight: "700", color: COLORS.primaryDark, textTransform: "uppercase", letterSpacing: 0.6 },
+  salary: { fontSize: 22, fontWeight: "800", color: COLORS.ink, marginTop: 2, textAlign: "center" },
+  grid: { flexDirection: "row", flexWrap: "wrap", marginTop: 12, borderRadius: RADIUS.md, borderWidth: 1, borderColor: COLORS.border, overflow: "hidden" },
+  infoHead: { flexDirection: "row", alignItems: "center", gap: 6 },
+  perks: { flexDirection: "row", flexWrap: "wrap", gap: 8, marginTop: 10 },
+  perk: { flexDirection: "row", alignItems: "center", gap: 6, height: 36, paddingHorizontal: 12, borderRadius: RADIUS.pill, backgroundColor: COLORS.primarySoft },
+  perkText: { fontSize: 14, fontWeight: "600", color: COLORS.primaryDark },
   posted: { fontSize: 12, color: COLORS.muted },
-  card: { marginTop: 12, padding: 14, borderRadius: RADIUS.md, backgroundColor: COLORS.white, ...SHADOW.card },
-  info: { flexDirection: "row", alignItems: "center", gap: 12, paddingVertical: 8 },
-  infoIcon: { width: 34, height: 34, borderRadius: 17, backgroundColor: COLORS.primarySoft, alignItems: "center", justifyContent: "center" },
-  infoLabel: { fontSize: 12, color: COLORS.muted },
-  infoValue: { fontSize: 15, fontWeight: "600", color: COLORS.ink, marginTop: 1 },
+  card: { marginTop: 10, padding: 16, borderRadius: RADIUS.md, backgroundColor: COLORS.white, borderWidth: 1, borderColor: COLORS.border },
+  info: { width: "50%", paddingVertical: 12, paddingHorizontal: 14, borderBottomWidth: StyleSheet.hairlineWidth, borderRightWidth: StyleSheet.hairlineWidth, borderColor: COLORS.border },
+  infoLabel: { fontSize: 12, color: COLORS.muted, flexShrink: 1 },
+  infoValue: { fontSize: 15, fontWeight: "700", color: COLORS.ink, marginTop: 4 },
   accent: { color: COLORS.primaryDark },
-  section: { fontSize: 13, fontWeight: "700", color: COLORS.muted, textTransform: "uppercase", letterSpacing: 0.5, marginTop: 22 },
+  section: { fontSize: 17, fontWeight: "800", color: COLORS.ink, marginTop: 24 },
   bullet: { flexDirection: "row", alignItems: "flex-start", gap: 10, paddingVertical: 6 },
   bulletText: { flex: 1, fontSize: 15, color: COLORS.ink },
   body: { fontSize: 15, lineHeight: 23, color: COLORS.ink },
   footer: { paddingHorizontal: 16, paddingTop: 12, backgroundColor: COLORS.white, borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: COLORS.border },
-  applyButton: { flexDirection: "row", gap: 8, height: 52, borderRadius: RADIUS.sm, backgroundColor: COLORS.primary, alignItems: "center", justifyContent: "center" },
+  applyButton: { flexDirection: "row", gap: 8, height: 52, borderRadius: RADIUS.pill, backgroundColor: COLORS.primary, alignItems: "center", justifyContent: "center" },
   appliedButton: { backgroundColor: COLORS.primarySoft },
   applyText: { fontSize: 16, fontWeight: "700", color: COLORS.white },
   appliedText: { color: COLORS.primaryDark },
