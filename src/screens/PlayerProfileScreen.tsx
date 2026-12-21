@@ -1,3 +1,4 @@
+import { TourTarget } from "../components/GuidedTour";
 import { Ionicons } from "@expo/vector-icons";
 import { useEffect, useMemo, useState } from "react";
 import * as api from "../api";
@@ -361,9 +362,11 @@ export default function PlayerProfileScreen({
           <View style={{ flexDirection: "row", alignItems: "center", gap: 16 }}>
             {shareBtn}
             {onSettings && (
-              <Pressable onPress={onSettings} hitSlop={10} accessibilityLabel={t("profile.settings")}>
+              <TourTarget id="profile-settings">
+<Pressable onPress={onSettings} hitSlop={10} accessibilityLabel={t("profile.settings")}>
                 <Ionicons name="settings-outline" size={24} color={COLORS.ink} />
               </Pressable>
+</TourTarget>
             )}
           </View>
         </View>

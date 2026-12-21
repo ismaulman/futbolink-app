@@ -8,6 +8,7 @@ import { useTranslation } from "react-i18next";
 import { COLORS } from "../theme";
 import { haptic } from "../ui/feedback";
 import Text from "./AppText";
+import { TourTarget } from "./GuidedTour";
 
 export type TabKey = "inicio" | "mercado" | "explorar" | "buscar" | "publicar" | "panel" | "perfil";
 
@@ -80,13 +81,13 @@ export default function TabBar({ active, onChange, showPanel, items, badges }: P
         if (tab.key === "publicar") {
           // Botón destacado para publicar una búsqueda.
           return (
+            <TourTarget key={tab.key} id={`tab-${tab.key}`} style={styles.tab}>
             <Pressable
-              key={tab.key}
               onPress={() => {
                 haptic.press();
                 onChange(tab.key);
               }}
-              style={styles.tab}
+              style={styles.tabInner}
               accessibilityRole="button"
               accessibilityLabel={t(tab.label)}
             >
@@ -95,16 +96,17 @@ export default function TabBar({ active, onChange, showPanel, items, badges }: P
               </View>
               <Text style={[styles.label, styles.labelActive]}>{t(tab.label)}</Text>
             </Pressable>
+            </TourTarget>
           );
         }
         return (
+          <TourTarget key={tab.key} id={`tab-${tab.key}`} style={styles.tab}>
           <Pressable
-            key={tab.key}
             onPress={() => {
               if (!isActive) haptic.select();
               onChange(tab.key);
             }}
-            style={styles.tab}
+            style={styles.tabInner}
             accessibilityRole="tab"
             accessibilityState={{ selected: isActive }}
             accessibilityLabel={t(tab.label)}
@@ -119,6 +121,7 @@ export default function TabBar({ active, onChange, showPanel, items, badges }: P
             </View>
             <Text style={[styles.label, isActive && styles.labelActive]}>{t(tab.label)}</Text>
           </Pressable>
+          </TourTarget>
         );
       })}
     </View>
@@ -145,7 +148,8 @@ const styles = StyleSheet.create({
   row: { flexDirection: "row" },
   pillWrap: { position: "absolute", top: 0, bottom: 0, left: 0, alignItems: "center" },
   pill: { width: 58, height: 32, borderRadius: 16, backgroundColor: COLORS.primarySoft },
-  tab: { flex: 1, alignItems: "center", gap: 2, paddingTop: 4 },
+  tab: { flex: 1 },
+  tabInner: { flex: 1, alignItems: "center", gap: 2, paddingTop: 4 },
   label: { fontSize: 11, color: COLORS.subtle, fontWeight: "500" },
   labelActive: { color: COLORS.primaryDark, fontWeight: "600" },
   badge: { position: "absolute", top: -4, right: -10, minWidth: 18, height: 18, borderRadius: 9, paddingHorizontal: 4, backgroundColor: COLORS.danger, alignItems: "center", justifyContent: "center" },

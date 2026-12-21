@@ -221,4 +221,34 @@ async def agencia(pw, run):
         await s.step("Propuestas: nueva propuesta", proposals)
 
 
-ALL = [jugador, club, agencia]
+async def recorrido(pw, run):
+    """Recorrido guiado (staff y agencia)"""
+    for role in ["club", "agencia"]:
+        async with Session(pw, run, "Recorrido guiado", role) as s:
+            pg = s.page
+
+            async def home(pg):
+                await s.tab("inicio")
+                await pg.wait_for_timeout(500)
+            await s.step(f"{role}: inicio con primeros pasos", home, must_see=["Primeros pasos", "Así viene tu actividad de reclutamiento.", "Ver el recorrido de la app"])
+
+            async def start(pg):
+                await s.tab("panel")
+                await pg.wait_for_timeout(400)
+                await s.click("Ver recorrido")
+                await pg.wait_for_timeout(900)
+            await s.step(f"{role}: abre el recorrido", start, must_see=["¡Bienvenido a FutboLink!", "1 de 10"])
+
+            async def walk(pg):
+                for _ in range(9):
+                    await pg.get_by_text("Siguiente", exact=True).last.click()
+                    await pg.wait_for_timeout(700)
+            await s.step(f"{role}: llega al último paso", walk, must_see=["¡Todo listo!", "10 de 10", "Publicar búsqueda"])
+
+            async def finish(pg):
+                await s.click("Finalizar")
+                await pg.wait_for_timeout(600)
+            await s.step(f"{role}: termina y vuelve al inicio", finish, must_see="Primeros pasos")
+
+
+ALL = [jugador, club, agencia, recorrido]

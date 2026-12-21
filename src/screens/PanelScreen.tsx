@@ -12,6 +12,7 @@ import Button from "../ui/Button";
 import { useTranslation } from "react-i18next";
 import Text from "../components/AppText";
 import { ToolList, Tool } from "../components/ToolRow";
+import { TourTarget } from "../components/GuidedTour";
 import { Folder, MyOffer } from "../data";
 import { timeAgo } from "../i18n/format";
 import { COLORS, RADIUS, SHADOW } from "../theme";
@@ -36,6 +37,8 @@ type Props = {
   admin?: { count: number; onPress: () => void };
   // Con cuenta real: alerta de talento por oferta ("Avisarme de perfiles nuevos", como la web).
   live?: boolean;
+  // Volver a ver el recorrido guiado de la app.
+  onStartTour?: () => void;
 };
 
 function SheetItem({ icon, label, danger, onPress }: { icon: ComponentProps<typeof Ionicons>["name"]; label: string; danger?: boolean; onPress: () => void }) {
@@ -71,6 +74,7 @@ export default function PanelScreen({
   extraTools = [],
   admin,
   live,
+  onStartTour,
 }: Props) {
   const { t } = useTranslation();
   const [alerts, setAlerts] = useState<Record<string, string>>({}); // jobId → id de la alerta
@@ -141,6 +145,12 @@ export default function PanelScreen({
     <ScrollView contentContainerStyle={styles.content} showsVerticalScrollIndicator={false}>
       <View style={styles.titleRow}>
         <Text style={styles.heading}>{t("panel.title")}</Text>
+        {!!onStartTour && (
+          <Pressable onPress={onStartTour} hitSlop={8} style={styles.tourLink}>
+            <Ionicons name="help-circle-outline" size={18} color={COLORS.primaryDark} />
+            <Text style={styles.tourLinkText}>{t("tour.restart")}</Text>
+          </Pressable>
+        )}
       </View>
 
       {admin && (
@@ -163,11 +173,31 @@ export default function PanelScreen({
         </Pressable>
       )}
 
-      <LinearGradient colors={[COLORS.primary, COLORS.brand]} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={styles.stats}>
-        <Stat value={unopened} label={t("panel.unopened")} />
-        <Stat value={offers.length} label={t("panel.published")} />
-        <Stat value={allCandidates.filter((c) => c.interested).length} label={t("panel.interested")} />
-      </LinearGradient>
+      <TourTarget id="panel-head">
+        <LinearGradient colors={[COLORS.primary, COLORS.brand]} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={styles.stats}>
+          <Stat value={unopened} label={t("panel.unopened")} />
+          <Stat value={offers.length} label={t("panel.published")} />
+          <Stat value={allCandidates.filter((c) => c.interested).length} label={t("panel.interested")} />
+        </LinearGradient>
+      </TourTarget>
+
+      {/* Accesos rápidos: lo que más se usa para reclutar, sin bajar hasta Herramientas */}
+      <TourTarget id="panel-quick" style={styles.quickRow}>
+        {(
+          [
+            { key: "match", icon: "sparkles-outline", label: "Recruit Match", onPress: onOpenMatch },
+            ...(onOpenPortfolio ? [{ key: "portfolio", icon: "people-outline", label: t("portfolio.title"), onPress: onOpenPortfolio }] : []),
+            { key: "folders", icon: "folder-outline", label: t("folders.title"), onPress: onOpenFolders },
+          ] as { key: string; icon: ComponentProps<typeof Ionicons>["name"]; label: string; onPress: () => void }[]
+        ).map((q) => (
+          <PressableScale key={q.key} onPress={q.onPress} scaleTo={0.96} style={styles.quick}>
+            <Ionicons name={q.icon} size={22} color={COLORS.ink} />
+            <Text style={styles.quickText} numberOfLines={2}>
+              {q.label}
+            </Text>
+          </PressableScale>
+        ))}
+      </TourTarget>
 
       {unopened > 0 && firstPending && (
         <Animated.View entering={FadeInDown.duration(260)}>
@@ -277,6 +307,11 @@ export default function PanelScreen({
 }
 
 const styles = StyleSheet.create({
+  tourLink: { flexDirection: "row", alignItems: "center", gap: 4, marginLeft: "auto" },
+  tourLinkText: { fontSize: 13, fontWeight: "600", color: COLORS.primaryDark },
+  quickRow: { flexDirection: "row", gap: 10, marginTop: 14 },
+  quick: { flex: 1, alignItems: "center", gap: 6, paddingVertical: 14, paddingHorizontal: 6, borderRadius: 16, borderWidth: 1, borderColor: COLORS.border, backgroundColor: COLORS.white },
+  quickText: { fontSize: 12, fontWeight: "600", color: COLORS.ink, textAlign: "center" },
   adminCard: {
     flexDirection: "row",
     alignItems: "center",
@@ -294,7 +329,7 @@ const styles = StyleSheet.create({
   adminBadge: { minWidth: 26, height: 26, borderRadius: 13, paddingHorizontal: 7, backgroundColor: COLORS.danger, alignItems: "center", justifyContent: "center" },
   adminBadgeText: { fontSize: 13, fontWeight: "800", color: COLORS.white },
   content: { padding: 20, paddingBottom: 40 },
-  titleRow: { marginBottom: 4 },
+  titleRow: { marginBottom: 4, flexDirection: "row", alignItems: "center" },
   heading: { fontSize: 30, fontWeight: "700", color: COLORS.ink, letterSpacing: -0.8 },
   stats: {
     flexDirection: "row",

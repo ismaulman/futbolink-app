@@ -1,3 +1,4 @@
+import { TourTarget } from "../components/GuidedTour";
 import { Ionicons } from "@expo/vector-icons";
 import { Image, Pressable, ScrollView, StyleSheet, View } from "react-native";
 import VerifiedBadge from "../components/VerifiedBadge";
@@ -137,9 +138,11 @@ export default function PerfilScreen({ user, profile, appliedCount, onEdit, onSe
     >
       <View style={styles.topRow}>
         <Text style={styles.username}>{user.name}</Text>
-        <Pressable onPress={onSettings} hitSlop={10} accessibilityLabel={t("profile.settings")}>
+        <TourTarget id="profile-settings">
+<Pressable onPress={onSettings} hitSlop={10} accessibilityLabel={t("profile.settings")}>
           <Ionicons name="settings-outline" size={24} color={COLORS.ink} />
         </Pressable>
+</TourTarget>
       </View>
 
       <View style={styles.headerRow}>

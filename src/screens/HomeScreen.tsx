@@ -47,6 +47,10 @@ type Props = {
   // Los avisos del Inicio también se tocan (abren lo que corresponde) y la representación se responde ahí mismo.
   onOpenNotification?: (n: AppNotification) => void;
   onRepDone?: (n: AppNotification, status: "ACCEPTED" | "REJECTED") => void;
+  // Staff que recluta: el inicio muestra primero el reclutamiento (como la web) y después sus postulaciones.
+  recruiter?: boolean;
+  // "Primeros pasos" para quien recluta: qué le falta hacer, con acceso directo a cada cosa.
+  gettingStarted?: { items: { key: string; done: boolean; onPress: () => void }[]; onTour: () => void } | null;
 };
 
 function Stat({ value, label }: { value: number; label: string }) {
@@ -63,12 +67,13 @@ export default function HomeScreen(props: Props) {
   const { t } = useTranslation();
   const { user, profile, plans, appliedIds, myOffers, notifications } = props;
   const isAgency = user.role === "agency";
+  const isRecruiter = isAgency || !!props.recruiter;
   const isSeeker = user.role !== "agency"; // futbolista y staff se postulan
   const isOfferer = user.role !== "player"; // staff y agencia publican
   const firstName = user.name.split(" ")[0];
 
   const applied = props.offers.filter((o) => appliedIds.includes(o.id));
-  const feed = notifications.filter((n) => n.audience === (isOfferer && isAgency ? "offerer" : "seeker"));
+  const feed = notifications.filter((n) => n.audience === (isOfferer && isRecruiter ? "offerer" : "seeker"));
   const candidates = myOffers.flatMap((o) => o.candidates);
   const { percent, missing } = completeness(user.role, user.name, profile);
   const planName = isAgency
@@ -81,15 +86,19 @@ export default function HomeScreen(props: Props) {
         <Text style={styles.heading}>{t("home.hello", { name: firstName })}</Text>
         {props.verified && <VerifiedBadge size={19} />}
       </View>
-      <Text style={styles.subtitle}>{t(isAgency ? "home.subtitleAgency" : "home.subtitleSeeker")}</Text>
+      <Text style={styles.subtitle}>{t(isAgency ? "home.subtitleAgency" : isRecruiter ? "home.subtitleRecruit" : "home.subtitleSeeker")}</Text>
 
       <Animated.View entering={FadeInDown.delay(80).duration(450)}>
       <LinearGradient colors={[COLORS.primary, COLORS.brand]} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={styles.stats}>
-        {isAgency ? (
+        {isRecruiter ? (
           <>
             <Stat value={myOffers.filter((o) => o.status === "ACTIVE").length} label={t("panel.activeOffers")} />
             <Stat value={candidates.length} label={t("panel.candidates")} />
-            <Stat value={props.representedCount} label={t("home.represented")} />
+            {isAgency ? (
+              <Stat value={props.representedCount} label={t("home.represented")} />
+            ) : (
+              <Stat value={candidates.filter((c) => !c.viewed).length} label={t("panel.unopened")} />
+            )}
           </>
         ) : (
           <>
@@ -118,7 +127,35 @@ export default function HomeScreen(props: Props) {
         </Animated.View>
       )}
 
-      {percent < 100 && (
+      {!!props.gettingStarted && props.gettingStarted.items.some((it) => !it.done) && (
+        <Animated.View entering={FadeInDown.delay(140).duration(450)} style={styles.gs}>
+          <Text style={styles.gsTitle}>{t("gs.title")}</Text>
+          <Text style={styles.gsSub}>
+            {t("gs.sub", { done: props.gettingStarted.items.filter((it) => it.done).length, total: props.gettingStarted.items.length })}
+          </Text>
+          <View style={styles.gsBar}>
+            <View style={[styles.gsFill, { width: `${(props.gettingStarted.items.filter((it) => it.done).length / props.gettingStarted.items.length) * 100}%` }]} />
+          </View>
+          {props.gettingStarted.items.map((it, n) => (
+            <PressableScale key={it.key} onPress={it.onPress} disabled={it.done} scaleTo={0.98} style={[styles.gsRow, n > 0 && styles.gsSep]}>
+              <View style={[styles.gsCheck, it.done && styles.gsCheckOn]}>
+                {it.done ? <Ionicons name="checkmark" size={15} color={COLORS.white} /> : <Text style={styles.gsNum}>{n + 1}</Text>}
+              </View>
+              <View style={styles.rowBody}>
+                <Text style={[styles.gsItem, it.done && styles.gsItemDone]}>{t(`gs.${it.key}`)}</Text>
+                {!it.done && <Text style={styles.rowMeta}>{t(`gs.${it.key}Hint`)}</Text>}
+              </View>
+              {!it.done && <Ionicons name="chevron-forward" size={18} color={COLORS.subtle} />}
+            </PressableScale>
+          ))}
+          <PressableScale onPress={props.gettingStarted.onTour} style={styles.gsTour}>
+            <Ionicons name="play-circle-outline" size={18} color={COLORS.primaryDark} />
+            <Text style={styles.link}>{t("gs.tour")}</Text>
+          </PressableScale>
+        </Animated.View>
+      )}
+
+      {percent < 100 && !props.gettingStarted && (
         <Animated.View entering={FadeInDown.delay(160).duration(450)}>
           <PressableScale onPress={props.onEditProfile} style={[styles.card, styles.progressCard]}>
             <ProgressRing percent={percent} size={64} stroke={7} />
@@ -133,7 +170,7 @@ export default function HomeScreen(props: Props) {
         </Animated.View>
       )}
 
-      {isAgency ? (
+      {isRecruiter ? (
         <>
           <View style={styles.sectionRow}>
             <Text style={styles.section}>{t("panel.myOffers")}</Text>
@@ -155,7 +192,32 @@ export default function HomeScreen(props: Props) {
               <Ionicons name="chevron-forward" size={18} color={COLORS.subtle} />
             </PressableScale>
           ))}
-          <Text style={styles.cardHint}>{t("home.credits", { count: props.creditsLeft })}</Text>
+          {isAgency && <Text style={styles.cardHint}>{t("home.credits", { count: props.creditsLeft })}</Text>}
+          {/* Staff que recluta: también se postula (primero reclutar, después postularse) */}
+          {isSeeker && applied.length > 0 && (
+            <>
+              <View style={styles.sectionRow}>
+                <Text style={styles.section}>{t("home.yourApplications")}</Text>
+                <PressableScale onPress={props.onOpenApplications} hitSlop={8}>
+                  <Text style={styles.link}>{t("home.seeAllApps")}</Text>
+                </PressableScale>
+              </View>
+              {applied.slice(0, 2).map((offer) => (
+                <PressableScale key={offer.id} onPress={() => props.onOpenOffer(offer)} scaleTo={0.98} style={styles.appCard}>
+                  <OfferLogo offer={offer} size={44} />
+                  <View style={styles.rowBody}>
+                    <Text style={styles.rowTitle} numberOfLines={1}>
+                      {offer.title}
+                    </Text>
+                    <View style={{ marginTop: 5, alignSelf: "flex-start" }}>
+                      <StatusPill status={props.appStatuses[offer.id] ?? "PENDING"} />
+                    </View>
+                  </View>
+                  <Ionicons name="chevron-forward" size={18} color={COLORS.subtle} />
+                </PressableScale>
+              ))}
+            </>
+          )}
         </>
       ) : (
         <>
@@ -239,6 +301,19 @@ export default function HomeScreen(props: Props) {
 }
 
 const styles = StyleSheet.create({
+  gs: { marginTop: 14, padding: 16, borderRadius: 18, borderWidth: 1, borderColor: COLORS.border, backgroundColor: COLORS.white },
+  gsTitle: { fontSize: 18, fontWeight: "800", color: COLORS.ink, letterSpacing: -0.3 },
+  gsSub: { fontSize: 13, color: COLORS.muted, marginTop: 2 },
+  gsBar: { height: 6, borderRadius: 3, backgroundColor: COLORS.divider, marginTop: 10, marginBottom: 4, overflow: "hidden" },
+  gsFill: { height: 6, borderRadius: 3, backgroundColor: COLORS.primary },
+  gsRow: { flexDirection: "row", alignItems: "center", gap: 12, paddingVertical: 12 },
+  gsSep: { borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: COLORS.border },
+  gsCheck: { width: 28, height: 28, borderRadius: 14, borderWidth: 1.5, borderColor: COLORS.border, alignItems: "center", justifyContent: "center" },
+  gsCheckOn: { backgroundColor: COLORS.primary, borderColor: COLORS.primary },
+  gsNum: { fontSize: 13, fontWeight: "700", color: COLORS.muted },
+  gsItem: { fontSize: 15, fontWeight: "600", color: COLORS.ink },
+  gsItemDone: { color: COLORS.muted, textDecorationLine: "line-through" },
+  gsTour: { flexDirection: "row", alignItems: "center", gap: 6, marginTop: 6, alignSelf: "flex-start" },
   searchCard: { flexDirection: "row", alignItems: "center", gap: 12, marginTop: 14, padding: 14, borderRadius: RADIUS.md, backgroundColor: COLORS.white, borderWidth: 1.5, borderColor: COLORS.primaryBorder },
   searchIcon: { width: 42, height: 42, borderRadius: 21, backgroundColor: COLORS.primary, alignItems: "center", justifyContent: "center" },
   teaserBody: { flex: 1, paddingRight: 10 },

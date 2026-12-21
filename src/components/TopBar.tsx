@@ -3,6 +3,7 @@ import { StyleSheet, View } from "react-native";
 import PressableScale from "../ui/PressableScale";
 import Avatar from "./Avatar";
 import Text from "./AppText";
+import { TourTarget } from "./GuidedTour";
 import { COLORS, RADIUS } from "../theme";
 import { useTranslation } from "react-i18next";
 
@@ -28,11 +29,14 @@ export default function TopBar({ initials, name, photoUri, onAvatar, onSearch, o
         {photoUri ? <Avatar name={name ?? initials} uri={photoUri} size={34} /> : <Text style={styles.avatarText}>{initials}</Text>}
       </PressableScale>
 
+      <TourTarget id="top-search" style={{ flex: 1 }}>
       <PressableScale onPress={onSearch} style={styles.search}>
         <Ionicons name="search-outline" size={16} color={COLORS.muted} />
         <Text style={styles.searchText} numberOfLines={1}>{searchLabel ?? t("top.search")}</Text>
       </PressableScale>
+      </TourTarget>
 
+      <TourTarget id="top-alerts" style={styles.alerts}>
       <PressableScale onPress={onNotifications} hitSlop={10} accessibilityLabel={t("notif.title")}>
         <Ionicons name="notifications-outline" size={24} color={COLORS.ink} />
         {notificationCount > 0 && (
@@ -50,11 +54,13 @@ export default function TopBar({ initials, name, photoUri, onAvatar, onSearch, o
           </View>
         )}
       </PressableScale>
+      </TourTarget>
     </View>
   );
 }
 
 const styles = StyleSheet.create({
+  alerts: { flexDirection: "row", alignItems: "center", gap: 16, paddingHorizontal: 2 },
   bar: {
     flexDirection: "row",
     alignItems: "center",

@@ -18,9 +18,9 @@ const CATEGORIES: { key: string; count: number }[] = [
   { key: "safety", count: 5 },
 ];
 
-type Props = { onBack: () => void; onOpenCoach?: () => void };
+type Props = { onBack: () => void; onOpenCoach?: () => void; onStartTour?: () => void };
 
-export default function HelpScreen({ onBack, onOpenCoach }: Props) {
+export default function HelpScreen({ onBack, onOpenCoach, onStartTour }: Props) {
   const { t } = useTranslation();
   const [query, setQuery] = useState("");
   const [category, setCategory] = useState<string>("ALL");
@@ -63,6 +63,16 @@ export default function HelpScreen({ onBack, onOpenCoach }: Props) {
               <Ionicons name="chatbubble-ellipses-outline" size={18} color={COLORS.white} />
               <Text style={styles.coachBtnText}>{t("coach.cta")}</Text>
             </View>
+          </Pressable>
+        )}
+        {!!onStartTour && (
+          <Pressable onPress={onStartTour} style={({ pressed }) => [styles.tourRow, pressed && { opacity: 0.85 }]}>
+            <Ionicons name="play-circle-outline" size={22} color={COLORS.primaryDark} />
+            <View style={{ flex: 1 }}>
+              <Text style={styles.tourTitle}>{t("tour.restart")}</Text>
+              <Text style={styles.coachText}>{t("tour.restartHint")}</Text>
+            </View>
+            <Ionicons name="chevron-forward" size={18} color={COLORS.subtle} />
           </Pressable>
         )}
         <Text style={styles.faqTitle}>{t("coach.faqTitle")}</Text>
@@ -132,6 +142,8 @@ const styles = StyleSheet.create({
   coachText: { fontSize: 14, color: COLORS.muted, marginTop: 2 },
   coachBtn: { flexDirection: "row", alignItems: "center", justifyContent: "center", gap: 8, height: 46, borderRadius: RADIUS.pill, backgroundColor: COLORS.primary },
   coachBtnText: { fontSize: 15, fontWeight: "700", color: COLORS.white },
+  tourRow: { flexDirection: "row", alignItems: "center", gap: 12, marginHorizontal: 16, marginTop: 10, padding: 14, borderRadius: RADIUS.md, borderWidth: 1, borderColor: COLORS.border },
+  tourTitle: { fontSize: 15, fontWeight: "700", color: COLORS.ink },
   faqTitle: { fontSize: 18, fontWeight: "800", color: COLORS.ink, marginHorizontal: 16, marginTop: 18, letterSpacing: -0.3 },
   search: {
     flexDirection: "row",

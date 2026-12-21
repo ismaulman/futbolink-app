@@ -72,6 +72,8 @@ import CVScreen from "./src/screens/CVScreen";
 import SuccessCasesScreen from "./src/screens/SuccessCasesScreen";
 import { JobAlert } from "./src/forYou";
 import HelpScreen from "./src/screens/HelpScreen";
+import GuidedTour, { TourStep, isTourDone, markTourDone } from "./src/components/GuidedTour";
+import { completeness } from "./src/profileProgress";
 import CoachScreen from "./src/screens/CoachScreen";
 import MyApplicationsScreen from "./src/screens/MyApplicationsScreen";
 import NotificationsScreen from "./src/screens/NotificationsScreen";
@@ -677,6 +679,7 @@ export default function App() {
 
   const changeTab = (next: TabKey) => {
     // "Publicar" no es una pestaña: abre el formulario de publicar búsqueda.
+    if (next === "buscar") gsMark("search");
     if (next === "publicar") {
       setSelectedOffer(null);
       setSelectedPlayer(null);
@@ -1009,6 +1012,18 @@ export default function App() {
     }),
   ).current;
 
+  // Recorrido guiado de quien recluta (ver más abajo): estado y apertura automática la primera vez.
+  const [tourOpen, setTourOpen] = useState(false);
+  const [gsTick, setGsTick] = useState(0);
+  const tourRecruiter = !!user && (user.role === "agency" || (user.role === "staff" && (user.intent === "RECRUIT" || user.intent === "BOTH")));
+  const tourKey = `main-${session?.userId ?? `demo-${user?.role ?? ""}`}`;
+  useEffect(() => {
+    const e2e = Platform.OS === "web" && typeof window !== "undefined" && !!window.location?.search?.includes("e2e");
+    if (!tourRecruiter || e2e || isTourDone(tourKey)) return;
+    const id = setTimeout(() => setTourOpen(true), 1200);
+    return () => clearTimeout(id);
+  }, [tourRecruiter, tourKey]);
+
   if (!fontsLoaded) {
     return <View style={styles.root} />;
   }
@@ -1097,6 +1112,65 @@ export default function App() {
   // Puede reclutar (Panel, buscar jugadores): agencias y cuerpo técnico que recluta o hace las dos cosas.
   const adminMode = !!session && !!user.admin;
   const canRecruit = user.role === "agency" || (user.role === "staff" && (user.intent === "RECRUIT" || user.intent === "BOTH"));
+  // ---------------------------------------------------------------- recorrido guiado y primeros pasos (quien recluta)
+  // Como el recorrido de la web (components/Tour): la primera vez que entra alguien que recluta,
+  // le mostramos paso a paso dónde está cada cosa. Se puede volver a ver desde el Panel o Ayuda.
+  const tourUser = session?.userId ?? `demo-${user.role}`;
+  const tourVariant = user.role === "agency" ? "agency" : "staff";
+  const tourSteps: TourStep[] = [
+    { key: "welcome" },
+    { key: "panelPro", target: "panel-head", before: () => (setOverlay(null), setTab("panel")) },
+    { key: "publish", target: "tab-publicar" },
+    { key: "search", target: "top-search" },
+    { key: tourVariant === "agency" ? "quickAgency" : "quick", target: "panel-quick" },
+    { key: tourVariant === "agency" ? "marketAgency" : "marketStaff", target: "tab-mercado" },
+    { key: "messages", target: "top-alerts" },
+    { key: "profilePro", target: "tab-perfil" },
+    { key: "config", target: "profile-settings", before: () => (setOverlay(null), setTab("perfil")) },
+    { key: "finish", before: () => setTab("inicio"), cta: { label: t("tour.publishCta"), onPress: () => setOverlay("publish") } },
+  ];
+  const startTour = () => {
+    setOverlay(null);
+    setTab("inicio");
+    setTourOpen(true);
+  };
+  const gsMark = (k: string) => {
+    if (!isTourDone(`gs-${k}-${tourUser}`)) {
+      markTourDone(`gs-${k}-${tourUser}`);
+      setGsTick((n) => n + 1);
+    }
+  };
+  const gettingStarted = canRecruit
+    ? {
+        items: [
+          { key: "profile", done: completeness(user.role, user.name, profile).percent >= 100, onPress: () => setOverlay("edit") },
+          { key: "publish", done: myOffers.length > 0, onPress: () => setOverlay("publish") },
+          {
+            key: "search",
+            done: isTourDone(`gs-search-${tourUser}`),
+            onPress: () => {
+              gsMark("search");
+              setBuscarQuery("");
+              changeTab("buscar");
+            },
+          },
+          {
+            key: "match",
+            done: isTourDone(`gs-match-${tourUser}`),
+            onPress: () => {
+              gsMark("match");
+              setOverlay("match");
+            },
+          },
+          ...(user.role === "agency"
+            ? [{ key: "portfolio", done: (session ? (livePortfolioCount ?? 0) : portfolio.filter((e) => e.status === "active").length) > 0, onPress: () => setOverlay("portfolio") }]
+            : []),
+        ],
+        onTour: startTour,
+        tick: gsTick,
+      }
+    : null;
+
   const allOffers = (session && liveOffers ? [...publishedOffers, ...liveOffers] : [...publishedOffers, ...MOCK_OFFERS]).filter(
     (o, i, arr) => arr.findIndex((x) => x.id === o.id) === i,
   );
@@ -1847,7 +1921,7 @@ export default function App() {
   } else if (overlay === "success") {
     content = <SuccessCasesScreen onBack={() => setOverlay(null)} />;
   } else if (overlay === "help") {
-    content = <HelpScreen onBack={() => setOverlay("settings")} onOpenCoach={() => setOverlay("coach")} />;
+    content = <HelpScreen onBack={() => setOverlay("settings")} onOpenCoach={() => setOverlay("coach")} onStartTour={canRecruit ? startTour : undefined} />;
   } else if (overlay === "coach") {
     content = <CoachScreen live={!!session} firstName={String(user.name ?? "").trim().split(" ")[0] || undefined} onBack={() => setOverlay("help")} />;
   } else if (overlay === "applications") {
@@ -2038,6 +2112,8 @@ export default function App() {
         }
         onOpenNotification={openNotification}
         onRepDone={repAnswered}
+        recruiter={canRecruit}
+        gettingStarted={gettingStarted}
       />
     );
   } else if (tab === "explorar") {
@@ -2088,7 +2164,8 @@ export default function App() {
         live={!!session}
         onOpenFolders={() => setOverlay(session ? "board" : "folders")}
         liveBoard={!!session}
-        onOpenMatch={() => setOverlay("match")}
+        onOpenMatch={() => (gsMark("match"), setOverlay("match"))}
+        onStartTour={startTour}
         admin={user.admin && session ? { count: adminCount, onPress: () => setOverlay("admin") } : undefined}
         portfolioCount={user.role === "agency" ? (session ? (livePortfolioCount ?? 0) : portfolio.filter((e) => e.status === "active").length) : undefined}
         onOpenPortfolio={user.role === "agency" ? () => setOverlay("portfolio") : undefined}
@@ -2225,6 +2302,15 @@ export default function App() {
           {depth > 0 && <View style={styles.edge} {...edgeSwipe.panHandlers} />}
         </SafeAreaView>
         {!adminMode && overlay !== "edit" && overlay !== "publish" && overlay !== "coach" && !((overlay === "pages" || overlay === "reports" || overlay === "myClub" || overlay === "portfolio" || overlay === "admin" || overlay === "news") && pagesWizard && !selectedClub && !selectedLeague && !selectedPlayer) && <TabBar active={tab} onChange={changeTab} showPanel={canRecruit} />}
+        <GuidedTour
+          visible={tourOpen}
+          steps={tourSteps}
+          onClose={() => {
+            setTourOpen(false);
+            markTourDone(`main-${tourUser}`);
+            setTab((cur) => (cur === "perfil" ? "inicio" : cur));
+          }}
+        />
         <Celebration data={celebrate} onDone={endCelebrate} />
         <NetBanner />
         <UpdateBanner />
