@@ -222,33 +222,61 @@ async def agencia(pw, run):
 
 
 async def recorrido(pw, run):
-    """Recorrido guiado (staff y agencia)"""
+    """Quien recluta: Mis puestos / Mis jugadores"""
     for role in ["club", "agencia"]:
-        async with Session(pw, run, "Recorrido guiado", role) as s:
+        async with Session(pw, run, "Quien recluta", role) as s:
             pg = s.page
+            staff = role == "club"
 
             async def home(pg):
                 await s.tab("inicio")
-                await pg.wait_for_timeout(500)
-            await s.step(f"{role}: inicio con primeros pasos", home, must_see=["Primeros pasos", "Así viene tu actividad de reclutamiento.", "Ver el recorrido de la app"])
+                await pg.wait_for_timeout(700)
+            if staff:
+                await s.step("staff: Mis puestos con postulantes y jugadores que encajan", home, must_see=["Puestos a cubrir", "Jugadores que encajan", "Ver postulantes", "Mis puestos"])
+            else:
+                await s.step("agencia: Mis jugadores con búsquedas que les sirven", home, must_see=["Tus jugadores", "Búsquedas para tus jugadores", "Le sirve a Lucas", "Oportunidades"])
 
-            async def start(pg):
-                await s.tab("panel")
-                await pg.wait_for_timeout(400)
-                await s.click("Ver recorrido")
+            if staff:
+                async def applicants(pg):
+                    await s.click("Ver postulantes")
+                    await pg.wait_for_timeout(700)
+                await s.step("staff: abre los postulantes de un puesto", applicants, must_see="Delantero Centro – Eccellenza")
+            else:
+                async def opps(pg):
+                    await pg.get_by_label("1 búsqueda le sirve").first.click()
+                    await pg.wait_for_timeout(700)
+                await s.step("agencia: oportunidades de un jugador", opps, must_see="1 búsqueda abierta le sirve a Lucas.")
+
+            async def msgs(pg):
+                await s.tab("mensajes")
+                await pg.wait_for_timeout(600)
+            await s.step(f"{role}: pestaña Mensajes", msgs, must_see=["Mensajes", "No leídos"])
+
+            async def fresh(pg):
+                await pg.evaluate("window.__e2e.fresh()")
                 await pg.wait_for_timeout(900)
-            await s.step(f"{role}: abre el recorrido", start, must_see=["¡Bienvenido a FutboLink!", "1 de 10"])
+            if staff:
+                await s.step("staff: primera vez pregunta qué puesto cubrir", fresh, must_see=["¿Qué puesto necesitás cubrir?", "Otro puesto", "Jugadores destacados ahora"])
+            else:
+                await s.step("agencia: primera vez invita a sumar un jugador", fresh, must_see=["Sumá a tu primer jugador", "Sumar jugador"])
+
+            async def tour(pg):
+                await s.open("help")
+                await pg.wait_for_timeout(600)
+                await s.click("Ver recorrido")
+                await pg.wait_for_timeout(1200)
+            await s.step(f"{role}: recorrido desde Ayuda", tour, must_see=["¡Bienvenido a FutboLink!", "1 de 7"])
 
             async def walk(pg):
-                for _ in range(9):
+                for _ in range(6):
                     await pg.get_by_text("Siguiente", exact=True).last.click()
                     await pg.wait_for_timeout(700)
-            await s.step(f"{role}: llega al último paso", walk, must_see=["¡Todo listo!", "10 de 10", "Publicar búsqueda"])
+            await s.step(f"{role}: recorrido hasta el final", walk, must_see=["¡Listo!", "7 de 7"])
 
             async def finish(pg):
                 await s.click("Finalizar")
                 await pg.wait_for_timeout(600)
-            await s.step(f"{role}: termina y vuelve al inicio", finish, must_see="Primeros pasos")
+            await s.step(f"{role}: cierra el recorrido", finish, must_see="Mis puestos" if staff else "Mis jugadores")
 
 
 ALL = [jugador, club, agencia, recorrido]

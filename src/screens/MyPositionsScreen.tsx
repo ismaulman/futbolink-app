@@ -1,0 +1,244 @@
+// Inicio del staff que recluta: "Mis puestos". Lo que el staff piensa es "me falta un central y un 9":
+// cada búsqueda publicada es un puesto a cubrir, con sus postulantes nuevos y jugadores que encajan,
+// todo junto. Sin puestos, la pantalla pregunta directamente qué puesto necesita cubrir y
+// mientras tanto ya muestra jugadores destacados (que vea valor desde el primer segundo).
+import { Ionicons } from "@expo/vector-icons";
+import { useEffect, useMemo, useState } from "react";
+import { ScrollView, StyleSheet, View } from "react-native";
+import Animated, { FadeInDown } from "react-native-reanimated";
+import { useTranslation } from "react-i18next";
+import * as api from "../api";
+import Text from "../components/AppText";
+import { OfferLogo } from "../components/OfferCard";
+import { PlayerStrip, recruitStyles as rs, SectionHead, TodoItem, TodoList, ToolGrid, ToolItem } from "../components/RecruitBits";
+import VerifiedBadge from "../components/VerifiedBadge";
+import { MOCK_PLAYERS, MyOffer, Offer } from "../data";
+import { tc } from "../i18n";
+import { timeAgo } from "../i18n/format";
+import type { OfferDraft } from "../offerDraft";
+import { fromDemo, fromMatch, puestoOf, ShowPlayer } from "../recruit";
+import { COLORS, RADIUS } from "../theme";
+import PressableScale from "../ui/PressableScale";
+
+// Los puestos más pedidos, para arrancar con un toque (valores del catálogo de la plataforma).
+const QUICK: { position: string; staff?: boolean }[] = [
+  { position: "Portero" },
+  { position: "Defensor Central Derecho" },
+  { position: "Lateral Izquierdo" },
+  { position: "Mediocampista Central" },
+  { position: "Mediocampista Ofensivo" },
+  { position: "Extremo Derecho" },
+  { position: "Delantero Centro" },
+  { position: "Entrenador", staff: true },
+];
+
+type Props = {
+  firstName: string;
+  verified: boolean;
+  myOffers: MyOffer[];
+  offers: Offer[];
+  live: boolean;
+  todo: TodoItem[];
+  tools: ToolItem[];
+  onOpenPuesto: (m: MyOffer) => void;
+  onNewPuesto: (seed?: Partial<OfferDraft>) => void;
+  onOpenPlayer: (p: ShowPlayer) => void;
+  onMoreLike: (position: string, kind: "FOOTBALLER" | "STAFF") => void;
+  onOpenMarket?: () => void; // staff que también se postula
+};
+
+export default function MyPositionsScreen(props: Props) {
+  const { t } = useTranslation();
+  const { myOffers, offers, live } = props;
+  const open = myOffers.filter((m) => m.status !== "CLOSED");
+  const puestos = useMemo(() => open.map((m) => ({ m, ...puestoOf(m, offers) })), [open.map((m) => m.id).join(","), offers.length]);
+  const [suggest, setSuggest] = useState<Record<string, ShowPlayer[] | null>>({});
+  const [featured, setFeatured] = useState<ShowPlayer[] | null>(null);
+
+  // Jugadores que encajan con cada puesto (Recruit Match con cuenta real; en la demo, por posición).
+  useEffect(() => {
+    let alive = true;
+    const pick = puestos.slice(0, 4);
+    setSuggest(Object.fromEntries(pick.map((p) => [p.m.id, null])));
+    pick.forEach((p) => {
+      const already = new Set(p.m.candidates.map((c) => c.playerId));
+      if (!live) {
+        // Demo: solo los de la misma posición (nunca un arquero para un puesto de 9).
+        const same = MOCK_PLAYERS.filter((x) => x.position === p.position || x.secondaryPosition === p.position);
+        setSuggest((s) => ({ ...s, [p.m.id]: same.map(fromDemo) }));
+        return;
+      }
+      api
+        .matchSearch({ position: p.position, profileKind: p.kind, limit: 10 })
+        .then((r) => alive && setSuggest((s) => ({ ...s, [p.m.id]: r.rows.map(fromMatch).filter((x) => !already.has(x.id)) })))
+        .catch(() => alive && setSuggest((s) => ({ ...s, [p.m.id]: [] })));
+    });
+    return () => {
+      alive = false;
+    };
+  }, [puestos, live]);
+
+  // Sin puestos todavía: jugadores destacados para que vea qué hay en la plataforma.
+  useEffect(() => {
+    if (puestos.length > 0) return;
+    let alive = true;
+    if (!live) setFeatured(MOCK_PLAYERS.map(fromDemo));
+    else
+      api
+        .matchFeatured("FOOTBALLER")
+        .then((r) => alive && setFeatured(r.rows.map(fromMatch)))
+        .catch(() => alive && setFeatured([]));
+    return () => {
+      alive = false;
+    };
+  }, [puestos.length, live]);
+
+  const newTotal = open.reduce((n, m) => n + m.candidates.filter((c) => !c.viewed && !c.interested).length, 0);
+
+  return (
+    <ScrollView contentContainerStyle={rs.screen} showsVerticalScrollIndicator={false}>
+      <View style={styles.hello}>
+        <Text style={rs.heading}>{t("home.hello", { name: props.firstName })}</Text>
+        {props.verified && <VerifiedBadge size={19} />}
+      </View>
+      <Text style={rs.subtitle}>
+        {puestos.length === 0 ? t("rh.staffSubEmpty") : newTotal > 0 ? t("rh.staffSubNew", { count: newTotal }) : t("rh.staffSub", { count: puestos.length })}
+      </Text>
+
+      {props.todo.length > 0 && puestos.length > 0 && (
+        <Animated.View entering={FadeInDown.delay(60).duration(400)} style={{ marginTop: 16 }}>
+          <TodoList items={props.todo} />
+        </Animated.View>
+      )}
+
+      {puestos.length === 0 ? (
+        <Animated.View entering={FadeInDown.delay(100).duration(450)}>
+          <View style={styles.ask}>
+            <Text style={styles.askTitle}>{t("rh.askTitle")}</Text>
+            <Text style={styles.askSub}>{t("rh.askSub")}</Text>
+            <View style={styles.chips}>
+              {QUICK.map((q) => (
+                <PressableScale
+                  key={q.position}
+                  style={styles.chip}
+                  onPress={() =>
+                    props.onNewPuesto(
+                      q.staff ? { type: "staff", position: q.position, positions: [] } : { type: "player", position: "", positions: [q.position] },
+                    )
+                  }
+                >
+                  <Text style={styles.chipText}>{tc(q.position)}</Text>
+                </PressableScale>
+              ))}
+              <PressableScale style={[styles.chip, styles.chipOther]} onPress={() => props.onNewPuesto()}>
+                <Ionicons name="add" size={16} color={COLORS.primaryDark} />
+                <Text style={[styles.chipText, styles.chipOtherText]}>{t("rh.otherPuesto")}</Text>
+              </PressableScale>
+            </View>
+          </View>
+          {props.todo.length > 0 && (
+            <View style={{ marginTop: 16 }}>
+              <TodoList items={props.todo} />
+            </View>
+          )}
+          <SectionHead title={t("rh.featured")} />
+          <Text style={styles.hint}>{t("rh.featuredHint")}</Text>
+          <PlayerStrip players={featured} onOpen={props.onOpenPlayer} empty={t("rh.noneYet")} />
+        </Animated.View>
+      ) : (
+        <>
+          <SectionHead title={t("rh.myPuestos")} action={t("rh.newPuesto")} onAction={() => props.onNewPuesto()} />
+          {puestos.map((p, i) => {
+            const fresh = p.m.candidates.filter((c) => !c.viewed && !c.interested).length;
+            const total = p.m.candidates.length;
+            return (
+              <Animated.View key={p.m.id} entering={FadeInDown.delay(100 + i * 60).duration(420)} style={[rs.card, styles.puesto]}>
+                <PressableScale onPress={() => props.onOpenPuesto(p.m)} style={styles.puestoHead} accessibilityLabel={p.m.title}>
+                  <OfferLogo offer={{ logo: p.m.logo ?? p.offer?.logo ?? null, title: p.m.title }} size={44} />
+                  <View style={styles.flex}>
+                    <Text style={styles.puestoTitle} numberOfLines={2}>
+                      {p.m.title}
+                    </Text>
+                    <View style={styles.metaRow}>
+                      <View style={[styles.dot, p.m.status === "PENDING" && styles.dotPending]} />
+                      <Text style={styles.meta}>
+                        {t(`myStatus.${p.m.status}`)} · {timeAgo(t, p.m.postedHoursAgo)}
+                      </Text>
+                    </View>
+                  </View>
+                  <Ionicons name="chevron-forward" size={18} color={COLORS.subtle} />
+                </PressableScale>
+
+                <PressableScale onPress={() => props.onOpenPuesto(p.m)} style={styles.applicants}>
+                  {fresh > 0 ? (
+                    <View style={styles.newPill}>
+                      <Text style={styles.newPillText}>{t("rh.newApplicants", { count: fresh })}</Text>
+                    </View>
+                  ) : null}
+                  <Text style={styles.applicantsText}>{total > 0 ? t("rh.applicants", { count: total }) : t("rh.noApplicants")}</Text>
+                  <Text style={styles.link}>{total > 0 ? t("rh.seeApplicants") : t("rh.seePuesto")}</Text>
+                </PressableScale>
+
+                {p.m.id in suggest && (
+                  <>
+                    <View style={styles.fitHead}>
+                      <Text style={styles.fitTitle}>{t("rh.fit")}</Text>
+                      <PressableScale onPress={() => props.onMoreLike(p.position, p.kind)} hitSlop={8}>
+                        <Text style={styles.link}>{t("rh.seeMore")}</Text>
+                      </PressableScale>
+                    </View>
+                    <PlayerStrip players={suggest[p.m.id]} onOpen={props.onOpenPlayer} empty={t("rh.noFit")} />
+                  </>
+                )}
+              </Animated.View>
+            );
+          })}
+        </>
+      )}
+
+      <SectionHead title={t("rh.tools")} />
+      <ToolGrid items={props.tools} />
+
+      {props.onOpenMarket && (
+        <PressableScale onPress={props.onOpenMarket} style={styles.market}>
+          <Ionicons name="briefcase-outline" size={20} color={COLORS.primaryDark} />
+          <View style={styles.flex}>
+            <Text style={styles.marketTitle}>{t("rh.marketTitle")}</Text>
+            <Text style={styles.meta}>{t("rh.marketSub")}</Text>
+          </View>
+          <Ionicons name="chevron-forward" size={18} color={COLORS.subtle} />
+        </PressableScale>
+      )}
+    </ScrollView>
+  );
+}
+
+const styles = StyleSheet.create({
+  flex: { flex: 1, minWidth: 0 },
+  hello: { flexDirection: "row", alignItems: "center", gap: 6 },
+  ask: { marginTop: 18, padding: 18, borderRadius: RADIUS.lg, backgroundColor: COLORS.primarySoft, borderWidth: 1, borderColor: COLORS.primaryBorder },
+  askTitle: { fontSize: 21, fontWeight: "700", color: COLORS.ink, letterSpacing: -0.3 },
+  askSub: { fontSize: 14, color: COLORS.muted, marginTop: 4, lineHeight: 20 },
+  chips: { flexDirection: "row", flexWrap: "wrap", gap: 8, marginTop: 14 },
+  chip: { height: 38, paddingHorizontal: 14, borderRadius: RADIUS.pill, backgroundColor: COLORS.white, borderWidth: 1, borderColor: COLORS.primaryBorder, flexDirection: "row", alignItems: "center", gap: 4 },
+  chipText: { fontSize: 14, fontWeight: "600", color: COLORS.ink },
+  chipOther: { borderStyle: "dashed", borderColor: COLORS.primary },
+  chipOtherText: { color: COLORS.primaryDark },
+  hint: { fontSize: 14, color: COLORS.muted, marginTop: -4, marginBottom: 4 },
+  puesto: { marginBottom: 12 },
+  puestoHead: { flexDirection: "row", alignItems: "center", gap: 12 },
+  puestoTitle: { fontSize: 16, fontWeight: "700", color: COLORS.ink, lineHeight: 21 },
+  metaRow: { flexDirection: "row", alignItems: "center", gap: 6, marginTop: 3 },
+  dot: { width: 7, height: 7, borderRadius: 4, backgroundColor: COLORS.primary },
+  dotPending: { backgroundColor: COLORS.warning },
+  meta: { fontSize: 13, color: COLORS.muted },
+  applicants: { flexDirection: "row", alignItems: "center", gap: 8, marginTop: 12, paddingTop: 12, borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: COLORS.border },
+  newPill: { paddingHorizontal: 9, height: 24, borderRadius: 12, backgroundColor: COLORS.primary, justifyContent: "center" },
+  newPillText: { fontSize: 12, fontWeight: "700", color: COLORS.white },
+  applicantsText: { flex: 1, fontSize: 14, color: COLORS.ink },
+  link: { fontSize: 14, fontWeight: "600", color: COLORS.primaryDark },
+  fitHead: { flexDirection: "row", alignItems: "center", justifyContent: "space-between", marginTop: 14 },
+  fitTitle: { fontSize: 14, fontWeight: "700", color: COLORS.ink },
+  market: { flexDirection: "row", alignItems: "center", gap: 12, marginTop: 24, paddingVertical: 14, borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: COLORS.border },
+  marketTitle: { fontSize: 15, fontWeight: "600", color: COLORS.ink },
+});

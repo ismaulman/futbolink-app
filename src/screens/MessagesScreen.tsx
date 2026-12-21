@@ -34,7 +34,7 @@ function initials(name: string) {
 type Props = {
   threads: Thread[];
   onOpen: (thread: Thread) => void;
-  onBack: () => void;
+  onBack?: () => void; // sin "volver" cuando es una pestaña
 };
 
 type Filter = "all" | "unread" | "proposals";

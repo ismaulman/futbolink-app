@@ -10,7 +10,7 @@ import { haptic } from "../ui/feedback";
 import Text from "./AppText";
 import { TourTarget } from "./GuidedTour";
 
-export type TabKey = "inicio" | "mercado" | "explorar" | "buscar" | "publicar" | "panel" | "perfil";
+export type TabKey = "inicio" | "mercado" | "explorar" | "buscar" | "publicar" | "panel" | "perfil" | "mensajes" | "oportunidades";
 
 type IconName = ComponentProps<typeof Ionicons>["name"];
 

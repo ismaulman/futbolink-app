@@ -22,7 +22,7 @@ import { feedback, haptic } from "./src/ui/feedback";
 import { SafeAreaProvider, SafeAreaView } from "react-native-safe-area-context";
 import "./src/i18n";
 import i18n from "./src/i18n";
-import TabBar, { TabKey } from "./src/components/TabBar";
+import TabBar, { TabItem, TabKey } from "./src/components/TabBar";
 import TopBar from "./src/components/TopBar";
 import {
   ChatMessage,
@@ -45,6 +45,7 @@ import {
   INITIAL_PREFS,
   INITIAL_PROFILE,
   MOCK_OFFERS,
+  MOCK_PLAYERS,
   MOCK_THREADS,
   MyOffer,
   NotificationPrefs,
@@ -58,6 +59,11 @@ import { tc } from "./src/i18n";
 import AuthScreen from "./src/screens/AuthScreen";
 import EditProfileScreen from "./src/screens/EditProfileScreen";
 import MessagesScreen from "./src/screens/MessagesScreen";
+import MyPositionsScreen from "./src/screens/MyPositionsScreen";
+import MyPlayersScreen from "./src/screens/MyPlayersScreen";
+import OpportunitiesScreen from "./src/screens/OpportunitiesScreen";
+import type { TodoItem, ToolItem } from "./src/components/RecruitBits";
+import { fromDemo, fromPortfolio, ShowPlayer } from "./src/recruit";
 import ThreadScreen from "./src/screens/ThreadScreen";
 import { isBlocked, onBlockedChange } from "./src/blocked";
 import BuscarScreen from "./src/screens/BuscarScreen";
@@ -72,8 +78,7 @@ import CVScreen from "./src/screens/CVScreen";
 import SuccessCasesScreen from "./src/screens/SuccessCasesScreen";
 import { JobAlert } from "./src/forYou";
 import HelpScreen from "./src/screens/HelpScreen";
-import GuidedTour, { TourStep, isTourDone, markTourDone } from "./src/components/GuidedTour";
-import { completeness } from "./src/profileProgress";
+import GuidedTour, { TourStep } from "./src/components/GuidedTour";
 import CoachScreen from "./src/screens/CoachScreen";
 import MyApplicationsScreen from "./src/screens/MyApplicationsScreen";
 import NotificationsScreen from "./src/screens/NotificationsScreen";
@@ -475,10 +480,21 @@ export default function App() {
 
   // Jugadores reales en la cartera de la agencia (para "Mi panel").
   const [livePortfolioCount, setLivePortfolioCount] = useState<number | null>(null);
+  // Cartera real de la agencia: es su Inicio ("Mis jugadores") y sus "Oportunidades".
+  const [liveRoster, setLiveRoster] = useState<api.PortfolioPlayerLive[] | null>(null);
+  const [oppPlayer, setOppPlayer] = useState<string | null>(null); // Oportunidades filtradas por un jugador
+  const [matchBack, setMatchBack] = useState<"myClub" | null>(null); // a dónde vuelve el Recruit Match
   const refreshPortfolioCount = () => {
     if (!session || user?.role !== "agency") return;
-    api.fetchPortfolio(session.userId).then((l) => setLivePortfolioCount(l.length)).catch(() => undefined);
+    api
+      .fetchPortfolio(session.userId)
+      .then((l) => {
+        setLivePortfolioCount(l.length);
+        setLiveRoster(l);
+      })
+      .catch(() => setLiveRoster((c) => c ?? []));
   };
+  useEffect(refreshPortfolioCount, [session?.userId, user?.role]);
 
   // Admin: total de pendientes (la campanita de la web) para el acceso en Mi panel.
   const refreshAdminCount = () => {
@@ -679,7 +695,6 @@ export default function App() {
 
   const changeTab = (next: TabKey) => {
     // "Publicar" no es una pestaña: abre el formulario de publicar búsqueda.
-    if (next === "buscar") gsMark("search");
     if (next === "publicar") {
       setSelectedOffer(null);
       setSelectedPlayer(null);
@@ -707,6 +722,12 @@ export default function App() {
         setTimeout(() => setOverlay(o), 0);
       },
       role: () => user?.role ?? null,
+      // Cuenta recién creada: sin búsquedas ni jugadores (para probar lo que ve la primera vez).
+      fresh: () => {
+        setMyOffers([]);
+        setPortfolio([]);
+        changeTab("inicio");
+      },
     };
   });
 
@@ -1012,17 +1033,9 @@ export default function App() {
     }),
   ).current;
 
-  // Recorrido guiado de quien recluta (ver más abajo): estado y apertura automática la primera vez.
+  // Recorrido guiado de quien recluta (ver más abajo). Ya no se abre solo: la app está armada
+  // alrededor de su trabajo y se entiende sola; queda en Ayuda por si lo quiere ver.
   const [tourOpen, setTourOpen] = useState(false);
-  const [gsTick, setGsTick] = useState(0);
-  const tourRecruiter = !!user && (user.role === "agency" || (user.role === "staff" && (user.intent === "RECRUIT" || user.intent === "BOTH")));
-  const tourKey = `main-${session?.userId ?? `demo-${user?.role ?? ""}`}`;
-  useEffect(() => {
-    const e2e = Platform.OS === "web" && typeof window !== "undefined" && !!window.location?.search?.includes("e2e");
-    if (!tourRecruiter || e2e || isTourDone(tourKey)) return;
-    const id = setTimeout(() => setTourOpen(true), 1200);
-    return () => clearTimeout(id);
-  }, [tourRecruiter, tourKey]);
 
   if (!fontsLoaded) {
     return <View style={styles.root} />;
@@ -1101,7 +1114,7 @@ export default function App() {
               setProfile(p);
               setOnboarding(false);
               // Quien solo busca trabajo arranca en el Mercado; quien recluta, en su Panel.
-              setTab(u.role === "staff" && (u.intent === "RECRUIT" || u.intent === "BOTH") ? "panel" : "inicio");
+              setTab("inicio");
             }}
           />
         </View>
@@ -1112,64 +1125,52 @@ export default function App() {
   // Puede reclutar (Panel, buscar jugadores): agencias y cuerpo técnico que recluta o hace las dos cosas.
   const adminMode = !!session && !!user.admin;
   const canRecruit = user.role === "agency" || (user.role === "staff" && (user.intent === "RECRUIT" || user.intent === "BOTH"));
-  // ---------------------------------------------------------------- recorrido guiado y primeros pasos (quien recluta)
-  // Como el recorrido de la web (components/Tour): la primera vez que entra alguien que recluta,
-  // le mostramos paso a paso dónde está cada cosa. Se puede volver a ver desde el Panel o Ayuda.
-  const tourUser = session?.userId ?? `demo-${user.role}`;
-  const tourVariant = user.role === "agency" ? "agency" : "staff";
-  const tourSteps: TourStep[] = [
-    { key: "welcome" },
-    { key: "panelPro", target: "panel-head", before: () => (setOverlay(null), setTab("panel")) },
-    { key: "publish", target: "tab-publicar" },
-    { key: "search", target: "top-search" },
-    { key: tourVariant === "agency" ? "quickAgency" : "quick", target: "panel-quick" },
-    { key: tourVariant === "agency" ? "marketAgency" : "marketStaff", target: "tab-mercado" },
-    { key: "messages", target: "top-alerts" },
-    { key: "profilePro", target: "tab-perfil" },
-    { key: "config", target: "profile-settings", before: () => (setOverlay(null), setTab("perfil")) },
-    { key: "finish", before: () => setTab("inicio"), cta: { label: t("tour.publishCta"), onPress: () => setOverlay("publish") } },
-  ];
+  // ---------------------------------------------------------------- quien recluta: pestañas y recorrido
+  // La app de quien recluta está armada alrededor de su trabajo: el staff ve "Mis puestos" (lo que
+  // tiene que cubrir) y la agencia "Mis jugadores" (a quién tiene que ubicar) + "Oportunidades".
+  const isAgencyUser = user.role === "agency";
+  const recruiterTabs: TabItem[] | undefined = !canRecruit
+    ? undefined
+    : isAgencyUser
+      ? [
+          { key: "inicio", label: "tabs.players", icon: "people-outline", iconActive: "people" },
+          { key: "oportunidades", label: "tabs.opportunities", icon: "flash-outline", iconActive: "flash" },
+          { key: "buscar", label: "tabs.search", icon: "search-outline", iconActive: "search" },
+          { key: "mensajes", label: "tabs.messages", icon: "chatbubbles-outline", iconActive: "chatbubbles" },
+          { key: "perfil", label: "tabs.profile", icon: "person-outline", iconActive: "person" },
+        ]
+      : [
+          { key: "inicio", label: "tabs.positions", icon: "clipboard-outline", iconActive: "clipboard" },
+          { key: "buscar", label: "tabs.search", icon: "search-outline", iconActive: "search" },
+          { key: "publicar", label: "tabs.publish", icon: "add", iconActive: "add" },
+          { key: "mensajes", label: "tabs.messages", icon: "chatbubbles-outline", iconActive: "chatbubbles" },
+          { key: "perfil", label: "tabs.profile", icon: "person-outline", iconActive: "person" },
+        ];
+  // Recorrido corto (se abre desde Ayuda): una pestaña por paso, en sus palabras.
+  const tourSteps: TourStep[] = isAgencyUser
+    ? [
+        { key: "welcome", before: () => (setOverlay(null), setTab("inicio")) },
+        { key: "players", target: "tab-inicio" },
+        { key: "opps", target: "tab-oportunidades" },
+        { key: "searchTab", target: "tab-buscar" },
+        { key: "messagesTab", target: "tab-mensajes" },
+        { key: "profilePro", target: "tab-perfil" },
+        { key: "finishAgency", cta: { label: t("tour.addPlayerCta"), onPress: () => setOverlay("portfolio") } },
+      ]
+    : [
+        { key: "welcome", before: () => (setOverlay(null), setTab("inicio")) },
+        { key: "positions", target: "tab-inicio" },
+        { key: "publish", target: "tab-publicar" },
+        { key: "searchTab", target: "tab-buscar" },
+        { key: "messagesTab", target: "tab-mensajes" },
+        { key: "profilePro", target: "tab-perfil" },
+        { key: "finishStaff", cta: { label: t("tour.publishCta"), onPress: () => setOverlay("publish") } },
+      ];
   const startTour = () => {
     setOverlay(null);
     setTab("inicio");
     setTourOpen(true);
   };
-  const gsMark = (k: string) => {
-    if (!isTourDone(`gs-${k}-${tourUser}`)) {
-      markTourDone(`gs-${k}-${tourUser}`);
-      setGsTick((n) => n + 1);
-    }
-  };
-  const gettingStarted = canRecruit
-    ? {
-        items: [
-          { key: "profile", done: completeness(user.role, user.name, profile).percent >= 100, onPress: () => setOverlay("edit") },
-          { key: "publish", done: myOffers.length > 0, onPress: () => setOverlay("publish") },
-          {
-            key: "search",
-            done: isTourDone(`gs-search-${tourUser}`),
-            onPress: () => {
-              gsMark("search");
-              setBuscarQuery("");
-              changeTab("buscar");
-            },
-          },
-          {
-            key: "match",
-            done: isTourDone(`gs-match-${tourUser}`),
-            onPress: () => {
-              gsMark("match");
-              setOverlay("match");
-            },
-          },
-          ...(user.role === "agency"
-            ? [{ key: "portfolio", done: (session ? (livePortfolioCount ?? 0) : portfolio.filter((e) => e.status === "active").length) > 0, onPress: () => setOverlay("portfolio") }]
-            : []),
-        ],
-        onTour: startTour,
-        tick: gsTick,
-      }
-    : null;
 
   const allOffers = (session && liveOffers ? [...publishedOffers, ...liveOffers] : [...publishedOffers, ...MOCK_OFFERS]).filter(
     (o, i, arr) => arr.findIndex((x) => x.id === o.id) === i,
@@ -1184,6 +1185,70 @@ export default function App() {
     .toUpperCase();
 
   const openThreadData = threads.find((th) => th.id === openThreadId) ?? null;
+
+  // Quien recluta: jugadores para mostrar, lo pendiente y las herramientas del Inicio.
+  const openShowPlayer = (p: ShowPlayer) => {
+    if (p.su) openSearchUser(p.su);
+    else if (p.demo) setSelectedPlayer(p.demo);
+  };
+  const roster: ShowPlayer[] | null = !isAgencyUser
+    ? null
+    : session
+      ? liveRoster && liveRoster.map(fromPortfolio)
+      : portfolio
+          .filter((e) => e.status === "active")
+          .map((e) => MOCK_PLAYERS.find((p) => p.id === e.playerId))
+          .filter((p): p is Player => !!p)
+          .map(fromDemo);
+  const unreadThreads = visibleThreads.filter((th) => th.unread).length;
+  const unreadNotifs = notifications.filter((n) => n.audience === myAudience && !n.read).length;
+  const proposalsMyTurn = sentProposals.filter((p) => p.status === "OPEN" && p.turn === "SENDER").length;
+  const freshByOffer = myOffers
+    .filter((m) => m.status !== "CLOSED")
+    .map((m) => ({ m, n: m.candidates.filter((c) => !c.viewed && !c.interested).length }))
+    .sort((a, b) => b.n - a.n);
+  const freshTotal = freshByOffer.reduce((n, x) => n + x.n, 0);
+  const recruiterTodo: TodoItem[] = [
+    ...(freshTotal > 0 ? [{ key: "fresh", icon: "people" as const, urgent: true, label: t("rh.todoFresh", { count: freshTotal }), onPress: () => openOfferCandidates(freshByOffer[0].m) }] : []),
+    ...(unreadThreads > 0 ? [{ key: "msgs", icon: "chatbubbles-outline" as const, label: t("rh.todoMessages", { count: unreadThreads }), onPress: () => changeTab("mensajes") }] : []),
+    ...(proposalsMyTurn > 0 ? [{ key: "props", icon: "paper-plane-outline" as const, label: t("rh.todoProposals", { count: proposalsMyTurn }), onPress: () => setOverlay("proposals") }] : []),
+    ...(unreadNotifs > 0 ? [{ key: "notifs", icon: "notifications-outline" as const, label: t("rh.todoNotifs", { count: unreadNotifs }), onPress: () => setOverlay("notifications") }] : []),
+  ];
+  const goSearchPlayers = () => {
+    setBuscarQuery("");
+    changeTab("buscar");
+  };
+  const openMatch = (q: api.MatchQuery | null) => {
+    setMatchInitial(q);
+    setMatchBack(null);
+    setOverlay("match");
+  };
+  const toolMatch: ToolItem = { key: "match", icon: "sparkles-outline", title: t("match.title"), onPress: () => openMatch(null) };
+  const toolFolders: ToolItem = { key: "folders", icon: "folder-open-outline", title: t("folders.title"), onPress: () => setOverlay(session ? "board" : "folders") };
+  const toolProposals: ToolItem = { key: "proposals", icon: "paper-plane-outline", title: t("proposals.title"), onPress: () => setOverlay("proposals") };
+  const toolReports: ToolItem = { key: "reports", icon: "document-text-outline", title: t("rh.toolReports"), onPress: () => setOverlay("reports") };
+  const toolCompare: ToolItem = { key: "compare", icon: "git-compare-outline", title: t("rh.toolCompare"), onPress: () => setOverlay("compare") };
+  const recruiterTools: ToolItem[] = isAgencyUser
+    ? [
+        toolMatch,
+        { key: "find", icon: "search-outline", title: t("home.searchPlayers"), onPress: goSearchPlayers },
+        { key: "portfolio", icon: "briefcase-outline", title: t("portfolio.title"), onPress: () => setOverlay("portfolio") },
+        toolFolders,
+        toolProposals,
+        { key: "publish", icon: "add-circle-outline", title: t("rh.toolPublish"), onPress: () => setOverlay("publish") },
+        toolReports,
+        { key: "manage", icon: "list-outline", title: t("rh.toolManage"), onPress: () => changeTab("panel") },
+      ]
+    : [
+        { key: "find", icon: "search-outline", title: t("home.searchPlayers"), onPress: goSearchPlayers },
+        toolMatch,
+        toolFolders,
+        toolReports,
+        toolCompare,
+        toolProposals,
+        { key: "myClub", icon: "shield-outline", title: t("scout.clubTitle"), onPress: () => setOverlay("myClub") },
+        { key: "manage", icon: "list-outline", title: t("rh.toolManage"), onPress: () => changeTab("panel") },
+      ];
 
   let content;
   if (adminCareerFor) {
@@ -1376,7 +1441,10 @@ export default function App() {
     content = (
       <ThreadScreen
         thread={openThreadData}
-        onBack={() => setOpenThreadId(null)}
+        onBack={() => {
+          setOpenThreadId(null);
+          if (tab === "mensajes") setOverlay(null);
+        }}
         onSend={(text) => {
           feedback.sent();
           addMessage(openThreadData.id, { body: text });
@@ -1529,7 +1597,7 @@ export default function App() {
                   setCelebrate({ title: t("panel.saved") });
                 }
                 setOverlay(editing ? "candidates" : null);
-                if (!editing && !adminMode) setTab("panel");
+                if (!editing && !adminMode) setTab(canRecruit ? "inicio" : "panel");
               })
               .catch((e: Error) => setPublishError(e.message || t("api.errServer")))
               .finally(() => setPublishBusy(false));
@@ -1555,7 +1623,7 @@ export default function App() {
           // En la plataforma la revisa el equipo antes de mostrarla; acá se aprueba al instante.
           setPublishedOffers((current) => [offer, ...current]);
           setOverlay(null);
-          setTab("panel");
+          setTab(canRecruit ? "inicio" : "panel");
         }}
       />
     );
@@ -1651,8 +1719,9 @@ export default function App() {
           setOverlay("publish");
         }}
         onBack={() => {
-          setOverlay(matchInitial ? "myClub" : null);
+          setOverlay(matchBack);
           setMatchInitial(null);
+          setMatchBack(null);
         }}
       />
     ) : (
@@ -1844,6 +1913,7 @@ export default function App() {
         onOpenUser={openSearchUser}
         onOpenMatch={(q) => {
           setMatchInitial(q);
+          setMatchBack("myClub");
           setOverlay("match");
         }}
         onOpenPage={(id) =>
@@ -2078,6 +2148,60 @@ export default function App() {
         }}
       />
     );
+  } else if (tab === "inicio" && canRecruit && !isAgencyUser) {
+    content = (
+      <MyPositionsScreen
+        firstName={user.name.split(" ")[0]}
+        verified={verification === "verified"}
+        myOffers={myOffers}
+        offers={allOffers}
+        live={!!session}
+        todo={recruiterTodo}
+        tools={recruiterTools}
+        onOpenPuesto={openOfferCandidates}
+        onNewPuesto={(seed) => {
+          setPublishSeed(seed ?? null);
+          setEditingOfferId(null);
+          setPublishError(null);
+          setOverlay("publish");
+        }}
+        onOpenPlayer={openShowPlayer}
+        onMoreLike={(position, kind) => openMatch({ position, profileKind: kind })}
+        onOpenMarket={user.intent === "BOTH" ? () => changeTab("mercado") : undefined}
+      />
+    );
+  } else if (tab === "inicio" && isAgencyUser) {
+    content = (
+      <MyPlayersScreen
+        firstName={user.name.split(" ")[0]}
+        verified={verification === "verified"}
+        roster={roster}
+        offers={allOffers}
+        myId={session?.userId}
+        todo={recruiterTodo}
+        tools={recruiterTools}
+        onOpenPlayer={openShowPlayer}
+        onOpportunities={(id) => {
+          changeTab("oportunidades");
+          setOppPlayer(id);
+        }}
+        onOpenOffer={setSelectedOffer}
+        onAddPlayer={() => setOverlay("portfolio")}
+      />
+    );
+  } else if (tab === "oportunidades" && isAgencyUser) {
+    content = (
+      <OpportunitiesScreen
+        roster={roster}
+        offers={allOffers}
+        initialPlayer={oppPlayer}
+        myId={session?.userId}
+        onOpenOffer={setSelectedOffer}
+        onAddPlayer={() => setOverlay("portfolio")}
+      />
+    );
+  } else if (tab === "mensajes") {
+    content = <MessagesScreen threads={visibleThreads} onOpen={(th) => (setOverlay("messages"), openThread(th))} />;
   } else if (tab === "inicio") {
     content = (
       <HomeScreen
@@ -2113,7 +2237,6 @@ export default function App() {
         onOpenNotification={openNotification}
         onRepDone={repAnswered}
         recruiter={canRecruit}
-        gettingStarted={gettingStarted}
       />
     );
   } else if (tab === "explorar") {
@@ -2164,7 +2287,7 @@ export default function App() {
         live={!!session}
         onOpenFolders={() => setOverlay(session ? "board" : "folders")}
         liveBoard={!!session}
-        onOpenMatch={() => (gsMark("match"), setOverlay("match"))}
+        onOpenMatch={() => setOverlay("match")}
         onStartTour={startTour}
         admin={user.admin && session ? { count: adminCount, onPress: () => setOverlay("admin") } : undefined}
         portfolioCount={user.role === "agency" ? (session ? (livePortfolioCount ?? 0) : portfolio.filter((e) => e.status === "active").length) : undefined}
@@ -2269,8 +2392,9 @@ export default function App() {
       )}
       <View style={styles.root}>
         <SafeAreaView style={styles.content} edges={["top"]}>
-          {!adminMode && !selectedOffer && !selectedPlayer && !selectedLeague && !selectedClub && !overlay && tab !== "perfil" && (
+          {!adminMode && !selectedOffer && !selectedPlayer && !selectedLeague && !selectedClub && !overlay && tab !== "perfil" && tab !== "mensajes" && (
             <TopBar
+              hideMessages={canRecruit}
               initials={initials}
               photoUri={profile.photoUri}
               name={user.name}
@@ -2301,13 +2425,14 @@ export default function App() {
           </Animated.View>
           {depth > 0 && <View style={styles.edge} {...edgeSwipe.panHandlers} />}
         </SafeAreaView>
-        {!adminMode && overlay !== "edit" && overlay !== "publish" && overlay !== "coach" && !((overlay === "pages" || overlay === "reports" || overlay === "myClub" || overlay === "portfolio" || overlay === "admin" || overlay === "news") && pagesWizard && !selectedClub && !selectedLeague && !selectedPlayer) && <TabBar active={tab} onChange={changeTab} showPanel={canRecruit} />}
+        {!adminMode && overlay !== "edit" && overlay !== "publish" && overlay !== "coach" && !((overlay === "pages" || overlay === "reports" || overlay === "myClub" || overlay === "portfolio" || overlay === "admin" || overlay === "news") && pagesWizard && !selectedClub && !selectedLeague && !selectedPlayer) && (
+          <TabBar active={tab} onChange={changeTab} showPanel={canRecruit} items={recruiterTabs} badges={canRecruit ? { mensajes: unreadThreads } : undefined} />
+        )}
         <GuidedTour
           visible={tourOpen}
           steps={tourSteps}
           onClose={() => {
             setTourOpen(false);
-            markTourDone(`main-${tourUser}`);
             setTab((cur) => (cur === "perfil" ? "inicio" : cur));
           }}
         />
@@ -2320,7 +2445,7 @@ export default function App() {
           onOpenPanel={() => {
             setPublished(null);
             setOverlay(null);
-            setTab("panel");
+            setTab(canRecruit ? "inicio" : "panel");
           }}
           onOpenMatch={
             session && (user?.role === "agency" || (user?.role === "staff" && (user.intent === "RECRUIT" || user.intent === "BOTH")))

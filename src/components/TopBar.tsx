@@ -18,10 +18,11 @@ type Props = {
   onNotifications: () => void;
   notificationCount: number;
   searchLabel?: string;
+  hideMessages?: boolean; // quien recluta tiene Mensajes como pestaña
 };
 
 // Barra superior estilo LinkedIn: avatar, buscador y mensajes.
-export default function TopBar({ initials, name, photoUri, onAvatar, onSearch, onMessages, unreadCount, onNotifications, notificationCount, searchLabel }: Props) {
+export default function TopBar({ initials, name, photoUri, onAvatar, onSearch, onMessages, unreadCount, onNotifications, notificationCount, searchLabel, hideMessages }: Props) {
   const { t } = useTranslation();
   return (
     <View style={styles.bar}>
@@ -46,6 +47,7 @@ export default function TopBar({ initials, name, photoUri, onAvatar, onSearch, o
         )}
       </PressableScale>
 
+      {!hideMessages && (
       <PressableScale onPress={onMessages} hitSlop={10} accessibilityLabel={t("top.messages")}>
         <Ionicons name="chatbubble-ellipses-outline" size={24} color={COLORS.ink} />
         {unreadCount > 0 && (
@@ -54,6 +56,7 @@ export default function TopBar({ initials, name, photoUri, onAvatar, onSearch, o
           </View>
         )}
       </PressableScale>
+      )}
       </TourTarget>
     </View>
   );
