@@ -1,7 +1,6 @@
 import { Ionicons } from "@expo/vector-icons";
-import { BlurView } from "expo-blur";
 import { ComponentProps, useEffect, useState } from "react";
-import { Platform, Pressable, StyleSheet, View } from "react-native";
+import { Pressable, StyleSheet, View } from "react-native";
 import Animated, { useAnimatedStyle, useSharedValue, withSequence, withSpring, withTiming } from "react-native-reanimated";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { useTranslation } from "react-i18next";
@@ -128,13 +127,10 @@ export default function TabBar({ active, onChange, showPanel, items, badges }: P
   );
 
   const pad = { paddingBottom: Math.max(insets.bottom - 6, 8) };
-  return Platform.OS === "ios" ? (
-    <BlurView intensity={80} tint="systemChromeMaterialLight" style={[styles.bar, pad]}>
-      {inner}
-    </BlurView>
-  ) : (
-    <View style={[styles.bar, styles.solid, pad]}>{inner}</View>
-  );
+  // Barra común con fondo blanco en todos los teléfonos. Antes el iPhone usaba un fondo
+  // desenfocado (BlurView) y en Expo Go la barra no aparecía; como la barra va debajo del
+  // contenido (no encima), el desenfoque no aportaba nada.
+  return <View style={[styles.bar, styles.solid, pad]}>{inner}</View>;
 }
 
 const styles = StyleSheet.create({
@@ -145,7 +141,7 @@ const styles = StyleSheet.create({
     paddingTop: 6,
   },
   solid: { backgroundColor: COLORS.white },
-  row: { flexDirection: "row" },
+  row: { flexDirection: "row", minHeight: 50 },
   pillWrap: { position: "absolute", top: 0, bottom: 0, left: 0, alignItems: "center" },
   pill: { width: 58, height: 32, borderRadius: 16, backgroundColor: COLORS.primarySoft },
   tab: { flex: 1 },
