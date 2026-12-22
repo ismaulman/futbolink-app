@@ -253,6 +253,14 @@ async def recorrido(pw, run):
                     await pg.wait_for_timeout(700)
                 await s.step("agencia: oportunidades de un jugador", opps, must_see="1 búsqueda abierta le sirve a Lucas.")
 
+            async def tap_alert(pg):
+                await s.tab("perfil")
+                await pg.wait_for_timeout(400)
+                await pg.evaluate("window.__e2e.push({screen: 'puesto', jobId: 'mo1'})" if staff else "window.__e2e.push({screen: 'oportunidades'})")
+                await pg.wait_for_timeout(800)
+            await s.step(f"{role}: tocar un aviso abre la pantalla justa", tap_alert,
+                         must_see="Delantero Centro – Eccellenza" if staff else "Oportunidades")
+
             async def msgs(pg):
                 await s.tab("mensajes")
                 await pg.wait_for_timeout(600)

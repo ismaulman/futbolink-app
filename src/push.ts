@@ -13,7 +13,15 @@ const N = () => require("expo-notifications") as typeof import("expo-notificatio
 let started = false;
 
 // Qué hacer al tocar un aviso: recibe lo que mandó el servidor (camino de la web o id del aviso).
-export type PushTap = { path?: string; notificationId?: string; threadId?: string; jobId?: string; playerId?: string };
+export type PushTap = {
+  path?: string;
+  notificationId?: string;
+  threadId?: string;
+  jobId?: string;
+  playerId?: string;
+  // Avisos para volver: a qué pantalla de la app llevan (mercado, oportunidades, puesto, inicio, buscar, publicar, portfolio).
+  screen?: string;
+};
 
 export function startPush(onTap: (data: PushTap) => void) {
   if (!pushAvailable || started) return;

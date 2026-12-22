@@ -579,6 +579,8 @@ export default function App() {
         return true;
     }
   };
+  // Avisos para volver: abren directo la pantalla de la app (se arma más abajo, con todo cargado).
+  const pushScreenRef = useRef<(d: { screen?: string; jobId?: string }) => boolean>(() => false);
   const openLinkRef = useRef(openLink);
   openLinkRef.current = openLink;
 
@@ -722,6 +724,8 @@ export default function App() {
         setTimeout(() => setOverlay(o), 0);
       },
       role: () => user?.role ?? null,
+      // Simula tocar un aviso del celular (los que llevan a una pantalla de la app).
+      push: (d: any) => pushScreenRef.current(d),
       // Cuenta recién creada: sin búsquedas ni jugadores (para probar lo que ve la primera vez).
       fresh: () => {
         setMyOffers([]);
@@ -955,6 +959,7 @@ export default function App() {
   useEffect(() => {
     if (!session) return;
     startPush((d) => {
+      if (d.screen && pushScreenRef.current(d)) return;
       if (d.threadId) {
         setOverlay("messages");
         setOpenThreadId(String(d.threadId));
@@ -1228,6 +1233,34 @@ export default function App() {
   const toolProposals: ToolItem = { key: "proposals", icon: "paper-plane-outline", title: t("proposals.title"), onPress: () => setOverlay("proposals") };
   const toolReports: ToolItem = { key: "reports", icon: "document-text-outline", title: t("rh.toolReports"), onPress: () => setOverlay("reports") };
   const toolCompare: ToolItem = { key: "compare", icon: "git-compare-outline", title: t("rh.toolCompare"), onPress: () => setOverlay("compare") };
+  pushScreenRef.current = (d) => {
+    setSelectedOffer(null);
+    setSelectedPlayer(null);
+    switch (d.screen) {
+      case "puesto": {
+        const mine = d.jobId ? myOffers.find((m) => m.id === d.jobId) : undefined;
+        if (mine) openOfferCandidates(mine);
+        else changeTab("inicio");
+        return true;
+      }
+      case "mercado":
+      case "oportunidades":
+      case "buscar":
+      case "inicio":
+        setOverlay(null);
+        changeTab(d.screen === "oportunidades" && !isAgencyUser ? "mercado" : (d.screen as TabKey));
+        return true;
+      case "publicar":
+        setPublishSeed(null);
+        setEditingOfferId(null);
+        setOverlay("publish");
+        return true;
+      case "portfolio":
+        setOverlay("portfolio");
+        return true;
+    }
+    return false;
+  };
   const recruiterTools: ToolItem[] = isAgencyUser
     ? [
         toolMatch,
