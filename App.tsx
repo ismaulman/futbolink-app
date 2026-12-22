@@ -483,6 +483,7 @@ export default function App() {
   // Cartera real de la agencia: es su Inicio ("Mis jugadores") y sus "Oportunidades".
   const [liveRoster, setLiveRoster] = useState<api.PortfolioPlayerLive[] | null>(null);
   const [oppPlayer, setOppPlayer] = useState<string | null>(null); // Oportunidades filtradas por un jugador
+  const [editInStep, setEditInStep] = useState(true); // Editar perfil: el menú de abajo solo en la lista
   const [matchBack, setMatchBack] = useState<"myClub" | null>(null); // a dónde vuelve el Recruit Match
   const refreshPortfolioCount = () => {
     if (!session || user?.role !== "agency") return;
@@ -1773,6 +1774,7 @@ export default function App() {
   } else if (overlay === "edit") {
     content = (
       <EditProfileScreen
+        onInStep={setEditInStep}
         name={user.name}
         role={user.role}
         profile={profile}
@@ -2459,7 +2461,7 @@ export default function App() {
           </Animated.View>
           {depth > 0 && <View style={styles.edge} {...edgeSwipe.panHandlers} />}
         </SafeAreaView>
-        {!adminMode && overlay !== "edit" && overlay !== "publish" && overlay !== "coach" && !((overlay === "pages" || overlay === "reports" || overlay === "myClub" || overlay === "portfolio" || overlay === "admin" || overlay === "news") && pagesWizard && !selectedClub && !selectedLeague && !selectedPlayer) && (
+        {!adminMode && (overlay !== "edit" || !editInStep) && overlay !== "publish" && overlay !== "coach" && !((overlay === "pages" || overlay === "reports" || overlay === "myClub" || overlay === "portfolio" || overlay === "admin" || overlay === "news") && pagesWizard && !selectedClub && !selectedLeague && !selectedPlayer) && (
           <TabBar active={tab} onChange={changeTab} showPanel={canRecruit} items={recruiterTabs} badges={canRecruit ? { mensajes: unreadThreads } : undefined} />
         )}
         <GuidedTour

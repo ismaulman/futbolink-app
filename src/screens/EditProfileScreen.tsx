@@ -1,6 +1,6 @@
 import { Ionicons } from "@expo/vector-icons";
 import * as ImagePicker from "expo-image-picker";
-import { ReactNode, useState } from "react";
+import { ReactNode, useEffect, useRef, useState } from "react";
 import * as DocumentPicker from "expo-document-picker";
 import { Image, KeyboardAvoidingView, Platform, ScrollView, StyleSheet, View } from "react-native";
 import Animated, { FadeInLeft, FadeInRight } from "react-native-reanimated";
@@ -9,7 +9,8 @@ import { useTranslation } from "react-i18next";
 import Avatar from "../components/Avatar";
 import Text from "../components/AppText";
 import CareerEditor from "../components/CareerEditor";
-import PositionField from "../components/PositionField";
+import PositionPicker from "../components/PositionPicker";
+import { FootPicker, LanguagePicker, NumberStepper } from "../components/ProfilePickers";
 import ProgressRing from "../components/ProgressRing";
 import ScreenHeader from "../components/ScreenHeader";
 import VideoList from "../components/VideoList";
@@ -18,11 +19,7 @@ import { tc } from "../i18n";
 import { completeness, isFieldDone } from "../profileProgress";
 import {
   AVAILABILITIES,
-  BODY_STRUCTURES,
-  FEET,
   GENDERS,
-  LANGUAGE_LEVELS,
-  LANGUAGES,
   MAX_EXTRA_PHOTOS,
   MAX_VIDEOS,
   SALARY_RANGES,
@@ -49,6 +46,8 @@ type Props = {
   onBack: () => void;
   // Abrir directo en un paso (por ejemplo "photo" desde Verificación).
   startAt?: StepKey;
+  // Avisa si está dentro de un paso (ahí no va el menú de abajo) o en la lista (sí va).
+  onInStep?: (inStep: boolean) => void;
 };
 
 type StepKey =
@@ -88,7 +87,6 @@ const STEP_ICON: Record<StepKey, keyof typeof Ionicons.glyphMap> = {
 
 // Pasos que no suman al porcentaje (igual que en la web).
 const OPTIONAL: StepKey[] = ["languages", "compat"];
-const onlyDigits = (v: string) => v.replace(/[^0-9]/g, "").slice(0, 3);
 
 // Sí / No grandes.
 function YesNo({ value, onChange, yes, no }: { value: boolean | null; onChange: (v: boolean) => void; yes: string; no: string }) {
@@ -108,7 +106,7 @@ function YesNo({ value, onChange, yes, no }: { value: boolean | null; onChange: 
 
 // Editar perfil por pasos: una cosa por pantalla, con el porcentaje de perfil completo
 // arriba. Se abre en un resumen con lo que falta; "Completar lo que falta" va al primer paso pendiente.
-export default function EditProfileScreen({ name, role, profile, onSave, onBack, startAt }: Props) {
+export default function EditProfileScreen({ name, role, profile, onSave, onBack, startAt, onInStep }: Props) {
   const { t } = useTranslation();
   const insets = useSafeAreaInsets();
   const [draftName, setDraftName] = useState(name);
@@ -162,11 +160,19 @@ export default function EditProfileScreen({ name, role, profile, onSave, onBack,
     }
   };
 
-  const save = (close = true) => {
+  // Al volver a la lista se guarda lo cambiado (desde la lista se puede ir a otra pestaña).
+  const lastSaved = useRef(JSON.stringify([name, profile]));
+  function save(close = true) {
+    lastSaved.current = JSON.stringify([draftName, draft]);
     track("profile_progress", { percent, career_clubs: draft.career.length });
     onSave(draftName.trim().length >= 2 ? draftName.trim() : name, draft);
     if (close) onBack();
-  };
+  }
+  useEffect(() => {
+    onInStep?.(step !== null);
+    if (step !== null) return;
+    if (JSON.stringify([draftName, draft]) !== lastSaved.current) save(false);
+  }, [step]);
 
   const goStep = (i: number | null, d: 1 | -1 = 1) => {
     setDir(d);
@@ -444,7 +450,7 @@ export default function EditProfileScreen({ name, role, profile, onSave, onBack,
       break;
     case "position":
       body = (
-        <PositionField
+        <PositionPicker
           primary={draft.position}
           secondary={draft.secondaryPosition}
           onPrimary={(v) => update({ position: v })}
@@ -456,17 +462,11 @@ export default function EditProfileScreen({ name, role, profile, onSave, onBack,
       body = (
         <>
           <Text style={styles.label}>{t("wiz.foot")}</Text>
-          <Chips size="lg" options={FEET.map((f) => ({ value: f, label: tc(f) }))} value={draft.foot} onChange={(v) => update({ foot: v })} />
-          <View style={[styles.row2, styles.mt]}>
-            <View style={styles.flex}>
-              <Input label={t("edit.height")} value={draft.heightCm} keyboardType="number-pad" onChangeText={(v) => update({ heightCm: onlyDigits(v) })} />
-            </View>
-            <View style={styles.flex}>
-              <Input label={t("edit.weight")} value={draft.weightKg} keyboardType="number-pad" onChangeText={(v) => update({ weightKg: onlyDigits(v) })} />
-            </View>
+          <FootPicker value={draft.foot} onChange={(v) => update({ foot: v })} />
+          <View style={[styles.row2, styles.mtLg]}>
+            <NumberStepper label={t("wiz.height")} unit="cm" value={draft.heightCm} start={175} min={140} max={215} onChange={(v) => update({ heightCm: v })} />
+            <NumberStepper label={t("wiz.weight")} unit="kg" value={draft.weightKg} start={70} min={40} max={130} onChange={(v) => update({ weightKg: v })} />
           </View>
-          <Text style={styles.label}>{t("wiz.bodyStructure")}</Text>
-          <Chips options={BODY_STRUCTURES.map((b) => ({ value: b, label: b }))} value={draft.bodyStructure} onChange={(v) => update({ bodyStructure: v })} />
         </>
       );
       break;
@@ -561,37 +561,7 @@ export default function EditProfileScreen({ name, role, profile, onSave, onBack,
     case "languages":
       body = (
         <>
-          {draft.languages.map((l, i) => (
-            <View key={l.language} style={styles.langRow}>
-              <Text style={styles.langName}>
-                {l.language}
-              </Text>
-              <View style={styles.levels}>
-                {LANGUAGE_LEVELS.map((lv) => {
-                  const on = l.level === lv;
-                  return (
-                    <PressableScale
-                      key={lv}
-                      feel="select"
-                      onPress={() => update({ languages: draft.languages.map((x, j) => (j === i ? { ...x, level: lv } : x)) })}
-                      style={[styles.lv, on && styles.lvOn]}
-                    >
-                      <Text style={[styles.lvText, on && styles.lvTextOn]}>{lv}</Text>
-                    </PressableScale>
-                  );
-                })}
-                <PressableScale onPress={() => update({ languages: draft.languages.filter((_, j) => j !== i) })} style={styles.lvX}>
-                  <Ionicons name="close" size={16} color={COLORS.muted} />
-                </PressableScale>
-              </View>
-            </View>
-          ))}
-          <Text style={[styles.label, styles.mt]}>{t("wiz.addLanguage")}</Text>
-          <Chips
-            options={LANGUAGES.filter((x) => !draft.languages.some((l) => l.language === x.name)).map((x) => ({ value: x.name, label: x.name }))}
-            value=""
-            onChange={(v: string) => v && update({ languages: [...draft.languages, { language: v, level: "Intermedio" }] })}
-          />
+          <LanguagePicker value={draft.languages} onChange={(languages) => update({ languages })} />
         </>
       );
       break;
@@ -704,7 +674,7 @@ const styles = StyleSheet.create({
   regionHint: { fontSize: 13, color: COLORS.muted, marginBottom: 10, marginTop: -4 },
   screen: { flex: 1, backgroundColor: COLORS.background },
   flex: { flex: 1 },
-  content: { padding: 20, paddingBottom: 40 },
+  content: { padding: 20, paddingBottom: 120 },
   mt: { marginTop: 12 },
   item: { flexDirection: "row", alignItems: "center", gap: 14, paddingVertical: 14, paddingHorizontal: 16, backgroundColor: COLORS.white },
   itemText: { fontSize: 16, fontWeight: "500", color: COLORS.ink },

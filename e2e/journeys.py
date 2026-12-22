@@ -293,4 +293,45 @@ async def recorrido(pw, run):
             await s.step(f"{role}: cierra el recorrido", finish, must_see="Mis puestos" if staff else "Mis jugadores")
 
 
-ALL = [jugador, club, agencia, recorrido]
+async def perfil_jugador(pw, run):
+    """Completar perfil (jugador)"""
+    async with Session(pw, run, "Completar perfil", "jugador") as s:
+        pg = s.page
+
+        async def lista(pg):
+            await s.open("edit")
+            await pg.wait_for_timeout(700)
+        await s.step("lista con el menú de abajo", lista, must_see=["Editar perfil", "Pie hábil, altura y peso", "Inicio"])
+
+        async def posicion(pg):
+            await pg.get_by_text("Posición", exact=True).first.click()
+            await pg.wait_for_timeout(600)
+            await pg.get_by_label("Extremo Derecho").first.click()
+            await pg.wait_for_timeout(400)
+        await s.step("cancha: elegir la secundaria", posicion, must_see=["Principal", "Extremo Derecho", "Elegir por nombre"])
+
+        async def cuerpo(pg):
+            await s.tab("inicio")
+            await pg.wait_for_timeout(300)
+            await s.open("edit")
+            await pg.wait_for_timeout(500)
+            await pg.get_by_text("Pie hábil, altura y peso", exact=True).first.click()
+            await pg.wait_for_timeout(600)
+            await pg.get_by_label("Izquierdo").first.click()
+            await pg.get_by_label("Peso +").first.click()
+            await pg.wait_for_timeout(300)
+        await s.step("pie hábil con los pies y altura/peso con − y +", cuerpo, must_see=["Ambidiestro", "Altura", "Peso"])
+
+        async def idiomas(pg):
+            await s.tab("inicio")
+            await pg.wait_for_timeout(300)
+            await s.open("edit")
+            await pg.wait_for_timeout(500)
+            await pg.get_by_text("Idiomas", exact=True).first.click()
+            await pg.wait_for_timeout(600)
+            await pg.get_by_label("Francés").first.click()
+            await pg.wait_for_timeout(500)
+        await s.step("idiomas con bandera y nivel", idiomas, must_see=["Francés", "Intermedio", "Nativo"])
+
+
+ALL = [jugador, club, agencia, recorrido, perfil_jugador]
