@@ -355,4 +355,36 @@ async def carga_rapida(pw, run):
         await s.step("lee los datos y los deja para revisar", leer, must_see=["Revisá y creá el perfil", "Marco Bianchi", "Delantero Centro / Extremo Izquierdo", "184 cm · 78 kg · Derecho"])
 
 
-ALL = [jugador, club, agencia, recorrido, perfil_jugador, carga_rapida]
+async def representacion(pw, run):
+    """Jugador: buscar representante"""
+    async with Session(pw, run, "Representación", "jugador") as s:
+        pg = s.page
+
+        async def buscar(pg):
+            await s.open("findAgent")
+            await pg.wait_for_timeout(800)
+        await s.step("secciones distintas para elegir agente", buscar, must_see=["Recomendados para vos", "Agentes en Italia", "Con más jugadores", "Puede postularte"])
+
+        async def perfil(pg):
+            await pg.get_by_label("Gol Sports Management").first.click()
+            await pg.wait_for_timeout(800)
+        await s.step("perfil del agente con cartera y contacto", perfil, must_see=["Gol Sports Management", "Representa a 34 jugadores", "Contacto", "Pedir representación"])
+
+        async def pedir(pg):
+            await s.click("Pedir representación")
+            await pg.wait_for_timeout(500)
+            await s.click("Enviar solicitud")
+            await pg.wait_for_timeout(600)
+        await s.step("pedir representación", pedir, must_see="Solicitud enviada. Te avisamos cuando responda.")
+
+        async def editar(pg):
+            await s.tab("inicio")
+            await pg.wait_for_timeout(300)
+            await s.open("edit")
+            await pg.wait_for_timeout(500)
+            await pg.get_by_text("Contacto", exact=True).first.click()
+            await pg.wait_for_timeout(600)
+        await s.step("Editar perfil: botón para buscar representante", editar, must_see=["Buscar representante", "Mi agente no está en FutboLink"])
+
+
+ALL = [jugador, club, agencia, recorrido, perfil_jugador, carga_rapida, representacion]

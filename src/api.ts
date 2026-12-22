@@ -3206,6 +3206,80 @@ export async function setRecruitScope(scope: "CLUB" | "MULTI") {
   await request("PUT", "/market/recruit-scope", { scope });
 }
 
+// ---------------------------------------------------------------- buscar representante (app)
+// GET /agents/discover: agentes por secciones (o búsqueda) con cartera, actividad, verificado,
+// si puede postular y qué tanto responde. Si el servidor todavía no lo tiene, se arma con
+// /user/search-agents (sin números).
+export type AgentCardLive = {
+  id: string;
+  name: string;
+  imgUrl: string | null;
+  country: string | null;
+  verified: boolean;
+  players: number;
+  lastActiveAt: string | null;
+  createdAt: string | null;
+  canApply: boolean;
+  responseRate: number | null;
+  pageSlug: string | null;
+};
+export type AgentDiscover = {
+  results?: AgentCardLive[];
+  country?: string | null;
+  recommended?: AgentCardLive[];
+  nearYou?: AgentCardLive[];
+  mostPlayers?: AgentCardLive[];
+  activeWeek?: AgentCardLive[];
+  newcomers?: AgentCardLive[];
+  basic?: boolean; // sin números (servidor viejo)
+};
+export async function fetchAgentsDiscover(q: string): Promise<AgentDiscover> {
+  const qs = q.trim().length >= 2 ? `?q=${encodeURIComponent(q.trim())}` : "";
+  try {
+    return await request<AgentDiscover>("GET", `/agents/discover${qs}`);
+  } catch (e) {
+    if ((e as ApiError)?.status !== 404) throw e;
+    const r = await searchAgents(q, 1, 40);
+    const cards: AgentCardLive[] = r.items.map((a) => ({
+      id: a.id,
+      name: a.name,
+      imgUrl: a.imgUrl,
+      country: a.country || null,
+      verified: false,
+      players: 0,
+      lastActiveAt: null,
+      createdAt: null,
+      canApply: false,
+      responseRate: null,
+      pageSlug: a.slug ?? null,
+    }));
+    return { results: cards, basic: true };
+  }
+}
+export type AgentProfileLive = AgentCardLive & {
+  socials: Record<string, string>;
+  languages: { language: string; level: string }[];
+  worksIn: string | null;
+  page: {
+    id: string;
+    slug: string;
+    name: string;
+    logoUrl: string | null;
+    bannerUrl: string | null;
+    description: string | null;
+    website: string | null;
+    contactEmail: string | null;
+    phone: string | null;
+    country: string | null;
+    region: string | null;
+    foundationYear: string | null;
+  } | null;
+  portfolio: { id: string; name: string; imgUrl: string | null; position: string | null; nationality: string | null; age: number | null; club: string | null; league: string | null }[];
+};
+export async function fetchAgentProfile(id: string): Promise<AgentProfileLive> {
+  return request<AgentProfileLive>("GET", `/agents/${encodeURIComponent(id)}/profile`);
+}
+
 // Agentes y agencias para pedir representación (como la web: cuentas de agentes y páginas de agencias).
 export type AgentResult = { id: string; name: string; imgUrl: string | null; source: "user" | "page"; country: string; slug?: string };
 export async function searchAgents(q: string, page = 1, limit = 24): Promise<{ items: AgentResult[]; total: number }> {

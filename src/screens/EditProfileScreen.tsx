@@ -48,6 +48,10 @@ type Props = {
   startAt?: StepKey;
   // Avisa si está dentro de un paso (ahí no va el menú de abajo) o en la lista (sí va).
   onInStep?: (inStep: boolean) => void;
+  // Representante: el agente actual (si tiene) y cómo ir a buscar uno.
+  agent?: { id: string; name: string; imgUrl: string | null } | null;
+  onFindAgent?: () => void;
+  onOpenAgent?: (id: string) => void;
 };
 
 type StepKey =
@@ -106,7 +110,7 @@ function YesNo({ value, onChange, yes, no }: { value: boolean | null; onChange: 
 
 // Editar perfil por pasos: una cosa por pantalla, con el porcentaje de perfil completo
 // arriba. Se abre en un resumen con lo que falta; "Completar lo que falta" va al primer paso pendiente.
-export default function EditProfileScreen({ name, role, profile, onSave, onBack, startAt, onInStep }: Props) {
+export default function EditProfileScreen({ name, role, profile, onSave, onBack, startAt, onInStep, agent, onFindAgent, onOpenAgent }: Props) {
   const { t } = useTranslation();
   const insets = useSafeAreaInsets();
   const [draftName, setDraftName] = useState(name);
@@ -114,6 +118,7 @@ export default function EditProfileScreen({ name, role, profile, onSave, onBack,
   const [videoInput, setVideoInput] = useState("");
   const [videoError, setVideoError] = useState(false);
   const isPlayer = role === "player";
+  const [agentByHand, setAgentByHand] = useState(!!profile.agent && !agent);
   const [secondOpen, setSecondOpen] = useState<boolean | null>(profile.secondNationality ? true : null);
 
   const steps: StepKey[] = isPlayer
@@ -572,7 +577,43 @@ export default function EditProfileScreen({ name, role, profile, onSave, onBack,
       body = (
         <>
           <Input label={t("edit.phone")} value={draft.phone} keyboardType="phone-pad" onChangeText={(v) => update({ phone: v })} textContentType="telephoneNumber" />
-          {isPlayer && <Input label={t("wiz.agent")} value={draft.agent} onChangeText={(v) => update({ agent: v })} />}
+          {isPlayer && (
+            <View style={styles.agentBox}>
+              <Text style={styles.label}>{t("wiz.agentTitle")}</Text>
+              {agent ? (
+                <PressableScale onPress={() => (save(false), onOpenAgent?.(agent.id))} style={styles.agentCard}>
+                  <Avatar name={agent.name} uri={agent.imgUrl ?? undefined} size={44} />
+                  <View style={styles.flex}>
+                    <Text style={styles.agentName}>{agent.name}</Text>
+                    <Text style={styles.agentSub}>{t("wiz.agentYours")}</Text>
+                  </View>
+                  <Ionicons name="chevron-forward" size={18} color={COLORS.subtle} />
+                </PressableScale>
+              ) : (
+                <>
+                  {onFindAgent && (
+                    <PressableScale onPress={() => (save(false), onFindAgent())} style={styles.agentFind}>
+                      <View style={styles.agentFindIcon}>
+                        <Ionicons name="search" size={18} color={COLORS.white} />
+                      </View>
+                      <View style={styles.flex}>
+                        <Text style={styles.agentFindTitle}>{t("wiz.agentFind")}</Text>
+                        <Text style={styles.agentSub}>{t("wiz.agentFindSub")}</Text>
+                      </View>
+                      <Ionicons name="chevron-forward" size={18} color={COLORS.primaryDark} />
+                    </PressableScale>
+                  )}
+                  {agentByHand || !onFindAgent ? (
+                    <Input label={t("wiz.agentOutside")} value={draft.agent} onChangeText={(v) => update({ agent: v })} />
+                  ) : (
+                    <PressableScale onPress={() => setAgentByHand(true)} style={styles.agentHand}>
+                      <Text style={styles.agentHandText}>{t("wiz.agentNotHere")}</Text>
+                    </PressableScale>
+                  )}
+                </>
+              )}
+            </View>
+          )}
         </>
       );
       break;
@@ -671,6 +712,15 @@ export default function EditProfileScreen({ name, role, profile, onSave, onBack,
 }
 
 const styles = StyleSheet.create({
+  agentBox: { marginTop: 8 },
+  agentCard: { flexDirection: "row", alignItems: "center", gap: 12, padding: 12, borderRadius: RADIUS.md, borderWidth: 1, borderColor: COLORS.primaryBorder, backgroundColor: COLORS.primarySoft },
+  agentName: { fontSize: 16, fontWeight: "700", color: COLORS.ink },
+  agentSub: { fontSize: 13, color: COLORS.muted, marginTop: 2 },
+  agentFind: { flexDirection: "row", alignItems: "center", gap: 12, padding: 14, borderRadius: RADIUS.md, borderWidth: 1, borderColor: COLORS.primaryBorder, backgroundColor: COLORS.primarySoft },
+  agentFindIcon: { width: 40, height: 40, borderRadius: 20, backgroundColor: COLORS.primary, alignItems: "center", justifyContent: "center" },
+  agentFindTitle: { fontSize: 16, fontWeight: "700", color: COLORS.primaryDark },
+  agentHand: { paddingVertical: 12, alignSelf: "flex-start" },
+  agentHandText: { fontSize: 14, fontWeight: "600", color: COLORS.primaryDark },
   regionHint: { fontSize: 13, color: COLORS.muted, marginBottom: 10, marginTop: -4 },
   screen: { flex: 1, backgroundColor: COLORS.background },
   flex: { flex: 1 },

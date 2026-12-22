@@ -176,6 +176,19 @@ async def search_rep(pw, run):
             return await route.fulfill(status=200, content_type="application/json", body=json.dumps({"isVerified": ok}))
         if "/representation-requests-remaining" in url:
             return await route.fulfill(status=200, content_type="application/json", body=json.dumps(quota["q"]))
+        if url.startswith("/agents/discover"):
+            card = lambda i, n, c, p: {"id": i, "name": n, "imgUrl": None, "country": c, "verified": True, "players": p, "lastActiveAt": None,
+                                       "createdAt": None, "canApply": p > 5, "responseRate": None, "pageSlug": None}
+            return await route.fulfill(status=200, content_type="application/json", body=json.dumps({
+                "country": "italia", "recommended": [card("77777777-7777-7777-7777-777777777771", "Ana Agente", "Italia", 8)],
+                "nearYou": [], "mostPlayers": [card("77777777-7777-7777-7777-777777777772", "Talent Pro", "España", 30)], "activeWeek": [], "newcomers": []}))
+        if url.startswith("/agents/") and url.endswith("/profile"):
+            return await route.fulfill(status=200, content_type="application/json", body=json.dumps({
+                "id": "77777777-7777-7777-7777-777777777771", "name": "Ana Agente", "imgUrl": None, "country": "Italia", "verified": True, "players": 8,
+                "lastActiveAt": None, "createdAt": "2025-01-01T00:00:00Z", "canApply": True, "responseRate": 80, "pageSlug": None,
+                "socials": {}, "languages": [], "worksIn": None, "page": None,
+                "portfolio": [{"id": "88888888-8888-8888-8888-888888888881", "name": "Juan Delantero", "imgUrl": None, "position": "Delantero Centro",
+                               "nationality": "Argentina", "age": 22, "club": "Club Atlético Sur", "league": None}]}))
         await base(route)
 
     async with LiveSession(pw, run, "buscador del jugador", acc, handler) as s:
@@ -195,10 +208,16 @@ async def search_rep(pw, run):
             assert seals == 1, f"sellos de verificado: {seals} (tendría que haber 1)"
         await s.step("No aparecen directores deportivos", people_)
 
-        async def noplan(pg):
+        async def rep(pg):
+            await pg.keyboard.press("Backspace")
             await s.click("Representación", exact=False, last=False)
             await pg.wait_for_timeout(1200)
-        await s.step("Sin plan: tarjeta para ver planes", noplan, must_see=["Para pedir representación necesitás un plan", "Ana Agente", "Talent Pro"])
+        await s.step("Representación: agentes por secciones", rep, must_see=["Recomendados para vos", "Ana Agente", "Con más jugadores", "Talent Pro"])
+
+        async def noplan(pg):
+            await pg.get_by_label("Ana Agente").first.click()
+            await pg.wait_for_timeout(1200)
+        await s.step("Perfil del agente; sin plan: ver planes", noplan, must_see=["Representa a 8 jugadores", "Juan Delantero", "Para pedir representación necesitás un plan", "Ver planes en futbolink.net"])
 
 
 async def explore_top(pw, run):

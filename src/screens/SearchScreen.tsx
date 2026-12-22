@@ -14,6 +14,7 @@ import { AGENCY_PUESTOS, MOCK_PLAYERS, Player, POSITIONS, STAFF_PUESTOS } from "
 import { tc } from "../i18n";
 import { CLUBS, Club, LEAGUES, League, clubByName, leagueById } from "../orgs";
 import { MOCK_PROS, Pro } from "../people";
+import AgentFinder from "../components/AgentFinder";
 import { AgentResult, SearchUser, fetchRepRemaining, requestRepresentation, searchAgents, searchPages, searchUsers } from "../api";
 import * as WebBrowser from "expo-web-browser";
 
@@ -45,6 +46,7 @@ type Props = {
   onOpenClub: (c: Club) => void;
   onOpenLeague: (l: League) => void;
   onOpenRepresentation: () => void;
+  onOpenAgent?: (id: string) => void; // perfil de un agente (buscar representante)
   onAdvanced?: (query: string) => void;
 };
 
@@ -65,7 +67,7 @@ const leagueOfPlayer = (p: Player) => {
 
 type Sheet = { key: "position" | "puesto" | "country" | "league"; title: string; options: { value: string; label: string }[] } | null;
 
-export default function SearchScreen({ mode, live, userId, onOpenUser, initialTab, repAgentId, repRequests, onBack, onOpenPlayer, onOpenClub, onOpenLeague, onOpenRepresentation, onAdvanced }: Props) {
+export default function SearchScreen({ mode, live, userId, onOpenUser, initialTab, repAgentId, repRequests, onBack, onOpenPlayer, onOpenClub, onOpenLeague, onOpenRepresentation, onAdvanced, onOpenAgent }: Props) {
   const { t } = useTranslation();
   const insets = useSafeAreaInsets();
   const [query, setQuery] = useState("");
@@ -112,10 +114,6 @@ export default function SearchScreen({ mode, live, userId, onOpenUser, initialTa
       searchPages({ q: query.trim() || undefined, type, limit: 30, page: 1 })
         .then((r) => setLivePages(r.data))
         .catch(() => setLivePages([]));
-      if (mode === "player")
-        searchAgents(query, 1, 40)
-          .then((r) => setLiveAgents(r.items))
-          .catch(() => setLiveAgents([]));
     }, 350);
     return () => clearTimeout(id);
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -483,92 +481,7 @@ export default function SearchScreen({ mode, live, userId, onOpenUser, initialTa
               <Text style={styles.repTitle}>{t("gs.repTitle")}</Text>
               <Text style={styles.rowSub}>{t("gs.repBody")}</Text>
             </View>
-            {live ? (
-              <View>
-                {quota && quota.limit === 0 ? (
-                  <View style={styles.planCard}>
-                    <Ionicons name="lock-closed-outline" size={22} color={COLORS.primaryDark} />
-                    <Text style={styles.planTitle}>{t("rep2.noPlanTitle")}</Text>
-                    <Text style={styles.planText}>{t("rep2.noPlanText")}</Text>
-                    <Pressable onPress={() => WebBrowser.openBrowserAsync(WEB_PLANS_URL).catch(() => Linking.openURL(WEB_PLANS_URL))} style={({ pressed }) => [styles.planBtn, pressed && styles.pressed]}>
-                      <Text style={styles.planBtnText}>{t("rep2.seePlans")}</Text>
-                      <Ionicons name="open-outline" size={15} color={COLORS.white} />
-                    </Pressable>
-                  </View>
-                ) : quota ? (
-                  <View style={styles.quotaCard}>
-                    <View style={styles.quotaHead}>
-                      <Text style={styles.quotaNum}>{quota.remaining}</Text>
-                      <Text style={styles.quotaText}>{t("rep2.left", { count: quota.remaining, limit: quota.limit })}</Text>
-                    </View>
-                    <View style={styles.quotaTrack}>
-                      <View style={[styles.quotaFill, { width: `${quota.limit ? (quota.used / quota.limit) * 100 : 0}%` }]} />
-                    </View>
-                  </View>
-                ) : null}
-                {liveAgents?.length === 0 && <Text style={styles.empty}>{t("gs.noResults")}</Text>}
-                {(["user", "page"] as const).map((src) => {
-                  const list = (liveAgents ?? []).filter((a) => a.source === src);
-                  if (!list.length) return null;
-                  return (
-                    <View key={src}>
-                      <Text style={styles.repSection}>{src === "user" ? t("rep2.agents") : t("rep2.agencies")}</Text>
-                      {list.map((a, i) => (
-                        <View key={a.id + src} style={[styles.row, i > 0 && styles.divider]}>
-                          {src === "user" ? <Avatar2 name={a.name} uri={a.imgUrl ?? undefined} size={46} /> : <Crest name={a.name} logo={a.imgUrl} size={46} />}
-                          <View style={styles.flex}>
-                            <Text style={styles.rowTitle} numberOfLines={1}>
-                              {a.name}
-                            </Text>
-                            <View style={styles.countryRow}>
-                              {!!a.country && <Flag country={a.country} size={13} />}
-                              <Text style={styles.rowSub} numberOfLines={1}>
-                                {[src === "user" ? t("gs.agent") : t("gs.kind_agency"), tc(a.country)].filter(Boolean).join(" · ")}
-                              </Text>
-                            </View>
-                          </View>
-                          {sent.includes(a.id) ? (
-                            <Text style={styles.statusPending}>{t("gs.sent")}</Text>
-                          ) : (
-                            <Pressable onPress={() => askRep(a)} disabled={!!quota && quota.remaining <= 0} style={({ pressed }) => [styles.reqBtn, !!quota && quota.remaining <= 0 && { opacity: 0.4 }, pressed && styles.pressed]}>
-                              <Text style={styles.reqText}>{t("gs.request")}</Text>
-                            </Pressable>
-                          )}
-                        </View>
-                      ))}
-                    </View>
-                  );
-                })}
-              </View>
-            ) : (
-            <View style={styles.list}>
-              {MOCK_AGENTS.filter((a) => !q || norm(a.name).includes(q) || norm(a.country).includes(q)).map((a, i) => {
-                const st = repStatus(a.id);
-                return (
-                  <View key={a.id} style={[styles.row, i > 0 && styles.divider]}>
-                    {a.kind === "agency" ? <Crest name={a.name} size={44} /> : <Avatar name={a.name} size={44} />}
-                    <View style={styles.flex}>
-                      <Text style={styles.rowTitle} numberOfLines={1}>
-                        {a.name}
-                      </Text>
-                      <Text style={styles.rowSub} numberOfLines={1}>
-                        {a.kind === "agency" ? t("gs.kind_agency") : t("gs.agent")} · <Flag country={a.country} size={12} /> {tc(a.country)}
-                      </Text>
-                    </View>
-                    {st === "mine" ? (
-                      <Text style={styles.statusOk}>{t("gs.yourAgent")}</Text>
-                    ) : st === "pending" ? (
-                      <Text style={styles.statusPending}>{t("gs.sent")}</Text>
-                    ) : (
-                      <Pressable onPress={onOpenRepresentation} style={({ pressed }) => [styles.reqBtn, pressed && styles.pressed]}>
-                        <Text style={styles.reqText}>{t("gs.request")}</Text>
-                      </Pressable>
-                    )}
-                  </View>
-                );
-              })}
-            </View>
-            )}
+            <AgentFinder query={query} live={!!live} onOpenAgent={(id) => onOpenAgent?.(id)} />
           </Animated.View>
         )}
       </ScrollView>

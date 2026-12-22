@@ -62,6 +62,8 @@ import MessagesScreen from "./src/screens/MessagesScreen";
 import MyPositionsScreen from "./src/screens/MyPositionsScreen";
 import MyPlayersScreen from "./src/screens/MyPlayersScreen";
 import OpportunitiesScreen from "./src/screens/OpportunitiesScreen";
+import FindAgentScreen from "./src/screens/FindAgentScreen";
+import AgentProfileScreen from "./src/screens/AgentProfileScreen";
 import PortfolioPlayerWizard from "./src/screens/PortfolioPlayerWizard";
 import type { TodoItem, ToolItem } from "./src/components/RecruitBits";
 import { fromDemo, fromPortfolio, ShowPlayer } from "./src/recruit";
@@ -192,7 +194,7 @@ export default function App() {
   const [proposalIds, setProposalIds] = useState<string[]>([]);
   const [proposalFor, setProposalFor] = useState<{ id: string; name: string; imgUrl: string | null } | null>(null);
   const [overlay, setOverlay] = useState<
-    "edit" | "settings" | "messages" | "publish" | "candidates" | "folders" | "portfolio" | "match" | "plan" | "verification" | "pages" | "pageForm" | "pageDetail" | "notifications" | "applications" | "help" | "coach" | "success" | "cv" | "representation" | "proposals" | "invite" | "review" | "reports" | "compare" | "myClub" | "tryouts" | "guides" | "leagues" | "clubs" | "signings" | "countries" | "news" | "search" | "board" | "admin" | "quickAdd" | null
+    "edit" | "settings" | "messages" | "publish" | "candidates" | "folders" | "portfolio" | "match" | "plan" | "verification" | "pages" | "pageForm" | "pageDetail" | "notifications" | "applications" | "help" | "coach" | "success" | "cv" | "representation" | "proposals" | "invite" | "review" | "reports" | "compare" | "myClub" | "tryouts" | "guides" | "leagues" | "clubs" | "signings" | "countries" | "news" | "search" | "board" | "admin" | "quickAdd" | "findAgent" | "agent" | null
   >(null);
   const [myOffers, setMyOffers] = useState<MyOffer[]>(INITIAL_MY_OFFERS);
   const [activeOfferId, setActiveOfferId] = useState<string | null>(null);
@@ -451,6 +453,8 @@ export default function App() {
   const openRepresentation = () => setOverlay("representation");
 
   const openSearchUser = (su: api.SearchUser) => {
+    // Agentes y agencias tienen su propio perfil (cartera, contacto, pedir representación).
+    if (su.role === "AGENCY" || su.role === "RECRUITER") return openAgent(su.id);
     const v = api.viewFromSearch(su, t("career.present"));
     setSelectedPlayerView(v);
     setSelectedPlayer(v);
@@ -467,6 +471,17 @@ export default function App() {
   };
 
   // Abrir un perfil sabiendo solo su id (pedidos de representación, notificaciones…).
+  function openAgent(id: string) {
+    agentBack.current = overlay === "agent" ? agentBack.current : overlay;
+    setSelectedPlayer(null);
+    setSelectedOffer(null);
+    setAgentView(id);
+    setOverlay("agent");
+  }
+  const openFindAgent = () => {
+    findAgentBack.current = overlay === "findAgent" ? findAgentBack.current : overlay;
+    setOverlay("findAgent");
+  };
   const openUserById = (id: string) => {
     if (!session) return;
     api
@@ -485,6 +500,10 @@ export default function App() {
   const [liveRoster, setLiveRoster] = useState<api.PortfolioPlayerLive[] | null>(null);
   const [oppPlayer, setOppPlayer] = useState<string | null>(null); // Oportunidades filtradas por un jugador
   const [editInStep, setEditInStep] = useState(true); // Editar perfil: el menú de abajo solo en la lista
+  // Representación: buscar agente y ver su perfil (y a dónde se vuelve).
+  const [agentView, setAgentView] = useState<string | null>(null);
+  const agentBack = useRef<typeof overlay>(null);
+  const findAgentBack = useRef<typeof overlay>(null);
   const [quickAdd, setQuickAdd] = useState(false); // agencia: sumar jugador con una captura
   const [matchBack, setMatchBack] = useState<"myClub" | null>(null); // a dónde vuelve el Recruit Match
   const refreshPortfolioCount = () => {
@@ -1789,6 +1808,9 @@ export default function App() {
     content = (
       <EditProfileScreen
         onInStep={setEditInStep}
+        agent={session ? ownAgent : null}
+        onFindAgent={user.role === "player" ? openFindAgent : undefined}
+        onOpenAgent={openAgent}
         name={user.name}
         role={user.role}
         profile={profile}
@@ -1809,17 +1831,43 @@ export default function App() {
         }}
       />
     );
+  } else if (overlay === "findAgent") {
+    content = (
+      <FindAgentScreen
+        live={!!session}
+        myAgentId={ownAgent?.id ?? (session ? null : repAgentId)}
+        onOpenAgent={openAgent}
+        onBack={() => setOverlay(findAgentBack.current)}
+      />
+    );
+  } else if (overlay === "agent" && agentView) {
+    content = (
+      <AgentProfileScreen
+        key={agentView}
+        agentId={agentView}
+        live={!!session}
+        userId={session?.userId}
+        isPlayer={user.role === "player"}
+        myAgentId={ownAgent?.id ?? (session ? null : repAgentId)}
+        onOpenPlayer={(id) => {
+          const demo = MOCK_PLAYERS.find((p) => p.id === id);
+          if (!session && demo) return setSelectedPlayer(demo);
+          openUserById(id);
+        }}
+        onDemoRequest={(agentId, message) =>
+          setRepRequests((c) => [...c, { id: `r${Date.now()}`, agentId, status: "PENDING", byPlayer: true, daysAgo: 0, message }])
+        }
+        onBack={() => setOverlay(agentBack.current)}
+      />
+    );
   } else if (overlay === "representation" && session) {
     content = (
       <PlayerRepresentationScreen
         userId={session.userId}
         agent={ownAgent}
         onAgentChange={() => api.fetchCurrentAgent(session.userId).then(setOwnAgent)}
-        onFindAgent={() => {
-          setSearchTab("rep");
-          setOverlay("search");
-        }}
-        onOpenUserId={openUserById}
+        onFindAgent={openFindAgent}
+        onOpenUserId={openAgent}
         onBack={() => setOverlay(null)}
       />
     );
@@ -2022,6 +2070,7 @@ export default function App() {
         live={!!session}
         userId={session?.userId}
         onOpenUser={openSearchUser}
+        onOpenAgent={openAgent}
         mode={canRecruit ? "recruit" : user.role === "player" ? "player" : "pro"}
         repAgentId={repAgentId}
         repRequests={repRequests}
