@@ -62,6 +62,7 @@ import MessagesScreen from "./src/screens/MessagesScreen";
 import MyPositionsScreen from "./src/screens/MyPositionsScreen";
 import MyPlayersScreen from "./src/screens/MyPlayersScreen";
 import OpportunitiesScreen from "./src/screens/OpportunitiesScreen";
+import PortfolioPlayerWizard from "./src/screens/PortfolioPlayerWizard";
 import type { TodoItem, ToolItem } from "./src/components/RecruitBits";
 import { fromDemo, fromPortfolio, ShowPlayer } from "./src/recruit";
 import ThreadScreen from "./src/screens/ThreadScreen";
@@ -191,7 +192,7 @@ export default function App() {
   const [proposalIds, setProposalIds] = useState<string[]>([]);
   const [proposalFor, setProposalFor] = useState<{ id: string; name: string; imgUrl: string | null } | null>(null);
   const [overlay, setOverlay] = useState<
-    "edit" | "settings" | "messages" | "publish" | "candidates" | "folders" | "portfolio" | "match" | "plan" | "verification" | "pages" | "pageForm" | "pageDetail" | "notifications" | "applications" | "help" | "coach" | "success" | "cv" | "representation" | "proposals" | "invite" | "review" | "reports" | "compare" | "myClub" | "tryouts" | "guides" | "leagues" | "clubs" | "signings" | "countries" | "news" | "search" | "board" | "admin" | null
+    "edit" | "settings" | "messages" | "publish" | "candidates" | "folders" | "portfolio" | "match" | "plan" | "verification" | "pages" | "pageForm" | "pageDetail" | "notifications" | "applications" | "help" | "coach" | "success" | "cv" | "representation" | "proposals" | "invite" | "review" | "reports" | "compare" | "myClub" | "tryouts" | "guides" | "leagues" | "clubs" | "signings" | "countries" | "news" | "search" | "board" | "admin" | "quickAdd" | null
   >(null);
   const [myOffers, setMyOffers] = useState<MyOffer[]>(INITIAL_MY_OFFERS);
   const [activeOfferId, setActiveOfferId] = useState<string | null>(null);
@@ -484,6 +485,7 @@ export default function App() {
   const [liveRoster, setLiveRoster] = useState<api.PortfolioPlayerLive[] | null>(null);
   const [oppPlayer, setOppPlayer] = useState<string | null>(null); // Oportunidades filtradas por un jugador
   const [editInStep, setEditInStep] = useState(true); // Editar perfil: el menú de abajo solo en la lista
+  const [quickAdd, setQuickAdd] = useState(false); // agencia: sumar jugador con una captura
   const [matchBack, setMatchBack] = useState<"myClub" | null>(null); // a dónde vuelve el Recruit Match
   const refreshPortfolioCount = () => {
     if (!session || user?.role !== "agency") return;
@@ -1705,6 +1707,7 @@ export default function App() {
   } else if (overlay === "portfolio" && user.role === "agency" && session) {
     content = (
       <AgencyPortfolioScreen
+        quickAdd={quickAdd}
         myId={session.userId}
         offers={liveOffers ?? []}
         agencyEmail={user.email}
@@ -1713,8 +1716,19 @@ export default function App() {
         onOpenUserId={openUserById}
         onBack={() => {
           setOverlay(null);
+          setQuickAdd(false);
           refreshPortfolioCount();
         }}
+      />
+    );
+  } else if (overlay === "quickAdd" && user.role === "agency" && !session) {
+    // Demo: la carga rápida con una captura (la lectura y el guardado se simulan).
+    content = (
+      <PortfolioPlayerWizard
+        demo
+        agencyId="demo"
+        onClose={() => (setOverlay(null), setQuickAdd(false))}
+        onSaved={() => (setOverlay(null), setQuickAdd(false))}
       />
     );
   } else if (overlay === "portfolio" && user.role === "agency") {
@@ -2223,6 +2237,10 @@ export default function App() {
         }}
         onOpenOffer={setSelectedOffer}
         onAddPlayer={() => setOverlay("portfolio")}
+        onQuickAdd={() => {
+          setQuickAdd(true);
+          setOverlay(session ? "portfolio" : "quickAdd");
+        }}
       />
     );
   } else if (tab === "oportunidades" && isAgencyUser) {
@@ -2461,7 +2479,7 @@ export default function App() {
           </Animated.View>
           {depth > 0 && <View style={styles.edge} {...edgeSwipe.panHandlers} />}
         </SafeAreaView>
-        {!adminMode && (overlay !== "edit" || !editInStep) && overlay !== "publish" && overlay !== "coach" && !((overlay === "pages" || overlay === "reports" || overlay === "myClub" || overlay === "portfolio" || overlay === "admin" || overlay === "news") && pagesWizard && !selectedClub && !selectedLeague && !selectedPlayer) && (
+        {!adminMode && (overlay !== "edit" || !editInStep) && overlay !== "publish" && overlay !== "coach" && overlay !== "quickAdd" && !((overlay === "pages" || overlay === "reports" || overlay === "myClub" || overlay === "portfolio" || overlay === "admin" || overlay === "news") && pagesWizard && !selectedClub && !selectedLeague && !selectedPlayer) && (
           <TabBar active={tab} onChange={changeTab} showPanel={canRecruit} items={recruiterTabs} badges={canRecruit ? { mensajes: unreadThreads } : undefined} />
         )}
         <GuidedTour

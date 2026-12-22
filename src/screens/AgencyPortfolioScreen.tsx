@@ -28,6 +28,7 @@ type Props = {
   onBack: () => void;
   agencyEmail?: string;
   onWizardChange?: (open: boolean) => void; // para esconder la barra de abajo mientras se carga un jugador
+  quickAdd?: boolean; // abrir directo "Sumar jugador" con la carga rápida (captura)
 };
 
 type Situation = "all" | "club" | "free";
@@ -36,7 +37,7 @@ const REASONS = ["DOES_NOT_FIT", "NOT_NOW", "NOT_INTERESTED", "OTHER"];
 
 // Cartera de la agencia con datos reales: sus jugadores (como "Gestión de portafolio" de la web)
 // y la bandeja de representación (pedidos recibidos y enviados).
-export default function AgencyPortfolioScreen({ myId, offers, initialTab = "players", onOpenUser, onOpenUserId, onBack, agencyEmail, onWizardChange }: Props) {
+export default function AgencyPortfolioScreen({ myId, offers, initialTab = "players", onOpenUser, onOpenUserId, onBack, agencyEmail, onWizardChange, quickAdd }: Props) {
   const { t, i18n } = useTranslation();
   const [tab, setTab] = useState<"players" | "rep">(initialTab);
   const [players, setPlayers] = useState<api.PortfolioPlayerLive[] | null>(null);
@@ -50,7 +51,7 @@ export default function AgencyPortfolioScreen({ myId, offers, initialTab = "play
   const [rejecting, setRejecting] = useState<api.RepRequestLive | null>(null);
   const [applyFor, setApplyFor] = useState<api.PortfolioPlayerLive | null>(null);
   // Alta o edición de un jugador de la cartera (null = cerrado; "new" = alta).
-  const [wizard, setWizard] = useState<api.PortfolioPlayerLive | "new" | null>(null);
+  const [wizard, setWizard] = useState<api.PortfolioPlayerLive | "new" | null>(quickAdd ? "new" : null);
   const wizardOpen = !!wizard;
   useEffect(() => {
     onWizardChange?.(wizardOpen);
@@ -140,6 +141,7 @@ export default function AgencyPortfolioScreen({ myId, offers, initialTab = "play
         agencyId={myId}
         agencyEmail={agencyEmail}
         player={wizard === "new" ? null : wizard}
+        startQuick={quickAdd && wizard === "new"}
         onClose={() => setWizard(null)}
         onSaved={() => {
           setWizard(null);

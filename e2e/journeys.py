@@ -272,7 +272,7 @@ async def recorrido(pw, run):
             if staff:
                 await s.step("staff: primera vez pregunta qué puesto cubrir", fresh, must_see=["¿Qué puesto necesitás cubrir?", "Otro puesto", "Jugadores destacados ahora"])
             else:
-                await s.step("agencia: primera vez invita a sumar un jugador", fresh, must_see=["Sumá a tu primer jugador", "Sumar jugador"])
+                await s.step("agencia: primera vez invita a sumar un jugador", fresh, must_see=["Sumá a tu primer jugador", "Sumar con una captura"])
 
             async def tour(pg):
                 await s.open("help")
@@ -334,4 +334,25 @@ async def perfil_jugador(pw, run):
         await s.step("idiomas con bandera y nivel", idiomas, must_see=["Francés", "Intermedio", "Nativo"])
 
 
-ALL = [jugador, club, agencia, recorrido, perfil_jugador]
+async def carga_rapida(pw, run):
+    """Agencia: sumar jugador con una captura"""
+    async with Session(pw, run, "Carga rápida", "agencia") as s:
+        pg = s.page
+
+        async def entrar(pg):
+            await pg.evaluate("window.__e2e.fresh()")
+            await pg.wait_for_timeout(700)
+            await s.click("Sumar con una captura")
+            await pg.wait_for_timeout(800)
+        await s.step("abre la carga rápida", entrar, must_see=["Cargalo en segundos", "Subir captura", "Pegar enlace", "o cargalo a mano"])
+
+        async def leer(pg):
+            await s.click("Pegar enlace")
+            await pg.wait_for_timeout(300)
+            await pg.get_by_placeholder("Pegá el enlace del perfil o el texto con sus datos").fill("https://www.transfermarkt.it/marco-bianchi/profil/spieler/000000")
+            await s.click("Leer datos")
+            await pg.wait_for_timeout(2600)
+        await s.step("lee los datos y los deja para revisar", leer, must_see=["Revisá y creá el perfil", "Marco Bianchi", "Delantero Centro / Extremo Izquierdo", "184 cm · 78 kg · Derecho"])
+
+
+ALL = [jugador, club, agencia, recorrido, perfil_jugador, carga_rapida]

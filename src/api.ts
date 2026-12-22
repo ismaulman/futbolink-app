@@ -2182,6 +2182,87 @@ export const ageFromDmy = (v: string): number | undefined => {
   if (now.getMonth() < b.getMonth() || (now.getMonth() === b.getMonth() && now.getDate() < b.getDate())) a--;
   return a;
 };
+// ---------------------------------------------------------------- cartera: carga rápida con IA
+// La agencia sube una captura del perfil del jugador (o pega un enlace o un texto) y el servidor
+// devuelve los datos para el formulario. No crea nada: la agencia revisa y confirma.
+export type ExtractedPortfolioPlayer = {
+  kind: "player" | "staff";
+  name: string | null;
+  lastname: string | null;
+  birthday: string | null;
+  age: number | null;
+  genre: string | null;
+  nationality: string | null;
+  secondNationality: string | null;
+  residence: string | null;
+  primaryPosition: string | null;
+  secondaryPosition: string | null;
+  puesto: string | null;
+  skillfulFoot: string | null;
+  height: number | null;
+  weight: number | null;
+  career: { club: string; country: string | null; league: string | null; fromYear: number | null; toYear: number | null }[];
+  socials: { transfermarkt: string | null; instagram: string | null; x: string | null; youtube: string | null };
+};
+export async function extractPortfolioPlayer(input: { imageUrl?: string; url?: string; text?: string }): Promise<ExtractedPortfolioPlayer> {
+  const r = await request<any>("POST", "/portfolio-import/extract", input);
+  if (!r?.player) throw new ApiError(500, "extract");
+  return r.player as ExtractedPortfolioPlayer;
+}
+// Pasa lo leído al formulario de la cartera. Devuelve también cuántos datos se completaron.
+export function formFromExtracted(x: ExtractedPortfolioPlayer, base: PortfolioPlayerForm): { form: PortfolioPlayerForm; filled: number } {
+  const f: PortfolioPlayerForm = { ...base, social: { ...base.social } };
+  let filled = 0;
+  const put = <K extends keyof PortfolioPlayerForm>(k: K, v: PortfolioPlayerForm[K] | null | undefined | "") => {
+    if (v === null || v === undefined || v === "") return;
+    (f as any)[k] = v;
+    filled++;
+  };
+  f.kind = x.kind === "staff" ? "staff" : "player";
+  put("name", x.name ?? "");
+  put("lastname", x.lastname ?? "");
+  put("birthday", x.birthday ?? "");
+  put("genre", x.genre ?? "");
+  put("nationality", x.nationality ?? "");
+  put("secondNationality", x.secondNationality ?? "");
+  put("residence", x.residence ?? "");
+  if (f.kind === "staff") put("puesto", x.puesto ?? "");
+  else {
+    put("primaryPosition", x.primaryPosition ?? "");
+    put("secondaryPosition", x.secondaryPosition ?? "");
+    put("skillfulFoot", x.skillfulFoot ?? "");
+  }
+  if (x.height) put("height", String(x.height));
+  if (x.weight) put("weight", String(x.weight));
+  // Trayectoria: del más nuevo al más viejo. Solo el primero puede quedar "hasta hoy"; a los demás
+  // sin fecha de fin se les pone el año en que empezó el siguiente.
+  const career = x.career.map((c, i) => {
+    const newer = i > 0 ? x.career[i - 1] : null;
+    const toYear = c.toYear ?? (i === 0 ? null : newer?.fromYear ?? c.fromYear);
+    return {
+      id: `ai-${i}-${Math.random().toString(36).slice(2, 8)}`,
+      club: c.club,
+      country: c.country ?? "",
+      league: c.league ?? "",
+      start: c.fromYear ? `07/${c.fromYear}` : "",
+      end: toYear ? `06/${toYear}` : "",
+      category: "",
+    };
+  });
+  if (career.length) {
+    f.career = career;
+    filled++;
+  }
+  for (const k of ["transfermarkt", "instagram", "x", "youtube"] as const) {
+    const v = x.socials?.[k];
+    if (v) {
+      f.social[k] = v;
+      filled++;
+    }
+  }
+  return { form: f, filled };
+}
+
 export async function savePortfolioPlayer(agencyId: string, f: PortfolioPlayerForm, playerId?: string): Promise<any> {
   const body: Record<string, any> = { name: f.name.trim(), lastname: f.lastname.trim() };
   if (!playerId) {

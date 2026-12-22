@@ -32,6 +32,7 @@ type Props = {
   onOpportunities: (playerId: string | null) => void;
   onOpenOffer: (o: Offer) => void;
   onAddPlayer: () => void;
+  onQuickAdd: () => void; // sumar con una captura de su perfil (la IA copia los datos)
 };
 
 function Stat({ value, label }: { value: number; label: string }) {
@@ -101,8 +102,12 @@ export default function MyPlayersScreen(props: Props) {
             </View>
             <Text style={styles.askTitle}>{t("rh.addFirstTitle")}</Text>
             <Text style={styles.askSub}>{t("rh.addFirstSub")}</Text>
-            <PressableScale onPress={props.onAddPlayer} style={styles.askBtn}>
-              <Text style={styles.askBtnText}>{t("rh.addPlayer")}</Text>
+            <PressableScale onPress={props.onQuickAdd} style={styles.askBtn}>
+              <Ionicons name="sparkles" size={16} color={COLORS.white} />
+              <Text style={styles.askBtnText}>{t("quick.cta")}</Text>
+            </PressableScale>
+            <PressableScale onPress={props.onAddPlayer} style={styles.askLink}>
+              <Text style={styles.askLinkText}>{t("quick.ctaManual")}</Text>
             </PressableScale>
           </View>
           {props.todo.length > 0 && (
@@ -122,7 +127,7 @@ export default function MyPlayersScreen(props: Props) {
         </Animated.View>
       ) : (
         <>
-          <SectionHead title={t("rh.myPlayers")} action={t("rh.addPlayerShort")} onAction={props.onAddPlayer} />
+          <SectionHead title={t("rh.myPlayers")} action={t("rh.addPlayerShort")} onAction={props.onQuickAdd} />
           <Animated.View entering={FadeInDown.delay(100).duration(420)} style={[rs.card, styles.list]}>
             {players.map((p, i) => {
               const fits = fitsBy[p.id]?.length ?? 0;
@@ -205,7 +210,9 @@ const styles = StyleSheet.create({
   askIcon: { width: 52, height: 52, borderRadius: 26, backgroundColor: COLORS.primary, alignItems: "center", justifyContent: "center" },
   askTitle: { fontSize: 21, fontWeight: "700", color: COLORS.ink, marginTop: 12, textAlign: "center" },
   askSub: { fontSize: 14, color: COLORS.muted, marginTop: 6, lineHeight: 20, textAlign: "center" },
-  askBtn: { marginTop: 16, height: 46, paddingHorizontal: 24, borderRadius: RADIUS.pill, backgroundColor: COLORS.primary, justifyContent: "center" },
+  askBtn: { marginTop: 16, height: 46, paddingHorizontal: 22, borderRadius: RADIUS.pill, backgroundColor: COLORS.primary, flexDirection: "row", alignItems: "center", gap: 8 },
+  askLink: { marginTop: 10, paddingVertical: 6 },
+  askLinkText: { fontSize: 14, fontWeight: "600", color: COLORS.primaryDark },
   askBtnText: { fontSize: 15, fontWeight: "700", color: COLORS.white },
   hot: { flexDirection: "row", flexWrap: "wrap", gap: 8 },
   hotChip: { flexDirection: "row", alignItems: "center", gap: 8, height: 38, paddingHorizontal: 14, borderRadius: RADIUS.pill, backgroundColor: COLORS.surface },

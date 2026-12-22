@@ -1,7 +1,7 @@
 import { Ionicons } from "@expo/vector-icons";
 import * as ImagePicker from "expo-image-picker";
-import { ReactNode, useState } from "react";
-import { Image, KeyboardAvoidingView, Platform, Pressable, ScrollView, StyleSheet, TextInput, View } from "react-native";
+import { ReactNode, useEffect, useState } from "react";
+import { ActivityIndicator, Image, KeyboardAvoidingView, Platform, Pressable, ScrollView, StyleSheet, TextInput, View } from "react-native";
 import Animated, { FadeIn, FadeInDown, FadeInLeft, FadeInRight, LinearTransition, ZoomIn } from "react-native-reanimated";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { useTranslation } from "react-i18next";
@@ -53,6 +53,33 @@ type Props = {
   player?: api.PortfolioPlayerLive | null; // editar un perfil que todavía gestiona la agencia
   onClose: () => void;
   onSaved: () => void;
+  demo?: boolean; // modo demo: la carga rápida y el guardado se simulan
+  startQuick?: boolean; // abrir directo con la carga rápida (captura)
+};
+
+// Demo: lo que "leería" la IA de una captura de Transfermarkt.
+const DEMO_EXTRACT: api.ExtractedPortfolioPlayer = {
+  kind: "player",
+  name: "Marco",
+  lastname: "Bianchi",
+  birthday: "14/03/2002",
+  age: null,
+  genre: "Masculino",
+  nationality: "Italia",
+  secondNationality: null,
+  residence: "Italia",
+  primaryPosition: "Delantero Centro",
+  secondaryPosition: "Extremo Izquierdo",
+  puesto: null,
+  skillfulFoot: "Derecho",
+  height: 184,
+  weight: 78,
+  career: [
+    { club: "ASD Vibonese", country: "Italia", league: "Serie D", fromYear: 2024, toYear: null },
+    { club: "US Locri", country: "Italia", league: "Eccellenza", fromYear: 2022, toYear: 2024 },
+    { club: "Reggina Primavera", country: "Italia", league: "Primavera 2", fromYear: 2019, toYear: 2022 },
+  ],
+  socials: { transfermarkt: "transfermarkt.it/marco-bianchi/profil/spieler/000000", instagram: "@marcobianchi9", x: null, youtube: null },
 };
 
 const maskDate = (v: string) => {
@@ -62,7 +89,7 @@ const maskDate = (v: string) => {
 
 // Alta (o edición) de un jugador de la cartera, con los mismos datos que la web pero de a una
 // pregunta por pantalla. Solo nombre y apellido son obligatorios.
-export default function PortfolioPlayerWizard({ agencyId, agencyEmail, player, onClose, onSaved }: Props) {
+export default function PortfolioPlayerWizard({ agencyId, agencyEmail, player, onClose, onSaved, demo, startQuick }: Props) {
   const { t } = useTranslation();
   const a = (k: string, o?: Record<string, unknown>) => t(`ap.${k}`, o);
   const w = (k: string) => t(`ppw.${k}`);
@@ -79,6 +106,13 @@ export default function PortfolioPlayerWizard({ agencyId, agencyEmail, player, o
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState("");
   const [done, setDone] = useState<string | null>(null);
+  // Carga rápida: captura / enlace / texto → datos del formulario.
+  const [quickLink, setQuickLink] = useState(false);
+  const [quickText, setQuickText] = useState("");
+  const [quickBusy, setQuickBusy] = useState<"image" | "text" | null>(null);
+  const [quickError, setQuickError] = useState("");
+  const [quickFilled, setQuickFilled] = useState(0);
+  const [quickShot, setQuickShot] = useState<string | null>(null);
   const k = steps[step];
   const staff = f.kind === "staff";
   const age = api.ageFromDmy(f.birthday);
@@ -113,7 +147,7 @@ export default function PortfolioPlayerWizard({ agencyId, agencyEmail, player, o
     setSaving(true);
     setError("");
     try {
-      await api.savePortfolioPlayer(agencyId, f, player?.id);
+      if (!demo) await api.savePortfolioPlayer(agencyId, f, player?.id);
       feedback.success();
       setDone(editing ? a("toastUpdated") : f.sendInvitation ? a("toastCreatedInvited") : a("toastCreated"));
       setTimeout(onSaved, 1300);
@@ -133,6 +167,73 @@ export default function PortfolioPlayerWizard({ agencyId, agencyEmail, player, o
     const res = await ImagePicker.launchImageLibraryAsync({ mediaTypes: ["images"], quality: 0.8, allowsEditing: true, aspect: square ? [1, 1] : [4, 3] });
     return res.canceled ? null : (res.assets?.[0]?.uri ?? null);
   };
+
+  const runQuick = async (input: { localImage?: string; text?: string }) => {
+    setQuickError("");
+    setQuickBusy(input.localImage ? "image" : "text");
+    if (input.localImage) setQuickShot(input.localImage);
+    try {
+      let x: api.ExtractedPortfolioPlayer;
+      if (demo) {
+        await new Promise((r) => setTimeout(r, 1500));
+        x = DEMO_EXTRACT;
+      } else if (input.localImage) {
+        const imageUrl = await api.uploadImage(input.localImage);
+        x = await api.extractPortfolioPlayer({ imageUrl });
+      } else {
+        const v = (input.text ?? "").trim();
+        x = await api.extractPortfolioPlayer(/^(https?:\/\/|www\.)\S+$/i.test(v) ? { url: v } : { text: v });
+      }
+      const { form, filled } = api.formFromExtracted(x, f);
+      if (!filled) {
+        haptic.warning();
+        setQuickError(t("quick.nothing"));
+        return;
+      }
+      setF(form);
+      setHasSecond(!!form.secondNationality);
+      setQuickFilled(filled);
+      feedback.success();
+      goStep(steps.indexOf("review"));
+    } catch (e) {
+      haptic.warning();
+      const err = e as api.ApiError;
+      setQuickError(err?.status === 422 ? t("quick.blocked") : err?.status === 429 ? t("quick.limit") : err?.status === 0 ? t("quick.offline") : t("quick.failed"));
+    } finally {
+      setQuickBusy(null);
+    }
+  };
+  const pickShot = async () => {
+    haptic.tap();
+    const res = await ImagePicker.launchImageLibraryAsync({ mediaTypes: ["images"], quality: 0.85 });
+    const uri = res.canceled ? null : (res.assets?.[0]?.uri ?? null);
+    if (uri) runQuick({ localImage: uri });
+  };
+
+  // Llegó desde "Cargar con una captura": abre la galería de una.
+  useEffect(() => {
+    if (startQuick && !editing) pickShot();
+  }, []);
+
+  if (quickBusy) {
+    return (
+      <View style={[styles.screen, styles.doneWrap]}>
+        {quickShot && quickBusy === "image" ? (
+          <Animated.View entering={FadeIn.duration(200)} style={styles.shotWrap}>
+            <Image source={{ uri: quickShot }} style={styles.shot} resizeMode="cover" />
+            <View style={styles.shotScan} />
+          </Animated.View>
+        ) : (
+          <Animated.View entering={ZoomIn.duration(240)} style={[styles.doneIcon, { backgroundColor: COLORS.primarySoft }]}>
+            <Ionicons name="sparkles" size={38} color={COLORS.primaryDark} />
+          </Animated.View>
+        )}
+        <ActivityIndicator color={COLORS.primary} style={{ marginTop: 22 }} />
+        <Text style={styles.doneTitle}>{t("quick.reading")}</Text>
+        <Text style={styles.doneText}>{t("quick.readingHint")}</Text>
+      </View>
+    );
+  }
 
   if (done) {
     return (
@@ -182,6 +283,42 @@ export default function PortfolioPlayerWizard({ agencyId, agencyEmail, player, o
       showNext = false;
       body = (
         <View style={styles.stack}>
+          {!editing && (
+            <Animated.View entering={FadeInDown.duration(300)} style={styles.quick}>
+              <View style={styles.quickTop}>
+                <View style={styles.quickIcon}>
+                  <Ionicons name="sparkles" size={20} color={COLORS.white} />
+                </View>
+                <View style={styles.flex}>
+                  <Text style={styles.quickTitle}>{t("quick.title")}</Text>
+                  <Text style={styles.quickDesc}>{t("quick.desc")}</Text>
+                </View>
+              </View>
+              <View style={styles.quickBtns}>
+                <PressableScale onPress={pickShot} style={[styles.quickBtn, styles.quickBtnMain]} accessibilityLabel={t("quick.screenshot")}>
+                  <Ionicons name="image-outline" size={18} color={COLORS.white} />
+                  <Text style={[styles.quickBtnText, { color: COLORS.white }]}>{t("quick.screenshot")}</Text>
+                </PressableScale>
+                <PressableScale onPress={() => (haptic.tap(), setQuickLink((v) => !v))} style={[styles.quickBtn, quickLink && styles.quickBtnOn]} accessibilityLabel={t("quick.link")}>
+                  <Ionicons name="link-outline" size={18} color={COLORS.primaryDark} />
+                  <Text style={styles.quickBtnText}>{t("quick.link")}</Text>
+                </PressableScale>
+              </View>
+              {quickLink && (
+                <Animated.View entering={FadeInDown.duration(220)}>
+                  {input(quickText, setQuickText, { placeholder: t("quick.linkPh"), multiline: true, autoCapitalize: "none", autoCorrect: false })}
+                  <Button title={t("quick.read")} icon="sparkles" size="md" disabled={quickText.trim().length < 6} onPress={() => runQuick({ text: quickText })} />
+                </Animated.View>
+              )}
+              {!!quickError && (
+                <Animated.View entering={FadeIn} style={styles.quickError}>
+                  <Ionicons name="alert-circle" size={18} color={COLORS.danger} />
+                  <Text style={styles.errorText}>{quickError}</Text>
+                </Animated.View>
+              )}
+            </Animated.View>
+          )}
+          {!editing && <Text style={styles.quickOr}>{t("quick.manual")}</Text>}
           {(["player", "staff"] as const).map((kind) => {
             const on = f.kind === kind;
             return (
@@ -520,6 +657,12 @@ export default function PortfolioPlayerWizard({ agencyId, agencyEmail, player, o
       ];
       body = (
         <View>
+          {quickFilled > 0 && (
+            <Animated.View entering={FadeInDown.duration(300)} style={styles.aiBanner}>
+              <Ionicons name="sparkles" size={18} color={COLORS.primaryDark} />
+              <Text style={styles.aiBannerText}>{t("quick.filled", { count: quickFilled })}</Text>
+            </Animated.View>
+          )}
           <View style={styles.preview}>
             {f.imgUrl ? <Image source={{ uri: f.imgUrl }} style={styles.previewImg} /> : <View style={[styles.previewImg, styles.previewEmpty]}><Ionicons name="person" size={26} color={COLORS.subtle} /></View>}
             <View style={styles.flex}>
@@ -620,6 +763,23 @@ export default function PortfolioPlayerWizard({ agencyId, agencyEmail, player, o
 }
 
 const styles = StyleSheet.create({
+  quick: { padding: 16, borderRadius: RADIUS.md, backgroundColor: COLORS.primarySoft, borderWidth: 1, borderColor: COLORS.primaryBorder, gap: 12 },
+  quickTop: { flexDirection: "row", gap: 12, alignItems: "flex-start" },
+  quickIcon: { width: 40, height: 40, borderRadius: 20, backgroundColor: COLORS.primary, alignItems: "center", justifyContent: "center" },
+  quickTitle: { fontSize: 17, fontWeight: "700", color: COLORS.ink },
+  quickDesc: { fontSize: 14, color: COLORS.muted, marginTop: 3, lineHeight: 20 },
+  quickBtns: { flexDirection: "row", gap: 8 },
+  quickBtn: { flex: 1, height: 46, borderRadius: RADIUS.pill, flexDirection: "row", alignItems: "center", justifyContent: "center", gap: 6, backgroundColor: COLORS.white, borderWidth: 1, borderColor: COLORS.primaryBorder },
+  quickBtnMain: { backgroundColor: COLORS.primary, borderColor: COLORS.primary },
+  quickBtnOn: { borderColor: COLORS.primary },
+  quickBtnText: { fontSize: 15, fontWeight: "700", color: COLORS.primaryDark },
+  quickError: { flexDirection: "row", gap: 8, alignItems: "flex-start" },
+  quickOr: { fontSize: 13, fontWeight: "600", color: COLORS.muted, textAlign: "center", marginVertical: 4 },
+  shotWrap: { width: 150, height: 220, borderRadius: RADIUS.md, overflow: "hidden", borderWidth: 1, borderColor: COLORS.border },
+  shot: { width: "100%", height: "100%" },
+  shotScan: { position: "absolute", left: 0, right: 0, top: "45%", height: 3, backgroundColor: COLORS.primary, opacity: 0.8 },
+  aiBanner: { flexDirection: "row", gap: 10, alignItems: "flex-start", padding: 12, borderRadius: RADIUS.sm, backgroundColor: COLORS.primarySoft, marginBottom: 14 },
+  aiBannerText: { flex: 1, fontSize: 14, color: COLORS.primaryDark, fontWeight: "600", lineHeight: 20 },
   screen: { flex: 1, backgroundColor: COLORS.background },
   flex: { flex: 1 },
   minw0: { minWidth: 0 },
