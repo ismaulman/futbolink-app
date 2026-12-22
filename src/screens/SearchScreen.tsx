@@ -414,6 +414,7 @@ export default function SearchScreen({ mode, live, userId, onOpenUser, initialTa
                       onPress={() => {
                         haptic.tap();
                         if (p.type === "LEAGUE") onOpenLeague(leagueFrom(p));
+                        else if (p.type === "AGENCY" && p.ownerId && onOpenAgent) onOpenAgent(String(p.ownerId));
                         else if (p.type === "AGENCY" && mode === "player") setTab("rep");
                         else onOpenClub(clubFrom(p)); // club, academia, selección, federación…: su página
                       }}

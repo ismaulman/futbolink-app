@@ -60,8 +60,6 @@ export function demoAgentProfile(id: string): AgentProfileLive | null {
           description:
             "Representamos futbolistas de Serie D a Serie B. Acompañamos la carrera: búsqueda de club, contratos, prensa y preparación. Trabajamos con clubes de Italia y España.",
           website: "https://futbolink.net",
-          contactEmail: "info@" + a.pageSlug + ".it",
-          phone: "+39 333 000 0000",
           country: a.country,
           region: null,
           foundationYear: "2016",

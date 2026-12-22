@@ -26,6 +26,7 @@ async def main():
             await live.proposal(pw, run)
             await live.search_rep(pw, run)
             await live.explore_top(pw, run)
+            await live.org_pages(pw, run)
             await live.coach_ficha(pw, run)
             await live.change_email(pw, run)
         for j in journeys.ALL:

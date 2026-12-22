@@ -150,8 +150,6 @@ export default function AgentProfileScreen({ agentId, live, userId, isPlayer, my
   const noneLeft = !!quota && quota.limit > 0 && quota.remaining <= 0;
   const contacts = [
     a.page?.website && { key: "web", icon: "globe-outline" as const, label: a.page.website.replace(/^https?:\/\//, ""), url: /^https?:/.test(a.page.website) ? a.page.website : `https://${a.page.website}` },
-    a.page?.contactEmail && { key: "mail", icon: "mail-outline" as const, label: a.page.contactEmail, url: `mailto:${a.page.contactEmail}` },
-    a.page?.phone && { key: "tel", icon: "call-outline" as const, label: a.page.phone, url: `tel:${a.page.phone.replace(/\s+/g, "")}` },
   ].filter(Boolean) as { key: string; icon: keyof typeof Ionicons.glyphMap; label: string; url: string }[];
   const socials = Object.entries(a.socials ?? {}).filter(([k]) => SOCIAL_ICON[k]);
 

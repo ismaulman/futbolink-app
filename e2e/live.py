@@ -220,6 +220,67 @@ async def search_rep(pw, run):
         await s.step("Perfil del agente; sin plan: ver planes", noplan, must_see=["Representa a 8 jugadores", "Juan Delantero", "Para pedir representación necesitás un plan", "Ver planes en futbolink.net"])
 
 
+async def org_pages(pw, run):
+    """Páginas de club y liga con cuenta real: estadio, plantel, qué busca, escalera y grupos."""
+    acc = ACCOUNTS["jugador (cuenta)"]
+    base = make_server(acc, {})
+    CLUB, LIGA = "c0000000-0000-0000-0000-000000000001", "l0000000-0000-0000-0000-000000000004"
+    lg = lambda i, n, d, cat=None: {"id": i, "type": "LEAGUE", "name": n, "country": "Italia", "division": d, "status": "APPROVED", "category": cat}
+    siblings = {"data": [lg("l1", "Serie A", "Primera división"), lg("l2", "Serie B", "Segunda división"), lg("l3", "Serie C", "Tercera división"),
+                         lg(LIGA, "Serie D", "Cuarta división"), lg("l5", "Eccellenza Calabria", "Quinta división"),
+                         lg("l6", "Eccellenza Sicilia", "Quinta división"), lg("l7", "Eccellenza Lazio", "Quinta división")]}
+    clubs = {"data": [{"id": f"cc{i}", "type": "CLUB", "name": n, "groupName": g, "country": "Italia", "region": "Calabria"}
+                      for i, (n, g) in enumerate([("ASD Vibonese", "Girone I"), ("US Locri", "Girone I"), ("Trapani", "Girone I"), ("Ravenna", "Girone D")])]}
+    club = {"id": CLUB, "type": "CLUB", "name": "ASD Vibonese", "country": "Italia", "region": "Calabria", "province": "Vibo Valentia",
+            "foundationYear": "1928", "description": "Club histórico de Calabria.", "stadiumName": "Stadio Luigi Razza", "stadiumCapacity": 6000,
+            "stadiumYear": "1931", "stadiumSurface": "Césped natural", "groupName": "Girone I", "viewsCount": 120,
+            "league": {"id": LIGA, "name": "Serie D", "division": "Cuarta división", "country": "Italia"}}
+    league = {**lg(LIGA, "Serie D", "Cuarta división"), "leagueTier": "Semiprofesional", "description": "Cuarta categoría del fútbol italiano."}
+    squad = [{"id": "p1", "name": "Marco", "lastname": "Bianchi", "role": "PLAYER", "primaryPosition": "Delantero Centro", "squadCategory": "Primera"},
+             {"id": "p2", "name": "Luca", "lastname": "Rossi", "role": "PLAYER", "primaryPosition": "Portero", "squadCategory": "Juveniles"}]
+
+    async def handler(route):
+        url = route.request.url.split("railway.app", 1)[-1]
+        J = lambda o: route.fulfill(status=200, content_type="application/json", body=json.dumps(o))
+        if url == f"/organization-pages/{CLUB}": return await J(club)
+        if url == f"/organization-pages/{LIGA}": return await J(league)
+        if url.endswith("/engagement"): return await J({"followers": 37, "following": False})
+        if url.endswith(f"{CLUB}/squad"): return await J(squad)
+        if url.startswith(f"/scouting/clubs/{CLUB}/needs"): return await J({"positions": ["Delantero Centro", "Lateral Izquierdo"], "minAge": 18, "maxAge": 24})
+        if url.startswith("/organization-pages?type=LEAGUE"): return await J(siblings)
+        if url.startswith("/organization-pages?type=CLUB"): return await J(clubs)
+        if url.endswith("/league-stats"): return await J({"players": 412, "averageAge": 23.4, "openOffers": 9})
+        await base(route)
+
+    async with LiveSession(pw, run, "páginas", acc, handler) as s:
+        s.suite = "Páginas de club y liga (cuenta real)"
+
+        async def club_(pg):
+            await pg.evaluate(f"window.__e2e.page('{CLUB}', 'CLUB')")
+            await pg.wait_for_timeout(1500)
+        await s.step("Club: liga, estadio y plantel", club_, must_see=["ASD Vibonese", "Serie D", "Stadio Luigi Razza", "Plantel (2)", "Marco Bianchi", "37 seguidores"])
+
+        async def stadium(pg):
+            await s.click("Estadio")
+            await pg.wait_for_timeout(500)
+        await s.step("Club: estadio con capacidad", stadium, must_see=["Capacidad", "Césped natural"])
+
+        async def needs(pg):
+            await s.click("Club", exact=True)
+            await pg.wait_for_timeout(500)
+        await s.step("Club: qué busca e info", needs, must_see=["Qué busca el club", "Delantero Centro", "Club histórico de Calabria."])
+
+        async def league_(pg):
+            await pg.evaluate(f"window.__e2e.page('{LIGA}', 'LEAGUE')")
+            await pg.wait_for_timeout(1500)
+        await s.step("Liga: clubes por grupo", league_, must_see=["Serie D", "Clubes (4)", "Girone D", "Girone I", "ASD Vibonese"])
+
+        async def ladder(pg):
+            await s.click("Escalera")
+            await pg.wait_for_timeout(500)
+        await s.step("Liga: escalera y regionales", ladder, must_see=["Serie A", "Serie B", "Serie C", "Estás acá", "Ligas regionales (3)"])
+
+
 async def explore_top(pw, run):
     """Explorar con cuenta real: Top 10 de la semana y últimos fichajes vienen del servidor."""
     acc = ACCOUNTS["jugador (cuenta)"]

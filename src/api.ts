@@ -3268,8 +3268,6 @@ export type AgentProfileLive = AgentCardLive & {
     bannerUrl: string | null;
     description: string | null;
     website: string | null;
-    contactEmail: string | null;
-    phone: string | null;
     country: string | null;
     region: string | null;
     foundationYear: string | null;
@@ -3297,4 +3295,105 @@ export async function searchAgents(q: string, page = 1, limit = 24): Promise<{ i
     })),
     total: Number(r?.total) || list.length,
   };
+}
+
+
+// ---------------------------------------------------------------- páginas de clubes, ligas y agencias (completas, como la web)
+export type OrgPageFull = {
+  id: string;
+  type: "CLUB" | "LEAGUE" | "AGENCY" | "ACADEMY" | "FEDERATION" | string;
+  name: string;
+  slug: string;
+  country: string;
+  region: string;
+  province: string;
+  foundationYear: string;
+  description: string;
+  logoUrl: string | null;
+  bannerUrl: string | null;
+  photoUrls: string[];
+  website: string;
+  socialMedia: Record<string, string>;
+  ownerId: string | null;
+  isVerified: boolean;
+  division: string;
+  groupName: string;
+  category: string;
+  leagueTier: string;
+  leagueScope: string;
+  genre: string;
+  sport: string;
+  stadium: { name: string; capacity: number | null; year: string; surface: string; photoUrl: string | null } | null;
+  league: { id: string; name: string; logoUrl: string | null; division: string; country: string } | null;
+  views: number;
+};
+const pageFrom = (p: any): OrgPageFull => ({
+  id: String(p.id),
+  type: String(p.type ?? ""),
+  name: String(p.name ?? ""),
+  slug: String(p.slug ?? ""),
+  country: String(p.country ?? ""),
+  region: String(p.region ?? ""),
+  province: String(p.province ?? ""),
+  foundationYear: p.foundationYear ? String(p.foundationYear) : "",
+  description: String(p.description ?? ""),
+  logoUrl: p.logoUrl || null,
+  bannerUrl: p.bannerUrl || null,
+  photoUrls: Array.isArray(p.photoUrls) ? p.photoUrls.filter(Boolean) : [],
+  website: String(p.website ?? ""),
+  socialMedia: p.socialMedia && typeof p.socialMedia === "object" ? p.socialMedia : {},
+  ownerId: p.ownerId ?? p.owner?.id ?? null,
+  isVerified: !!p.isVerified,
+  division: String(p.division ?? ""),
+  groupName: String(p.groupName ?? ""),
+  category: String(p.category ?? ""),
+  leagueTier: String(p.leagueTier ?? ""),
+  leagueScope: String(p.leagueScope ?? ""),
+  genre: String(p.genre ?? ""),
+  sport: String(p.sport ?? ""),
+  stadium: p.stadiumName?.trim()
+    ? { name: p.stadiumName.trim(), capacity: Number(p.stadiumCapacity) || null, year: String(p.stadiumYear ?? ""), surface: String(p.stadiumSurface ?? ""), photoUrl: p.stadiumPhotoUrl || null }
+    : null,
+  league: p.league?.id
+    ? { id: String(p.league.id), name: String(p.league.name ?? ""), logoUrl: p.league.logoUrl || null, division: String(p.league.division ?? ""), country: String(p.league.country ?? "") }
+    : null,
+  views: Number(p.viewsCount) || 0,
+});
+export async function fetchOrgPageFull(id: string): Promise<OrgPageFull> {
+  return pageFrom(await request<any>("GET", `/organization-pages/${encodeURIComponent(id)}`));
+}
+export async function fetchOrgEngagement(id: string): Promise<{ followers: number; following: boolean } | null> {
+  const r = await request<any>("GET", `/organization-pages/${encodeURIComponent(id)}/engagement`).catch(() => null);
+  return r ? { followers: Number(r.followers) || 0, following: !!r.following } : null;
+}
+export async function setOrgFollow(id: string, on: boolean) {
+  await request(on ? "POST" : "DELETE", `/organization-pages/${encodeURIComponent(id)}/follow`);
+}
+// Ligas del mismo país, género y deporte (para la escalera de divisiones).
+export async function fetchSiblingLeagues(p: OrgPageFull): Promise<OrgPageFull[]> {
+  const qs = new URLSearchParams({ type: "LEAGUE", country: p.country, genre: p.genre || "Masculino", sport: p.sport || "Fútbol 11", limit: "50" });
+  const r = await request<any>("GET", `/organization-pages?${qs.toString()}`).catch(() => null);
+  return (Array.isArray(r?.data) ? r.data : []).map(pageFrom);
+}
+// Clubes de una liga, con su grupo (Girone A…) y región.
+export async function fetchLeagueClubs(leagueId: string): Promise<OrgPageFull[]> {
+  const r = await request<any>("GET", `/organization-pages?type=CLUB&leagueId=${encodeURIComponent(leagueId)}&limit=200`).catch(() => null);
+  return (Array.isArray(r?.data) ? r.data : []).map(pageFrom);
+}
+// Plantel: jugadores con este club en su trayectoria actual, con su categoría (Primera, Juveniles…).
+export async function fetchClubSquad(id: string): Promise<(SearchUser & { category: string })[]> {
+  const r = await request<any[]>("GET", `/organization-pages/${encodeURIComponent(id)}/squad`).catch(() => []);
+  return (Array.isArray(r) ? r : []).map((u) => ({ ...searchUserFrom(u), category: String(u.squadCategory ?? "") }));
+}
+// Búsquedas abiertas del club o de la liga (las mismas que muestra la web en la página).
+export async function fetchPageOffers(kind: "club" | "league", id: string, labels: { salaryOpen: string }): Promise<Offer[]> {
+  const param = kind === "league" ? "leagueId" : "organizationPageId";
+  const r = await request<any>("GET", `/jobs?${param}=${encodeURIComponent(id)}&page=1&limit=50`).catch(() => null);
+  const list: any[] = Array.isArray(r?.data) ? r.data : Array.isArray(r) ? r : [];
+  return list.map((j) => offerFromApi(j, labels));
+}
+// Qué busca el club (si lo cargó y la plataforma lo muestra).
+export async function fetchPublicClubNeeds(id: string): Promise<ClubNeeds | null> {
+  const r = await request<any>("GET", `/scouting/clubs/${encodeURIComponent(id)}/needs`).catch(() => null);
+  return r && Array.isArray(r.positions) ? ({ ...EMPTY_CLUB_NEEDS, ...r } as ClubNeeds) : null;
 }

@@ -16,7 +16,7 @@ import * as api from "./src/api";
 import { captureError, identify, resetAnalytics, screen as trackScreen, track } from "./src/analytics";
 import ScreenGuard from "./src/components/ScreenGuard";
 import * as ScreenOrientation from "expo-screen-orientation";
-import { findClubByName, loadLiveGrowth, loadLiveOrgs, loadOrgBySlug, loadOrgPage, restoreMockGrowth, restoreMockOrgs } from "./src/liveData";
+import { clubFrom, findClubByName, leagueFrom, loadLiveGrowth, loadLiveOrgs, loadOrgBySlug, loadOrgPage, restoreMockGrowth, restoreMockOrgs } from "./src/liveData";
 import Animated, { FadeIn, SlideInLeft, SlideInRight } from "react-native-reanimated";
 import { feedback, haptic } from "./src/ui/feedback";
 import { SafeAreaProvider, SafeAreaView } from "react-native-safe-area-context";
@@ -64,6 +64,7 @@ import MyPlayersScreen from "./src/screens/MyPlayersScreen";
 import OpportunitiesScreen from "./src/screens/OpportunitiesScreen";
 import FindAgentScreen from "./src/screens/FindAgentScreen";
 import AgentProfileScreen from "./src/screens/AgentProfileScreen";
+import LiveOrgPageScreen from "./src/screens/LiveOrgPageScreen";
 import PortfolioPlayerWizard from "./src/screens/PortfolioPlayerWizard";
 import type { TodoItem, ToolItem } from "./src/components/RecruitBits";
 import { fromDemo, fromPortfolio, ShowPlayer } from "./src/recruit";
@@ -746,6 +747,15 @@ export default function App() {
         setTimeout(() => setOverlay(o), 0);
       },
       role: () => user?.role ?? null,
+      // Abre la página de un club o una liga por id (pruebas con cuenta real).
+      page: (id: string, type: string) => {
+        setOverlay(null);
+        if (type === "LEAGUE") {
+          setSelectedClub(null);
+          setSelectedLeague(leagueFrom({ id, name: "" }));
+        }
+        else setSelectedClub(clubFrom({ id, name: "" }));
+      },
       // Simula tocar un aviso del celular (los que llevan a una pantalla de la app).
       push: (d: any) => pushScreenRef.current(d),
       // Cuenta recién creada: sin búsquedas ni jugadores (para probar lo que ve la primera vez).
@@ -1450,6 +1460,38 @@ export default function App() {
               }
             : undefined
         }
+      />
+    );
+  } else if ((selectedClub || selectedLeague) && session) {
+    // Con cuenta real: la página completa del club o la liga (como la web).
+    content = (
+      <LiveOrgPageScreen
+        key={selectedClub ? "c" + selectedClub.id : "l" + selectedLeague!.id}
+        pageId={(selectedClub ?? selectedLeague)!.id}
+        loggedIn
+        appliedIds={appliedIds}
+        savedIds={savedIds}
+        onOpenOffer={setSelectedOffer}
+        onApply={apply}
+        onToggleSave={toggleSave}
+        onOpenPage={(p) => {
+          if (p.type === "CLUB") setSelectedClub(clubFrom({ id: p.id, name: p.name }));
+          else {
+            setSelectedClub(null);
+            setSelectedLeague(leagueFrom({ id: p.id, name: p.name }));
+          }
+        }}
+        onOpenPlayer={openSearchUser}
+        onOpenAgent={openAgent}
+        onBack={() => {
+          if (selectedClub) {
+            setSelectedClub(null);
+            if (playerBeforeClub.current) {
+              setSelectedPlayer(playerBeforeClub.current);
+              playerBeforeClub.current = null;
+            }
+          } else setSelectedLeague(null);
+        }}
       />
     );
   } else if (selectedClub || selectedLeague) {
