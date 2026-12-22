@@ -38,6 +38,15 @@ export function PlayerTile({ p, onPress }: { p: ShowPlayer; onPress: () => void 
         {!!p.country && <Flag country={p.country} size={11} />}
         {p.age ? <Text style={styles.tileMeta}>{t("rh.age", { n: p.age })}</Text> : null}
       </View>
+      {p.available ? (
+        <View style={styles.avail}>
+          <Text style={styles.availText}>{t("rh.available")}</Text>
+        </View>
+      ) : p.club && p.available === false ? (
+        <Text style={styles.tileClub} numberOfLines={1}>
+          {p.club}
+        </Text>
+      ) : null}
     </PressableScale>
   );
 }
@@ -143,6 +152,9 @@ const styles = StyleSheet.create({
   tileName: { fontSize: 13, color: COLORS.ink, marginTop: 8, textAlign: "center" },
   tileMeta: { fontSize: 12, color: COLORS.muted, textAlign: "center" },
   tileRow: { flexDirection: "row", alignItems: "center", gap: 4, marginTop: 2 },
+  avail: { marginTop: 4, paddingHorizontal: 7, height: 18, borderRadius: 9, backgroundColor: COLORS.primarySoft, justifyContent: "center" },
+  availText: { fontSize: 10, fontWeight: "700", color: COLORS.primaryDark },
+  tileClub: { fontSize: 11, color: COLORS.subtle, marginTop: 3, textAlign: "center" },
   strip: { gap: 10, paddingVertical: 6, paddingRight: 8 },
   emptyLine: { fontSize: 14, color: COLORS.muted, paddingVertical: 8 },
   allDone: { flexDirection: "row", alignItems: "center", gap: 8, paddingVertical: 6 },

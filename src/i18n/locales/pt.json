@@ -5261,5 +5261,14 @@
   "tour.finishStaffB": "Comece publicando a vaga que você precisa preencher. Este tour fica em Ajuda.",
   "tour.finishAgencyT": "Pronto!",
   "tour.finishAgencyB": "Comece adicionando seus jogadores: mostramos na hora quais vagas servem. Este tour fica em Ajuda.",
-  "tour.addPlayerCta": "Adicionar jogador"
+  "tour.addPlayerCta": "Adicionar jogador",
+  "rh.nearbyTitle": "Jogadores da sua liga e próximas",
+  "rh.levelUp": "Acima",
+  "rh.levelDown": "Abaixo",
+  "rh.nearbyNone": "Por enquanto não há jogadores desta posição em {{league}}.",
+  "rh.nearbyLimited_one": "Há mais {{count}}. Com o plano Pro você vê a lista completa.",
+  "rh.nearbyLimited_other": "Há mais {{count}}. Com o plano Pro você vê a lista completa.",
+  "rh.available": "Disponível",
+  "rh.yourLeagueShort": "Sua liga",
+  "rh.andMore": "e mais {{count}}"
 }

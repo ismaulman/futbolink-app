@@ -10,9 +10,10 @@ import { useTranslation } from "react-i18next";
 import * as api from "../api";
 import Text from "../components/AppText";
 import { OfferLogo } from "../components/OfferCard";
+import NearbyLeague from "../components/NearbyLeague";
 import { PlayerStrip, recruitStyles as rs, SectionHead, TodoItem, TodoList, ToolGrid, ToolItem } from "../components/RecruitBits";
 import VerifiedBadge from "../components/VerifiedBadge";
-import { MOCK_PLAYERS, MyOffer, Offer } from "../data";
+import { MOCK_PLAYERS, MyOffer, Offer, Player } from "../data";
 import { tc } from "../i18n";
 import { timeAgo } from "../i18n/format";
 import type { OfferDraft } from "../offerDraft";
@@ -45,7 +46,35 @@ type Props = {
   onOpenPlayer: (p: ShowPlayer) => void;
   onMoreLike: (position: string, kind: "FOOTBALLER" | "STAFF") => void;
   onOpenMarket?: () => void; // staff que también se postula
+  onUpgrade?: () => void; // ver la lista completa de la liga (plan con filtro de liga)
 };
+
+// Demo: la liga del club y las de al lado, con jugadores inventados de la posición del puesto.
+const DEMO_NAMES = ["Marco Bianchi", "Luca Esposito", "Giorgio Ferrara", "Davide Russo", "Nicola Greco", "Simone Marino", "Andrea Conte", "Paolo Gallo", "Fabio Costa"];
+const DEMO_CLUBS = ["ASD Vibonese", "US Locri", "Città di Cosenza", "Rossanese", "Sambiase", "Reggiomediterranea", "Paolana", "Corigliano", "Bocale"];
+function demoNearby(position: string, puesto: string): api.NearbyLeague {
+  const base = MOCK_PLAYERS[0];
+  let n = 0;
+  const mk = (count: number, avail: number): (api.SearchUser & { available: boolean })[] =>
+    Array.from({ length: count }, (_, i) => {
+      const k = n++ % DEMO_NAMES.length;
+      const p: Player = { ...base, id: `nb-${puesto}-${k}`, name: DEMO_NAMES[k], position, secondaryPosition: undefined, age: 19 + ((k * 3) % 12), country: "Italia", club: i < avail ? "" : DEMO_CLUBS[k], photo: undefined };
+      return {
+        id: p.id, name: p.name, imgUrl: null, role: "PLAYER", puesto: "", isPlayer: true, position, secondaryPosition: "", nationality: "Italia", age: p.age,
+        height: "", foot: "", club: p.club, league: "", agencyName: "", verified: false, clubLogo: null, hasClub: !!p.club, raw: { demo: p }, available: i < avail,
+      } as any;
+    });
+  return {
+    club: null,
+    league: { id: "lg-ecc", name: "Eccellenza Calabria", logoUrl: null, country: "Italia", level: 5 },
+    limited: true,
+    groups: [
+      { level: 4, relation: "up", leagues: [{ id: "lg-d", name: "Serie D – Girone I", logoUrl: null }], total: 7, players: mk(3, 1) },
+      { level: 5, relation: "same", leagues: [{ id: "lg-ecc", name: "Eccellenza Calabria", logoUrl: null }], total: 11, players: mk(3, 2) },
+      { level: 6, relation: "down", leagues: [{ id: "lg-pro", name: "Promozione Calabria – Girone A", logoUrl: null }, { id: "lg-pro2", name: "Promozione Calabria – Girone B", logoUrl: null }], total: 9, players: mk(3, 2) },
+    ],
+  };
+}
 
 export default function MyPositionsScreen(props: Props) {
   const { t } = useTranslation();
@@ -53,6 +82,8 @@ export default function MyPositionsScreen(props: Props) {
   const open = myOffers.filter((m) => m.status !== "CLOSED");
   const puestos = useMemo(() => open.map((m) => ({ m, ...puestoOf(m, offers) })), [open.map((m) => m.id).join(","), offers.length]);
   const [suggest, setSuggest] = useState<Record<string, ShowPlayer[] | null>>({});
+  // Jugadores de la liga del club (y la de arriba y la de abajo). Sin club o sin servidor: Recruit Match.
+  const [nearby, setNearby] = useState<Record<string, api.NearbyLeague | null>>({});
   const [featured, setFeatured] = useState<ShowPlayer[] | null>(null);
 
   // Jugadores que encajan con cada puesto (Recruit Match con cuenta real; en la demo, por posición).
@@ -60,18 +91,29 @@ export default function MyPositionsScreen(props: Props) {
     let alive = true;
     const pick = puestos.slice(0, 4);
     setSuggest(Object.fromEntries(pick.map((p) => [p.m.id, null])));
+    setNearby({});
     pick.forEach((p) => {
       const already = new Set(p.m.candidates.map((c) => c.playerId));
       if (!live) {
+        if (p.kind === "FOOTBALLER") setNearby((s) => ({ ...s, [p.m.id]: demoNearby(p.position, p.m.id) }));
         // Demo: solo los de la misma posición (nunca un arquero para un puesto de 9).
         const same = MOCK_PLAYERS.filter((x) => x.position === p.position || x.secondaryPosition === p.position);
         setSuggest((s) => ({ ...s, [p.m.id]: same.map(fromDemo) }));
         return;
       }
-      api
-        .matchSearch({ position: p.position, profileKind: p.kind, limit: 10 })
-        .then((r) => alive && setSuggest((s) => ({ ...s, [p.m.id]: r.rows.map(fromMatch).filter((x) => !already.has(x.id)) })))
-        .catch(() => alive && setSuggest((s) => ({ ...s, [p.m.id]: [] })));
+      const match = () =>
+        api
+          .matchSearch({ position: p.position, profileKind: p.kind, limit: 10 })
+          .then((r) => alive && setSuggest((s) => ({ ...s, [p.m.id]: r.rows.map(fromMatch).filter((x) => !already.has(x.id)) })))
+          .catch(() => alive && setSuggest((s) => ({ ...s, [p.m.id]: [] })));
+      if (p.kind !== "FOOTBALLER") return void match();
+      api.fetchNearbyLeague({ jobId: p.m.id, position: p.position }).then((r) => {
+        if (!alive) return;
+        if (r && r.groups.some((g) => g.total > 0)) {
+          const clean = { ...r, groups: r.groups.map((g) => ({ ...g, players: g.players.filter((x) => !already.has(x.id)) })) };
+          setNearby((s) => ({ ...s, [p.m.id]: clean }));
+        } else match();
+      });
     });
     return () => {
       alive = false;
@@ -92,6 +134,12 @@ export default function MyPositionsScreen(props: Props) {
       alive = false;
     };
   }, [puestos.length, live]);
+
+  // Los jugadores inventados de la demo abren el perfil de demo.
+  const openTile = (x: ShowPlayer) => {
+    const demo = (x.su?.raw as any)?.demo as Player | undefined;
+    props.onOpenPlayer(demo ? { ...x, su: undefined, demo } : x);
+  };
 
   const newTotal = open.reduce((n, m) => n + m.candidates.filter((c) => !c.viewed && !c.interested).length, 0);
 
@@ -179,7 +227,17 @@ export default function MyPositionsScreen(props: Props) {
                   <Text style={styles.link}>{total > 0 ? t("rh.seeApplicants") : t("rh.seePuesto")}</Text>
                 </PressableScale>
 
-                {p.m.id in suggest && (
+                {nearby[p.m.id] ? (
+                  <>
+                    <View style={styles.fitHead}>
+                      <Text style={styles.fitTitle}>{t("rh.nearbyTitle")}</Text>
+                      <PressableScale onPress={() => props.onMoreLike(p.position, p.kind)} hitSlop={8}>
+                        <Text style={styles.link}>{t("rh.seeMore")}</Text>
+                      </PressableScale>
+                    </View>
+                    <NearbyLeague data={nearby[p.m.id]!} onOpenPlayer={openTile} onUpgrade={props.onUpgrade} />
+                  </>
+                ) : p.m.id in suggest && (
                   <>
                     <View style={styles.fitHead}>
                       <Text style={styles.fitTitle}>{t("rh.fit")}</Text>

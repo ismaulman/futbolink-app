@@ -2168,6 +2168,7 @@ export default function App() {
         onOpenPlayer={openShowPlayer}
         onMoreLike={(position, kind) => openMatch({ position, profileKind: kind })}
         onOpenMarket={user.intent === "BOTH" ? () => changeTab("mercado") : undefined}
+        onUpgrade={() => setOverlay("plan")}
       />
     );
   } else if (tab === "inicio" && isAgencyUser) {

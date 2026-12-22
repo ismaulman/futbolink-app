@@ -5261,5 +5261,14 @@
   "tour.finishStaffB": "Start by posting the position you need to fill. This tour stays in Help.",
   "tour.finishAgencyT": "All set!",
   "tour.finishAgencyB": "Start by adding your players: we instantly show you which searches fit them. This tour stays in Help.",
-  "tour.addPlayerCta": "Add player"
+  "tour.addPlayerCta": "Add player",
+  "rh.nearbyTitle": "Players in your league and nearby",
+  "rh.levelUp": "Up",
+  "rh.levelDown": "Down",
+  "rh.nearbyNone": "No players in this position in {{league}} yet.",
+  "rh.nearbyLimited_one": "{{count}} more. With the Pro plan you see the full list.",
+  "rh.nearbyLimited_other": "{{count}} more. With the Pro plan you see the full list.",
+  "rh.available": "Available",
+  "rh.yourLeagueShort": "Your league",
+  "rh.andMore": "and {{count}} more"
 }

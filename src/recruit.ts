@@ -16,6 +16,7 @@ export type ShowPlayer = {
   score?: number | null; // qué tanto encaja (Recruit Match), 0-100
   isPlayer: boolean;
   contractUntil?: string | null;
+  available?: boolean; // libre o abierto a propuestas (disponibilidad confirmada)
   su?: SearchUser; // cuenta real: para abrir el perfil completo
   demo?: Player; // demo
 };
@@ -48,6 +49,8 @@ export const fromSearch = (su: SearchUser, score?: number | null): ShowPlayer =>
 });
 
 export const fromMatch = (r: MatchRow): ShowPlayer => fromSearch(r.user, r.score);
+
+export const fromNearby = (u: SearchUser & { available: boolean }): ShowPlayer => ({ ...fromSearch(u), available: u.available });
 
 export const fromPortfolio = (p: PortfolioPlayerLive): ShowPlayer => ({
   ...fromSearch(p.user),

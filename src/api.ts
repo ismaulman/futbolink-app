@@ -1967,6 +1967,41 @@ export async function fetchMyClubs(): Promise<MyClubRow[]> {
       needsUpdatedAt: c.needsUpdatedAt ?? null,
     }));
 }
+// Jugadores de la liga del club del staff, la de arriba y la de abajo (GET /scouting/me/nearby-league).
+// null = el servidor todavía no lo tiene (o el usuario no tiene club con liga cargada).
+export type NearbyGroup = {
+  level: number;
+  relation: "up" | "same" | "down";
+  leagues: { id: string; name: string; logoUrl: string | null }[];
+  total: number;
+  players: (SearchUser & { available: boolean })[];
+};
+export type NearbyLeague = {
+  club: { id: string; name: string; logoUrl: string | null } | null;
+  league: { id: string; name: string; logoUrl: string | null; country: string; level: number } | null;
+  limited: boolean;
+  groups: NearbyGroup[];
+};
+export async function fetchNearbyLeague(q: { jobId?: string; position?: string }): Promise<NearbyLeague | null> {
+  const qs = new URLSearchParams();
+  if (q.jobId) qs.set("jobId", q.jobId);
+  if (q.position) qs.set("position", q.position);
+  const r = await request<any>("GET", `/scouting/me/nearby-league?${qs.toString()}`).catch(() => null);
+  if (!r?.league || !Array.isArray(r.groups)) return null;
+  return {
+    club: r.club ?? null,
+    league: r.league,
+    limited: !!r.limited,
+    groups: r.groups.map((g: any) => ({
+      level: Number(g.level),
+      relation: g.relation === "up" || g.relation === "down" ? g.relation : "same",
+      leagues: Array.isArray(g.leagues) ? g.leagues : [],
+      total: Number(g.total) || 0,
+      players: (Array.isArray(g.players) ? g.players : []).map((u: any) => ({ ...searchUserFrom(u), available: !!u.available })),
+    })),
+  };
+}
+
 export async function saveClubNeeds(pageId: string, needs: ClubNeeds): Promise<ClubNeeds> {
   const r = await request<any>("PUT", `/scouting/clubs/${pageId}/needs`, { ...needs, season: needs.season || currentSeason() });
   return { ...EMPTY_CLUB_NEEDS, ...r };

@@ -5261,5 +5261,14 @@
   "tour.finishStaffB": "Inizia pubblicando il ruolo che devi coprire. Questo tour resta in Aiuto.",
   "tour.finishAgencyT": "Pronto!",
   "tour.finishAgencyB": "Inizia aggiungendo i tuoi giocatori: ti mostriamo subito quali ricerche sono adatte. Questo tour resta in Aiuto.",
-  "tour.addPlayerCta": "Aggiungi giocatore"
+  "tour.addPlayerCta": "Aggiungi giocatore",
+  "rh.nearbyTitle": "Giocatori del tuo campionato e vicini",
+  "rh.levelUp": "Sopra",
+  "rh.levelDown": "Sotto",
+  "rh.nearbyNone": "Per ora nessun giocatore in questo ruolo in {{league}}.",
+  "rh.nearbyLimited_one": "Ce n’è {{count}} in più. Con il piano Pro vedi la lista completa.",
+  "rh.nearbyLimited_other": "Ce ne sono altri {{count}}. Con il piano Pro vedi la lista completa.",
+  "rh.available": "Disponibile",
+  "rh.yourLeagueShort": "Il tuo campionato",
+  "rh.andMore": "e altri {{count}}"
 }

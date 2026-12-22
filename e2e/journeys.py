@@ -232,9 +232,15 @@ async def recorrido(pw, run):
                 await s.tab("inicio")
                 await pg.wait_for_timeout(700)
             if staff:
-                await s.step("staff: Mis puestos con postulantes y jugadores que encajan", home, must_see=["Puestos a cubrir", "Jugadores que encajan", "Ver postulantes", "Mis puestos"])
+                await s.step("staff: Mis puestos con postulantes y jugadores que encajan", home, must_see=["Puestos a cubrir", "Jugadores de tu liga y alrededores", "Ver postulantes", "Mis puestos"])
             else:
                 await s.step("agencia: Mis jugadores con búsquedas que les sirven", home, must_see=["Tus jugadores", "Búsquedas para tus jugadores", "Le sirve a Lucas", "Oportunidades"])
+
+            if staff:
+                async def league(pg):
+                    await pg.get_by_label("Abajo: Promozione Calabria – Girone A").first.click()
+                    await pg.wait_for_timeout(500)
+                await s.step("staff: jugadores de su liga, una arriba y una abajo", league, must_see=["Jugadores de tu liga y alrededores", "Tu liga", "Andrea Conte", "Disponible"])
 
             if staff:
                 async def applicants(pg):

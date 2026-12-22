@@ -5246,5 +5246,14 @@
   "tour.finishStaffB": "Empezá por publicar el puesto que necesitás cubrir. Este recorrido queda en Ayuda.",
   "tour.finishAgencyT": "¡Listo!",
   "tour.finishAgencyB": "Empezá por sumar a tus jugadores: al instante te mostramos qué búsquedas les sirven. Este recorrido queda en Ayuda.",
-  "tour.addPlayerCta": "Sumar jugador"
+  "tour.addPlayerCta": "Sumar jugador",
+  "rh.nearbyTitle": "Jugadores de tu liga y alrededores",
+  "rh.levelUp": "Arriba",
+  "rh.levelDown": "Abajo",
+  "rh.nearbyNone": "Por ahora no hay jugadores de esta posición en {{league}}.",
+  "rh.nearbyLimited_one": "Hay {{count}} más. Con el plan Pro ves la lista completa.",
+  "rh.nearbyLimited_other": "Hay {{count}} más. Con el plan Pro ves la lista completa.",
+  "rh.available": "Disponible",
+  "rh.yourLeagueShort": "Tu liga",
+  "rh.andMore": "y {{count}} más"
 }
