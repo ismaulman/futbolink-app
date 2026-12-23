@@ -175,6 +175,11 @@ export default function AgentFinder({ query, live, myAgentId, onOpenAgent }: Pro
     <View>
       <Text style={styles.tipText}>{t("ag.tip")}</Text>
 
+      {!!data.mostPlayers?.length && (
+        <Section title={t("ag.mostPlayers")} sub={t("ag.mostPlayersSub")}>
+          {list(data.mostPlayers, true)}
+        </Section>
+      )}
       {!!data.recommended?.length && (
         <Section title={t("ag.recommended")} sub={t("ag.recommendedSub")}>
           <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.carousel} style={styles.carouselWrap}>
@@ -185,11 +190,6 @@ export default function AgentFinder({ query, live, myAgentId, onOpenAgent }: Pro
         </Section>
       )}
       {!!data.nearYou?.length && <Section title={t("ag.nearYou", { country: tc(data.country ?? "") })}>{list(data.nearYou)}</Section>}
-      {!!data.mostPlayers?.length && (
-        <Section title={t("ag.mostPlayers")} sub={t("ag.mostPlayersSub")}>
-          {list(data.mostPlayers, true)}
-        </Section>
-      )}
       {!!data.activeWeek?.length && <Section title={t("ag.activeWeek")}>{list(data.activeWeek)}</Section>}
       {!!data.newcomers?.length && (
         <Section title={t("ag.newcomers")} sub={t("ag.newcomersSub")}>

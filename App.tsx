@@ -246,7 +246,7 @@ export default function App() {
   const [adminCount, setAdminCount] = useState(0);
   const [compareIds, setCompareIds] = useState<string[]>([]);
   const [clubNeeds, setClubNeeds] = useState<ClubNeeds | null>(null);
-  const [editStart, setEditStart] = useState<"photo" | null>(null);
+  const [editStart, setEditStart] = useState<"photo" | "career" | null>(null);
   const [celebrate, setCelebrate] = useState<CelebrationData | null>(null);
   const [published, setPublished] = useState<PublishedInfo | null>(null); // pantalla final de "publicar oferta"
   const [onboarding, setOnboarding] = useState(false);
@@ -2370,6 +2370,7 @@ export default function App() {
   } else if (tab === "inicio") {
     content = (
       <HomeScreen
+        live={!!session}
         monthReal={session ? (monthReview ? { recruiter: monthReview.kind === "RECRUITER", n: monthReview.kind === "RECRUITER" ? (monthReview.recruiter?.candidates ?? 0) : (monthReview.player?.visits ?? 0) } : null) : undefined}
         offers={allOffers}
         user={user}
@@ -2416,6 +2417,16 @@ export default function App() {
         }}
         onOpenLeague={setSelectedLeague}
         onOpenClub={setSelectedClub}
+        onOpenOffer={setSelectedOffer}
+        myLeague={(() => {
+          // La liga del club actual (de su trayectoria).
+          const cur = profile.career.find((c) => !c.end && (c.league || c.ligaPageId));
+          return cur ? { id: cur.ligaPageId, name: cur.league, logo: cur.ligaPageLogo ?? null } : null;
+        })()}
+        onAddClub={() => {
+          setEditStart("career");
+          setOverlay("edit");
+        }}
       />
     );
   } else if (tab === "mercado") {
@@ -2568,6 +2579,8 @@ export default function App() {
               name={user.name}
               onAvatar={() => changeTab("perfil")}
               onSearch={() => {
+                // Quien recluta tiene un solo buscador: la pestaña "Buscar".
+                if (canRecruit && !adminMode) return goSearchPlayers();
                 setSearchTab("people");
                 setOverlay("search");
               }}

@@ -161,19 +161,21 @@ function StatusTrack({ status }: { status: ApplicationStatus }) {
   );
 }
 
-// Le interesás al club: si la publicó staff de un club (no una agencia), puede enviar su propuesta.
-function ProposalAction({ offer }: { offer: Offer }) {
+// Le interesás a quien publicó. Si es staff de un club, el jugador puede enviarle su propuesta.
+// Si es una agencia, no tiene que hacer nada: FutboLink le avisa a la agencia y, si avanza, lo contacta.
+export function ProposalAction({ offer }: { offer: Offer }) {
   const { t } = useTranslation();
   const [info, setInfo] = useState<api.PlayerProposalInfo | null>(null);
   const [open, setOpen] = useState(false);
   const [sent, setSent] = useState(false);
   const justSent = useRef(false); // se muestra "¡Propuesta enviada!" hasta que cierre la ventana
+  const [agency, setAgency] = useState(false);
   useEffect(() => {
     let alive = true;
     (async () => {
       try {
         const kind = offer.ownerKind ?? (await api.fetchPublisherKind(offer.ownerId!));
-        if (kind !== "club") return;
+        if (kind !== "club") return alive && setAgency(true);
         const r = await api.fetchPlayerProposalInfo(offer.ownerId!, offer.id);
         if (alive) setInfo(r);
       } catch {}
@@ -182,6 +184,16 @@ function ProposalAction({ offer }: { offer: Offer }) {
       alive = false;
     };
   }, [offer.id]);
+  if (agency)
+    return (
+      <View style={styles.negotiate}>
+        <View style={{ flexDirection: "row", gap: 8, alignItems: "flex-start" }}>
+          <Ionicons name="star" size={16} color={COLORS.primaryDark} style={{ marginTop: 1 }} />
+          <Text style={[styles.negotiateText, { flex: 1 }]}>{t("pp2.agencyInterested")}</Text>
+        </View>
+        <Text style={styles.agencyHint}>{t("pp2.agencyNothing")}</Text>
+      </View>
+    );
   if (!info) return null;
   if (sent || info.reason === "ALREADY_SENT")
     return (
@@ -235,6 +247,7 @@ const styles = StyleSheet.create({
   bars: { flexDirection: "row", gap: 4, marginTop: 10 },
   bar: { flex: 1, height: 4, borderRadius: 2 },
   negotiate: { marginTop: 14, padding: 12, borderRadius: RADIUS.md, backgroundColor: COLORS.primarySoft, gap: 10 },
+  agencyHint: { fontSize: 13, color: COLORS.ink, lineHeight: 19 },
   negotiateText: { fontSize: 13, fontWeight: "600", color: COLORS.primaryDark },
   proposalBtn: { flexDirection: "row", alignItems: "center", justifyContent: "center", gap: 8, height: 42, borderRadius: RADIUS.pill, backgroundColor: COLORS.primary },
   proposalBtnText: { fontSize: 14, fontWeight: "700", color: COLORS.white },

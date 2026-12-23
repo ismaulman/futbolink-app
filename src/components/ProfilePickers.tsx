@@ -42,6 +42,29 @@ export function FootPicker({ value, onChange }: { value: string; onChange: (v: s
   );
 }
 
+// ---------------------------------------------------------------- género (mismas tarjetas que el pie hábil)
+const GENDER_ICON: Record<string, keyof typeof Ionicons.glyphMap> = { Masculino: "male", Femenino: "female", Otro: "male-female" };
+export function GenderPicker({ value, options, onChange }: { value: string; options: string[]; onChange: (v: string) => void }) {
+  return (
+    <View style={styles.feet}>
+      {options.map((g) => {
+        const on = value === g;
+        return (
+          <PressableScale key={g} feel="select" onPress={() => onChange(on ? "" : g)} style={[styles.foot, on && styles.footOn]} accessibilityLabel={tc(g)} accessibilityState={{ selected: on }}>
+            {on && (
+              <Animated.View entering={FadeIn.duration(150)} style={styles.footCheck}>
+                <Ionicons name="checkmark" size={13} color={COLORS.white} />
+              </Animated.View>
+            )}
+            <Ionicons name={GENDER_ICON[g] ?? "person"} size={40} color={on ? COLORS.primaryDark : COLORS.muted} />
+            <Text style={[styles.footText, on && styles.footTextOn]}>{tc(g)}</Text>
+          </PressableScale>
+        );
+      })}
+    </View>
+  );
+}
+
 // ---------------------------------------------------------------- altura / peso
 export function NumberStepper({
   label,

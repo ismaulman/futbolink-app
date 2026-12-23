@@ -271,12 +271,18 @@ async def recruit_live(pw, run):
         async def buscar(pg):
             await pg.evaluate("window.__e2e.tab('buscar')")
             await pg.wait_for_timeout(1200)
-        await s.step("Buscador: Top 10, ligas y tarjetas simples", buscar, must_see=["Top 10 de la semana", "Marco Testa", "Serie D", "Eccellenza", "Tomás Vega", "Sin club", "ASD Vibonese"])
+        await s.step("Buscador: filtros y tarjetas simples", buscar, must_see=["Buscar jugadores", "Filtros", "Tomás Vega", "Sin club", "ASD Vibonese"])
 
         async def liga(pg):
-            await pg.get_by_label("Serie D", exact=True).first.click()
+            await pg.get_by_label("País donde juega", exact=True).first.click()
+            await pg.wait_for_timeout(400)
+            await pg.get_by_text("Italia", exact=True).last.click()
+            await pg.wait_for_timeout(600)
+            await pg.get_by_label("Liga", exact=True).first.click()
+            await pg.wait_for_timeout(600)
+            await pg.get_by_text("Serie D", exact=True).last.click()
             await pg.wait_for_timeout(1000)
-        await s.step("Buscador: tocar una liga trae sus jugadores", liga, must_see=["Luca Neri", "1 perfil encontrado"])
+        await s.step("Buscador: país y liga traen sus jugadores", liga, must_see=["Luca Neri", "1 jugador"])
 
         async def match(pg):
             await pg.evaluate("window.__e2e.open('match')")

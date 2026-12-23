@@ -9,7 +9,7 @@ import Text from "../components/AppText";
 import { ApplicationStatus, AppNotification, MyOffer, Offer, Plans, Profile, Role, User } from "../data";
 import { timeAgo } from "../i18n/format";
 import { COLORS, RADIUS, SHADOW } from "../theme";
-import { StatusPill } from "./MyApplicationsScreen";
+import { ProposalAction, StatusPill } from "./MyApplicationsScreen";
 import { NotificationRow } from "./NotificationsScreen";
 import { MONTH_REVIEW } from "../growth";
 import { completeness } from "../profileProgress";
@@ -37,6 +37,7 @@ type Props = {
   onOpenNotifications: () => void;
   onOpenApplications: () => void;
   appStatuses: Record<string, ApplicationStatus>;
+  live?: boolean;
   onOpenMyOffer: (offer: MyOffer) => void;
   onPublish: () => void;
   onOpenTryouts?: () => void;
@@ -250,6 +251,8 @@ export default function HomeScreen(props: Props) {
                   </View>
                   <Ionicons name="chevron-forward" size={18} color={COLORS.subtle} />
                 </PressableScale>
+                {/* Le interesás: propuesta (staff de club) o aviso de la agencia. */}
+                {props.live && props.appStatuses[offer.id] === "INTERESTED" && !!offer.ownerId && <ProposalAction offer={offer} />}
               </Animated.View>
             ))
           )}

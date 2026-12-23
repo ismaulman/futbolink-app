@@ -533,32 +533,6 @@ export default function PlayerProfileScreen({
             )}
           </Pressable>
 
-          {/* Highlights: la presentación del jugador, arriba y grande (videos que se pasan de a uno) */}
-          {(hasMedia || isOwn) && (
-            <View style={styles.hl}>
-              <View style={styles.hlHead}>
-                <Text style={styles.hlTitle}>Highlights</Text>
-                {hasMedia && <Text style={styles.hlCount}>{(v.videoUrls?.length ?? 0) + v.photos.length}</Text>}
-              </View>
-              {!!v.videoUrls?.length && <VideoList urls={v.videoUrls} horizontal big />}
-              {v.photos.length > 0 && (
-                <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.hlPhotos}>
-                  {v.photos.map((uri, i) => (
-                    <Pressable key={uri} onPress={() => setViewer(i)} style={({ pressed }) => [styles.hlPhoto, pressed && styles.pressed]}>
-                      <Image source={{ uri }} style={styles.photoImg} resizeMode="cover" />
-                    </Pressable>
-                  ))}
-                </ScrollView>
-              )}
-              {!hasMedia && isOwn && (
-                <Pressable onPress={onEdit} disabled={!onEdit} style={styles.hlEmpty}>
-                  <Ionicons name="videocam-outline" size={22} color={COLORS.muted} />
-                  <Text style={[styles.flex, styles.hlEmptyText]}>{t("pp2.addHighlights")}</Text>
-                  {!!onEdit && <Ionicons name="chevron-forward" size={16} color={COLORS.subtle} />}
-                </Pressable>
-              )}
-            </View>
-          )}
         </View>
 
         {ownBlock}
@@ -587,24 +561,6 @@ export default function PlayerProfileScreen({
 
         {tab === "info" && (
           <View key="info">
-            <CareerStrip items={v.items} onMore={() => setTab("career")} />
-            {/* Información personal y idiomas: en un botón aparte, para no ocupar lugar */}
-            <Pressable onPress={() => (haptic.tap(), setPersonalOpen(true))} style={({ pressed }) => [styles.personalBtn, pressed && styles.pressed]}>
-              <Ionicons name="person-circle-outline" size={22} color={COLORS.ink} />
-              <View style={styles.flex}>
-                <Text style={styles.personalTitle}>{t("pp.personal")}</Text>
-                <View style={styles.personalSub}>
-                  {nationalityFlags.map((c) => (
-                    <Flag key={c} country={c} size={13} />
-                  ))}
-                  <Text style={styles.meta} numberOfLines={1}>
-                    {[nationality, v.residence ? `${t("pp.residence")}: ${tc(v.residence)}` : "", v.languages.length ? t("pp2.langCount", { count: v.languages.length }) : ""].filter(Boolean).join(" · ")}
-                  </Text>
-                </View>
-              </View>
-              <Ionicons name="chevron-forward" size={18} color={COLORS.subtle} />
-            </Pressable>
-
             {isStaff && (
               <Card title={t("pp.staffRole")}>
                 <View style={styles.staffRow}>
@@ -618,6 +574,7 @@ export default function PlayerProfileScreen({
 
             {/* Posición con el físico adentro (como la web): cancha, posiciones y abajo pie, altura y peso */}
             {!isStaff && (
+              <Pressable onPress={onEdit} disabled={!isOwn || !onEdit} accessibilityLabel={isOwn ? t("profile.edit") : undefined}>
               <Card title={t("profile.position")}>
                 <View style={styles.pitchRow}>
                   <View style={styles.pitchBox}>
@@ -649,9 +606,59 @@ export default function PlayerProfileScreen({
                     <Text style={styles.physLabel}>{t("profile.weight")}</Text>
                   </View>
                 </View>
+                {isOwn && !!onEdit && (
+                  <View style={styles.editHint}>
+                    <Ionicons name="create-outline" size={15} color={COLORS.primaryDark} />
+                    <Text style={styles.editHintText}>{t("pp2.editPosition")}</Text>
+                  </View>
+                )}
               </Card>
+              </Pressable>
             )}
 
+          {/* Multimedia: debajo de la posición y el pie hábil */}
+            {(hasMedia || isOwn) && (
+              <View style={styles.hl}>
+                <View style={styles.hlHead}>
+                  <Text style={styles.hlTitle}>Highlights</Text>
+                  {hasMedia && <Text style={styles.hlCount}>{(v.videoUrls?.length ?? 0) + v.photos.length}</Text>}
+                </View>
+                {!!v.videoUrls?.length && <VideoList urls={v.videoUrls} horizontal big />}
+                {v.photos.length > 0 && (
+                  <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.hlPhotos}>
+                    {v.photos.map((uri, i) => (
+                      <Pressable key={uri} onPress={() => setViewer(i)} style={({ pressed }) => [styles.hlPhoto, pressed && styles.pressed]}>
+                        <Image source={{ uri }} style={styles.photoImg} resizeMode="cover" />
+                      </Pressable>
+                    ))}
+                  </ScrollView>
+                )}
+                {!hasMedia && isOwn && (
+                  <Pressable onPress={onEdit} disabled={!onEdit} style={styles.hlEmpty}>
+                    <Ionicons name="videocam-outline" size={22} color={COLORS.muted} />
+                    <Text style={[styles.flex, styles.hlEmptyText]}>{t("pp2.addHighlights")}</Text>
+                    {!!onEdit && <Ionicons name="chevron-forward" size={16} color={COLORS.subtle} />}
+                  </Pressable>
+                )}
+              </View>
+            )}
+            <CareerStrip items={v.items} onMore={() => setTab("career")} />
+            {/* Información personal y idiomas: en un botón aparte, para no ocupar lugar */}
+            <Pressable onPress={() => (haptic.tap(), setPersonalOpen(true))} style={({ pressed }) => [styles.personalBtn, pressed && styles.pressed]}>
+              <Ionicons name="person-circle-outline" size={22} color={COLORS.ink} />
+              <View style={styles.flex}>
+                <Text style={styles.personalTitle}>{t("pp.personal")}</Text>
+                <View style={styles.personalSub}>
+                  {nationalityFlags.map((c) => (
+                    <Flag key={c} country={c} size={13} />
+                  ))}
+                  <Text style={styles.meta} numberOfLines={1}>
+                    {[nationality, v.residence ? `${t("pp.residence")}: ${tc(v.residence)}` : "", v.languages.length ? t("pp2.langCount", { count: v.languages.length }) : ""].filter(Boolean).join(" · ")}
+                  </Text>
+                </View>
+              </View>
+              <Ionicons name="chevron-forward" size={18} color={COLORS.subtle} />
+            </Pressable>
 
           </View>
         )}
@@ -1041,6 +1048,8 @@ const styles = StyleSheet.create({
   mediaLabel: { fontSize: 13, fontWeight: "700", color: COLORS.muted, marginTop: 6, marginBottom: 8 },
   currentPill: { paddingHorizontal: 8, paddingVertical: 2, borderRadius: RADIUS.pill, backgroundColor: COLORS.primarySoft },
   currentText: { fontSize: 11, fontWeight: "600", color: COLORS.primaryDark },
+  editHint: { flexDirection: "row", alignItems: "center", gap: 6, marginTop: 12, paddingTop: 12, borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: COLORS.border },
+  editHintText: { fontSize: 14, fontWeight: "600", color: COLORS.primaryDark },
   footRow: { flexDirection: "row", alignItems: "center", gap: 8 },
   iconBtn: { width: 48, height: 48, borderRadius: RADIUS.sm, borderWidth: 1, borderColor: COLORS.border, backgroundColor: COLORS.white, alignItems: "center", justifyContent: "center" },
   fsBackdrop: { flex: 1, backgroundColor: "rgba(0,0,0,0.35)" },

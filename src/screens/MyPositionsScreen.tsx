@@ -91,7 +91,18 @@ export default function MyPositionsScreen(props: Props) {
   // Solo un puesto muestra sus jugadores a la vez (el primero); los otros, al tocar.
   const [openIdState, setOpenId] = useState<string | null>(null);
   const openId = openIdState ?? puestos[0]?.m.id ?? null;
+  const sel = puestos.find((p) => p.m.id === openId) ?? puestos[0];
   const [featured, setFeatured] = useState<ShowPlayer[] | null>(null);
+  // Sin búsquedas todavía: jugadores de la liga de su club, la de arriba y la de abajo.
+  const [myLeague, setMyLeague] = useState<api.NearbyLeague | null>(null);
+  useEffect(() => {
+    if (!live || puestos.length > 0) return;
+    let alive = true;
+    api.fetchNearbyLeague({}).then((r) => alive && setMyLeague(r && r.groups.some((g) => g.players.length > 0) ? r : null));
+    return () => {
+      alive = false;
+    };
+  }, [live, puestos.length]);
 
   // Jugadores que encajan con cada puesto (Recruit Match con cuenta real; en la demo, por posición).
   useEffect(() => {
@@ -195,9 +206,18 @@ export default function MyPositionsScreen(props: Props) {
               <TodoList items={props.todo} />
             </View>
           )}
-          <SectionHead title={t("rh.featured")} />
-          <Text style={styles.hint}>{t("rh.featuredHint")}</Text>
-          <PlayerStrip players={featured} onOpen={props.onOpenPlayer} empty={t("rh.noneYet")} />
+          {myLeague ? (
+            <>
+              <SectionHead title={t("rh.playersFor")} />
+              <NearbyLeague data={myLeague} onOpenPlayer={openTile} onUpgrade={props.onUpgrade} />
+            </>
+          ) : (
+            <>
+              <SectionHead title={t("rh.featured")} />
+              <Text style={styles.hint}>{t("rh.featuredHint")}</Text>
+              <PlayerStrip players={featured} onOpen={props.onOpenPlayer} empty={t("rh.noneYet")} />
+            </>
+          )}
         </Animated.View>
       ) : (
         <>
@@ -251,35 +271,35 @@ export default function MyPositionsScreen(props: Props) {
                   </PressableScale>
                 )}
 
-                {openId !== p.m.id && (nearby[p.m.id] || p.m.id in suggest) ? (
-                  <PressableScale onPress={() => setOpenId(p.m.id)} style={styles.fitHead} accessibilityLabel={t("rh.showPlayers")}>
-                    <Text style={styles.link}>{t("rh.showPlayers")}</Text>
-                    <Ionicons name="chevron-down" size={15} color={COLORS.primaryDark} />
-                  </PressableScale>
-                ) : nearby[p.m.id] ? (
-                  <>
-                    <View style={styles.fitHead}>
-                      <Text style={styles.fitTitle}>{t("rh.nearbyTitle")}</Text>
-                      <PressableScale onPress={() => props.onMoreLike(p.position, p.kind)} hitSlop={8}>
-                        <Text style={styles.link}>{t("rh.seeMore")}</Text>
-                      </PressableScale>
-                    </View>
-                    <NearbyLeague data={nearby[p.m.id]!} onOpenPlayer={openTile} onUpgrade={props.onUpgrade} />
-                  </>
-                ) : p.m.id in suggest && (
-                  <>
-                    <View style={styles.fitHead}>
-                      <Text style={styles.fitTitle}>{t("rh.fit")}</Text>
-                      <PressableScale onPress={() => props.onMoreLike(p.position, p.kind)} hitSlop={8}>
-                        <Text style={styles.link}>{t("rh.seeMore")}</Text>
-                      </PressableScale>
-                    </View>
-                    <PlayerStrip players={suggest[p.m.id]} onOpen={props.onOpenPlayer} empty={t("rh.noFit")} />
-                  </>
-                )}
               </Animated.View>
             );
           })}
+
+          {/* Jugadores para tus búsquedas: de tu liga, la de arriba y la de abajo (o los que encajan). */}
+          {sel && (nearby[sel.m.id] || sel.m.id in suggest) && (
+            <View style={styles.playersBlock}>
+              <SectionHead title={t("rh.playersFor")} action={t("rh.seeMore")} onAction={() => props.onMoreLike(sel.position, sel.kind)} />
+              {puestos.length > 1 && (
+                <View style={styles.selRow}>
+                  {puestos.map((p) => {
+                    const on = p.m.id === sel.m.id;
+                    return (
+                      <PressableScale key={p.m.id} onPress={() => setOpenId(p.m.id)} style={[styles.selChip, on && styles.selChipOn]} accessibilityState={{ selected: on }}>
+                        <Text style={[styles.selText, on && styles.selTextOn]} numberOfLines={1}>
+                          {tc(p.position) || p.m.title}
+                        </Text>
+                      </PressableScale>
+                    );
+                  })}
+                </View>
+              )}
+              {nearby[sel.m.id] ? (
+                <NearbyLeague data={nearby[sel.m.id]!} onOpenPlayer={openTile} onUpgrade={props.onUpgrade} />
+              ) : (
+                <PlayerStrip players={suggest[sel.m.id]} onOpen={props.onOpenPlayer} empty={t("rh.noFit")} />
+              )}
+            </View>
+          )}
           {todoRest.length > 0 && (
             <View style={{ marginTop: 16 }}>
               <TodoList items={todoRest} />
@@ -326,6 +346,12 @@ const styles = StyleSheet.create({
   dot: { width: 7, height: 7, borderRadius: 4, backgroundColor: COLORS.primary },
   dotPending: { backgroundColor: COLORS.warning },
   meta: { fontSize: 13, color: COLORS.muted },
+  playersBlock: { marginTop: 4 },
+  selRow: { flexDirection: "row", flexWrap: "wrap", gap: 8, marginBottom: 10 },
+  selChip: { height: 36, paddingHorizontal: 14, borderRadius: 18, borderWidth: 1, borderColor: COLORS.border, backgroundColor: COLORS.white, justifyContent: "center", maxWidth: 220 },
+  selChipOn: { backgroundColor: COLORS.ink, borderColor: COLORS.ink },
+  selText: { fontSize: 14, fontWeight: "600", color: COLORS.ink },
+  selTextOn: { color: COLORS.white },
   freshBox: { flexDirection: "row", alignItems: "center", gap: 10, marginTop: 12, padding: 10, borderRadius: RADIUS.sm, backgroundColor: COLORS.primarySoft },
   faces: { flexDirection: "row" },
   face: { borderRadius: 21, borderWidth: 2, borderColor: COLORS.primarySoft },

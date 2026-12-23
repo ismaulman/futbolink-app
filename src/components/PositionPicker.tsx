@@ -1,4 +1,4 @@
-// Elegir la posición en el perfil: una cancha de verdad (vertical, con sus líneas y franjas),
+// Elegir la posición en el perfil: una cancha simple y plana (gris claro con líneas finas, sin césped),
 // botones grandes para tocar con el dedo y arriba, bien claro, qué elegiste: 1 principal y
 // 2 secundaria (opcional). Las posiciones y su lugar en la cancha son las mismas que la web.
 import { Ionicons } from "@expo/vector-icons";
@@ -8,12 +8,15 @@ import Animated, { FadeIn } from "react-native-reanimated";
 import Svg, { Circle, Line, Path, Rect } from "react-native-svg";
 import { useTranslation } from "react-i18next";
 import { tc } from "../i18n";
-import { COLORS, RADIUS, SHADOW } from "../theme";
+import { COLORS, RADIUS, } from "../theme";
 import PressableScale from "../ui/PressableScale";
 import { haptic } from "../ui/feedback";
 import Text from "./AppText";
 
-const BLUE = "#2563eb"; // secundaria (igual que la web)
+// Solo los colores de la plataforma: la principal en verde lleno, la secundaria con borde verde.
+const BLUE = COLORS.primaryDark;
+const PITCH_BG = "#F4F6F5";
+const PITCH_LINE = "#D5DCD8";
 type Zone = "gk" | "defense" | "midfield" | "attack";
 // x = lado (0 izquierda, 100 derecha), y = profundidad (0 ataque, 100 arco propio). Coordenadas de la web.
 const SPOTS: { name: string; abbr: string; zone: Zone; x: number; y: number }[] = [
@@ -50,7 +53,7 @@ type Props = {
 function PitchLines() {
   const W = 100;
   const H = 128;
-  const line = { stroke: "rgba(255,255,255,0.85)", strokeWidth: 0.6, fill: "none" } as const;
+  const line = { stroke: PITCH_LINE, strokeWidth: 0.5, fill: "none" } as const;
   const box = (top: boolean) => {
     const y = top ? 2 : H - 2;
     const s = top ? 1 : -1;
@@ -59,19 +62,17 @@ function PitchLines() {
         <Rect x={W / 2 - 24} y={top ? y : y - 17} width={48} height={17} {...line} />
         <Rect x={W / 2 - 11} y={top ? y : y - 6} width={22} height={6} {...line} />
         <Path d={`M ${W / 2 - 8} ${y + s * 17} A 9 9 0 0 ${top ? 0 : 1} ${W / 2 + 8} ${y + s * 17}`} {...line} />
-        <Circle cx={W / 2} cy={y + s * 12} r={0.7} fill="rgba(255,255,255,0.85)" />
+        <Circle cx={W / 2} cy={y + s * 12} r={0.7} fill={PITCH_LINE} />
       </>
     );
   };
   return (
     <Svg viewBox={`0 0 ${W} ${H}`} style={StyleSheet.absoluteFill} preserveAspectRatio="none">
-      {Array.from({ length: 8 }, (_, i) => (
-        <Rect key={i} x={0} y={(i * H) / 8} width={W} height={H / 8} fill={i % 2 ? "#2f7a24" : "#358a29"} />
-      ))}
+      <Rect x={0} y={0} width={W} height={H} fill={PITCH_BG} />
       <Rect x={2} y={2} width={W - 4} height={H - 4} rx={1.5} {...line} />
       <Line x1={2} y1={H / 2} x2={W - 2} y2={H / 2} {...line} />
       <Circle cx={W / 2} cy={H / 2} r={11} {...line} />
-      <Circle cx={W / 2} cy={H / 2} r={0.8} fill="rgba(255,255,255,0.85)" />
+      <Circle cx={W / 2} cy={H / 2} r={0.8} fill={PITCH_LINE} />
       {box(true)}
       {box(false)}
     </Svg>
@@ -114,7 +115,7 @@ export default function PositionPicker({ primary, secondary, onPrimary, onSecond
       <PressableScale
         key={which}
         onPress={() => setMode(which)}
-        style={[styles.slot, on && { borderColor: color, backgroundColor: which === "primary" ? COLORS.primarySoft : "#eff6ff" }]}
+        style={[styles.slot, on && { borderColor: COLORS.primary, backgroundColor: COLORS.primarySoft }]}
         accessibilityLabel={t(which === "primary" ? "field.primary" : "field.secondary")}
       >
         <View style={[styles.slotNum, which === "primary" ? { backgroundColor: color } : { borderColor: color, borderWidth: 2, backgroundColor: COLORS.white }]}>
@@ -210,14 +211,14 @@ export default function PositionPicker({ primary, secondary, onPrimary, onSecond
 
 const styles = StyleSheet.create({
   flex: { flex: 1, minWidth: 0 },
-  slots: { flexDirection: "row", gap: 10 },
+  slots: { gap: 8 },
   slot: {
     flex: 1,
     flexDirection: "row",
     alignItems: "center",
     gap: 10,
     padding: 12,
-    minHeight: 72,
+    minHeight: 60,
     borderRadius: RADIUS.md,
     borderWidth: 2,
     borderColor: COLORS.border,
@@ -229,17 +230,17 @@ const styles = StyleSheet.create({
   slotValue: { fontSize: 15, fontWeight: "700", color: COLORS.ink, marginTop: 2, lineHeight: 19 },
   slotEmpty: { fontWeight: "500", color: COLORS.subtle },
   hint: { fontSize: 15, color: COLORS.muted, textAlign: "center", marginVertical: 14 },
-  pitch: { alignSelf: "center", borderRadius: RADIUS.md, overflow: "hidden", ...SHADOW.card },
+  pitch: { alignSelf: "center", borderRadius: RADIUS.md, overflow: "hidden", borderWidth: 1, borderColor: COLORS.border },
   dot: {
     position: "absolute",
     alignItems: "center",
     justifyContent: "center",
-    backgroundColor: "rgba(255,255,255,0.92)",
-    borderWidth: 2,
-    borderColor: "rgba(255,255,255,0.95)",
+    backgroundColor: COLORS.white,
+    borderWidth: 1.5,
+    borderColor: COLORS.border,
   },
-  dotP: { backgroundColor: COLORS.primary, borderColor: COLORS.white, transform: [{ scale: 1.12 }] },
-  dotS: { backgroundColor: COLORS.white, borderColor: BLUE, borderWidth: 3, transform: [{ scale: 1.06 }] },
+  dotP: { backgroundColor: COLORS.primary, borderColor: COLORS.primary },
+  dotS: { backgroundColor: COLORS.primarySoft, borderColor: COLORS.primary, borderWidth: 2.5 },
   dotText: { fontSize: 14, fontWeight: "800", color: COLORS.ink },
   dotTextP: { color: COLORS.white },
   dotTextS: { color: BLUE },
@@ -271,7 +272,7 @@ const styles = StyleSheet.create({
     marginBottom: 6,
   },
   rowP: { backgroundColor: COLORS.primarySoft },
-  rowS: { backgroundColor: "#eff6ff" },
+  rowS: { backgroundColor: COLORS.primarySoft },
   rowAbbr: { width: 38, fontSize: 14, fontWeight: "800", color: COLORS.muted },
   rowText: { flex: 1, fontSize: 16, color: COLORS.ink },
 });

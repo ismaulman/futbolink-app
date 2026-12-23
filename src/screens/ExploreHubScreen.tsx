@@ -10,7 +10,9 @@ import * as api from "../api";
 import { MiniMove } from "../components/SigningBits";
 import { tc } from "../i18n";
 import { CLUBS, Club, LEAGUES, League, leagueById } from "../orgs";
-import { MOCK_PLAYERS, Player } from "../data";
+import { MOCK_PLAYERS, Offer, Player } from "../data";
+import ForYouLeague from "../components/ForYouLeague";
+import { leagueFrom } from "../liveData";
 import { COLORS, FONT, RADIUS } from "../theme";
 import PressableScale from "../ui/PressableScale";
 
@@ -23,6 +25,9 @@ type Props = {
   onOpenSection: (s: ExploreSection) => void;
   onOpenLeague: (l: League) => void;
   onOpenClub: (c: Club) => void;
+  onOpenOffer?: (o: Offer) => void;
+  myLeague?: { id?: string; name: string; logo?: string | null } | null;
+  onAddClub?: () => void;
 };
 
 const TILES: { key: ExploreSection; icon: keyof typeof Ionicons.glyphMap }[] = [
@@ -46,7 +51,7 @@ const norm = (s: string) =>
 
 // Explorar: todo lo que no es una oferta, ordenado en un solo lugar (ligas, clubes,
 // fichajes, países, pruebas y noticias), con buscador arriba.
-export default function ExploreHubScreen({ live, onOpenUser, onOpenPlayer, onOpenSection, onOpenLeague, onOpenClub }: Props) {
+export default function ExploreHubScreen({ live, onOpenUser, onOpenPlayer, onOpenSection, onOpenLeague, onOpenClub, onOpenOffer, myLeague, onAddClub }: Props) {
   const { t } = useTranslation();
   const [q, setQ] = useState("");
   // Top 10 de jugadores más vistos de los últimos 7 días (en demo, jugadores de ejemplo).
@@ -144,7 +149,18 @@ export default function ExploreHubScreen({ live, onOpenUser, onOpenPlayer, onOpe
         </View>
       ) : (
         <>
-          <View style={styles.grid}>
+          {/* Lo suyo primero: su liga, la de arriba y la de abajo, búsquedas y fichajes de su liga */}
+          {!!onOpenOffer && (
+            <ForYouLeague
+              live={!!live}
+              league={myLeague ?? null}
+              onOpenLeague={(l) => onOpenLeague(leagueFrom({ id: l.id, name: l.name }))}
+              onOpenOffer={onOpenOffer}
+              onOpenSignings={() => onOpenSection("signings")}
+              onAddClub={onAddClub}
+            />
+          )}
+          <View style={[styles.grid, { marginTop: 22 }]}>
             {TILES.map((tile) => (
               <PressableScale key={tile.key} onPress={() => onOpenSection(tile.key)} scaleTo={0.95} style={styles.tile}>
                 <View style={styles.tileIcon}>

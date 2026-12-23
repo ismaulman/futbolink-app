@@ -10,7 +10,7 @@ import Avatar from "../components/Avatar";
 import Text from "../components/AppText";
 import CareerEditor from "../components/CareerEditor";
 import PositionPicker from "../components/PositionPicker";
-import { FootPicker, LanguagePicker, NumberStepper } from "../components/ProfilePickers";
+import { FootPicker, LanguagePicker, NumberStepper , GenderPicker } from "../components/ProfilePickers";
 import ProgressRing from "../components/ProgressRing";
 import ScreenHeader from "../components/ScreenHeader";
 import VideoList from "../components/VideoList";
@@ -409,7 +409,7 @@ export default function EditProfileScreen({ name, role, profile, onSave, onBack,
           />
           {age !== null && <Text style={styles.ageText}>{t("wiz.age", { n: age })}</Text>}
           <Text style={styles.label}>{t("wiz.gender")}</Text>
-          <Chips size="lg" options={GENDERS.map((g) => ({ value: g, label: tc(g) }))} value={draft.gender} onChange={(v) => update({ gender: v })} />
+          <GenderPicker options={GENDERS} value={draft.gender} onChange={(v) => update({ gender: v })} />
         </>
       );
       break;

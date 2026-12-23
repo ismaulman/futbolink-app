@@ -201,43 +201,9 @@ export default function SettingsScreen({
         )}
         {real && showTalentAlerts && <TalentAlertsList />}
 
-        {(analyticsOn() || real) && <Text style={styles.section}>{t("settings.privacy")}</Text>}
+        {/* Privacidad: solo "Aparecer en Google". Nada técnico. */}
+        {real && <Text style={styles.section}>{t("settings.privacy")}</Text>}
         {real && <SearchVisibilityRow userId={userId!} />}
-        {analyticsOn() && (
-          <>
-            <ToggleRow
-              title={t("settings.usageData")}
-              description={t("settings.usageDataDesc")}
-              value={usageOn}
-              onChange={(v) => {
-                setAnalyticsAllowed(v);
-                setUsageOn(v);
-              }}
-            />
-          </>
-        )}
-
-        <Text style={styles.section}>{t("settings.feel")}</Text>
-        <ToggleRow
-          title={t("settings.sounds")}
-          description={t("settings.soundsDesc")}
-          value={sounds}
-          onChange={(v) => {
-            setSoundsEnabled(v);
-            setSounds(v);
-            if (v) feedback.success();
-          }}
-        />
-        <ToggleRow
-          title={t("settings.haptics")}
-          description={t("settings.hapticsDesc")}
-          value={haptics}
-          onChange={(v) => {
-            setHapticsEnabled(v);
-            setHaptics(v);
-            if (v) haptic.success();
-          }}
-        />
 
         <Text style={styles.section}>{t("settings.account")}</Text>
         <View style={[styles.accountEmail, styles.emailLine]}>
@@ -273,7 +239,7 @@ export default function SettingsScreen({
             }}
           />
         )}
-        <LinkRow icon="ribbon-outline" label={t("plan.title")} onPress={onOpenPlan} />
+        {!real && <LinkRow icon="ribbon-outline" label={t("plan.title")} onPress={onOpenPlan} />}
         <LinkRow
           icon="shield-checkmark-outline"
           label={t("verify.title")}
@@ -285,7 +251,6 @@ export default function SettingsScreen({
         <BlockedRow />
         <LinkRow icon="document-text-outline" label={t("settings.terms")} onPress={() => openLegal("terminos-y-condiciones")} />
         <LinkRow icon="lock-closed-outline" label={t("settings.privacyPolicy")} onPress={() => openLegal("terminos-y-condiciones")} />
-        <LinkRow icon="information-circle-outline" label={t("settings.cookies")} onPress={() => openLegal("politica-de-cookies")} />
 
         <Pressable
           onPress={onLogout}

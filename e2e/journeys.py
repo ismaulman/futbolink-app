@@ -181,7 +181,7 @@ async def club(pw, run):
         async def find_players(pg):
             await s.tab("buscar")
             await pg.wait_for_timeout(500)
-        await s.step("Buscar: jugadores desde la barra de abajo", find_players, must_see="Top 10 de la semana")
+        await s.step("Buscar: jugadores desde la barra de abajo", find_players, must_see="Buscar jugadores")
 
         async def reports(pg):
             await s.open("reports")
@@ -231,7 +231,7 @@ async def recorrido(pw, run):
                 await s.tab("inicio")
                 await pg.wait_for_timeout(700)
             if staff:
-                await s.step("staff: Mis puestos con postulantes y jugadores que encajan", home, must_see=["Puestos a cubrir", "Jugadores de tu liga y alrededores", "Ver postulantes", "Mis puestos"])
+                await s.step("staff: Mis puestos con postulantes y jugadores que encajan", home, must_see=["Tus búsquedas", "Jugadores de tu liga y alrededores", "Ver postulantes", "Mis búsquedas"])
             else:
                 await s.step("agencia: Mis jugadores con búsquedas que les sirven", home, must_see=["Tus jugadores", "Búsquedas para tus jugadores", "Le sirve a Lucas", "Oportunidades"])
 
@@ -289,7 +289,7 @@ async def recorrido(pw, run):
             async def finish(pg):
                 await s.click("Finalizar")
                 await pg.wait_for_timeout(600)
-            await s.step(f"{role}: cierra el recorrido", finish, must_see="Mis puestos" if staff else "Mis jugadores")
+            await s.step(f"{role}: cierra el recorrido", finish, must_see="Mis búsquedas" if staff else "Mis jugadores")
 
 
 async def perfil_jugador(pw, run):
@@ -387,26 +387,26 @@ async def representacion(pw, run):
 
 
 async def buscador(pw, run):
-    """Quien recluta: buscador vivo (Top 10, ligas con logo, filtros rápidos, tarjetas simples)"""
+    """Quien recluta: buscador simple (filtros en renglones grandes, se aplican solos)"""
     async with Session(pw, run, "Buscador", "club") as s:
         pg = s.page
 
         async def abrir(pg):
             await s.tab("buscar")
             await pg.wait_for_timeout(700)
-        await s.step("Top 10 y jugadores por liga", abrir, must_see=["Top 10 de la semana", "Jugadores por liga", "Serie D", "Disponibles", "Sin agente"])
+        await s.step("filtros a la vista, sin deslizar", abrir, must_see=["Buscar jugadores", "Filtros", "Posición", "Edad", "País donde juega", "Disponibles", "Sin agente"])
 
-        async def liga(pg):
-            await pg.get_by_label("Serie D", exact=True).first.click()
-            await pg.wait_for_timeout(600)
-        await s.step("tocar una liga filtra sus jugadores", liga, must_see=["Serie D", "Posición", "Edad"])
-
-        async def edad(pg):
-            await s.click("Edad")
-            await pg.wait_for_timeout(300)
-            await s.click("Sub-21")
+        async def posicion(pg):
+            await pg.get_by_label("Posición", exact=True).first.click()
             await pg.wait_for_timeout(500)
-        await s.step("filtro rápido de edad", edad, must_see="Sub-21")
+            await s.click("Delantero Centro", last=True)
+            await pg.wait_for_timeout(500)
+        await s.step("elegir posición busca sola", posicion, must_see=["Delantero Centro", "Borrar filtros", "Lucas Fernández"])
+
+        async def staff(pg):
+            await s.click("Staff técnico")
+            await pg.wait_for_timeout(400)
+        await s.step("staff técnico pide el puesto", staff, must_see=["Puesto", "Elegí arriba el puesto que buscás"])
 
 
 async def seguimiento(pw, run):
@@ -417,7 +417,7 @@ async def seguimiento(pw, run):
         async def inicio(pg):
             await s.tab("inicio")
             await pg.wait_for_timeout(700)
-        await s.step("inicio: la búsqueda con los postulantes nuevos", inicio, must_see=["Puestos a cubrir", "Revisar", "2 postulantes nuevos"])
+        await s.step("inicio: la búsqueda con los postulantes nuevos", inicio, must_see=["Tus búsquedas", "Revisar", "2 postulantes nuevos"])
 
         async def propuestas(pg):
             await pg.get_by_text("Tus propuestas", exact=True).first.scroll_into_view_if_needed()
