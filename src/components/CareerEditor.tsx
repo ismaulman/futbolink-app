@@ -1,7 +1,7 @@
 import { Ionicons } from "@expo/vector-icons";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { ActivityIndicator, FlatList, KeyboardAvoidingView, Modal, Platform, Pressable, ScrollView, StyleSheet, Switch, TextInput, View } from "react-native";
-import Animated, { FadeIn, FadeInDown, FadeInRight, FadeOutLeft, useAnimatedStyle, withTiming } from "react-native-reanimated";
+import Animated, { FadeIn, FadeInRight, FadeOutLeft, useAnimatedStyle, withTiming } from "react-native-reanimated";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { useTranslation } from "react-i18next";
 import * as api from "../api";
@@ -297,7 +297,7 @@ export default function CareerEditor({ value, onChange, staff, includeAgency }: 
       {value.length > 0 && (
         <View style={styles.list}>
           {sortCareer(value).map((c, i, arr) => (
-            <Animated.View key={c.id} entering={FadeInDown.delay(30 * i).duration(250)}>
+            <Animated.View key={c.id} entering={FadeIn.duration(180)}>
               <PressableScale onPress={() => open(c)} scaleTo={0.99} style={[styles.item, i < arr.length - 1 && styles.divider]}>
                 <Crest name={c.club} logo={c.logo} size={44} />
                 <View style={styles.flex}>
@@ -518,7 +518,7 @@ function ClubStep({
         {rows?.map((o, i) => {
           const on = (o.id && o.id === value.clubPageId) || (!o.id && o.name === value.club);
           return (
-            <Animated.View key={o.id || o.name} entering={FadeIn.delay(Math.min(i, 10) * 15)}>
+            <Animated.View key={o.id || o.name} entering={FadeIn.duration(180)}>
               <Pressable
                 onPress={() => onPick({ club: o.name, logo: o.logoUrl, clubPageId: o.id || undefined, clubPageSlug: o.slug || undefined })}
                 style={({ pressed }) => [styles.listRow, on && styles.listRowOn, pressed && styles.pressed]}
@@ -595,7 +595,7 @@ function LeagueStep({ country, value, onPick }: { country: string; value: Draft;
         {list.map((l, i) => {
           const on = (l.id && l.id === value.ligaPageId) || (!l.id && l.name === value.league);
           return (
-            <Animated.View key={l.id || l.name} entering={FadeIn.delay(Math.min(i, 10) * 15)}>
+            <Animated.View key={l.id || l.name} entering={FadeIn.duration(180)}>
               <Pressable
                 onPress={() =>
                   onPick({

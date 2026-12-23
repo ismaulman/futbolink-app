@@ -1,7 +1,7 @@
 import { Ionicons } from "@expo/vector-icons";
 import { ComponentProps, useState } from "react";
 import { Linking, Modal, Pressable, ScrollView, Share, StyleSheet, View } from "react-native";
-import Animated, { FadeIn, FadeInDown } from "react-native-reanimated";
+import Animated, { FadeIn } from "react-native-reanimated";
 import { GUIDE_IDS, GUIDE_LANGS, GUIDE_UI, GUIDES as ARTICLES, GuideId, GuideLang, guideUrl } from "../content/guides";
 import { useTranslation } from "react-i18next";
 import Text from "../components/AppText";
@@ -69,7 +69,7 @@ export default function GuidesScreen({ onBack }: Props) {
         {GUIDE_IDS.map((id, i) => {
           const g = ARTICLES[id][glang];
           return (
-            <Animated.View key={id} entering={FadeInDown.delay(i * 40).duration(240)}>
+            <Animated.View key={id} entering={FadeIn.duration(180)}>
               <Pressable onPress={() => setReading(id)} style={({ pressed }) => [styles.article, pressed && styles.dim]}>
                 <View style={styles.articleIcon}>
                   <Ionicons name={ARTICLE_ICON[id]} size={22} color={COLORS.primaryDark} />

@@ -14,7 +14,7 @@ import {
   TextInput,
   View,
 } from "react-native";
-import Animated, { FadeIn, FadeInDown, FadeInUp, FadeOutLeft, FadeOutRight, LinearTransition } from "react-native-reanimated";
+import Animated, { FadeIn, FadeOutLeft, FadeOutRight, LinearTransition } from "react-native-reanimated";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { useTranslation } from "react-i18next";
 import * as api from "../api";
@@ -36,7 +36,7 @@ const hoursSince = (iso?: string | null) => (iso ? Math.max(0, Math.round((Date.
 function Notice({ text }: { text: string }) {
   if (!text) return null;
   return (
-    <Animated.View entering={FadeInDown} style={styles.notice}>
+    <Animated.View entering={FadeIn.duration(180)} style={styles.notice}>
       <Ionicons name="checkmark-circle" size={18} color="#166534" />
       <Text style={styles.noticeText}>{text}</Text>
     </Animated.View>
@@ -155,7 +155,7 @@ export function AdminSupport({ onOpenUser, onBack, onWizardChange }: { onOpenUse
               const sc = STATUS_COLOR[c.status] ?? STATUS_COLOR.AI;
               const h = c.status === "ESCALATED" ? hoursSince(c.escalatedAt || c.updatedAt) : 0;
               return (
-                <Animated.View key={c.id} entering={FadeInDown.delay(Math.min(i, 8) * 35)}>
+                <Animated.View key={c.id} entering={FadeIn.duration(180)}>
                   <PressableScale scaleTo={0.99} onPress={() => (haptic.tap(), setOpenId(c.id))} style={[styles.caseRow, i < rows.length - 1 && styles.divider]}>
                     <Avatar name={c.userName} uri={c.img ?? undefined} size={42} />
                     <View style={styles.flex}>
@@ -276,7 +276,7 @@ function SupportCase({ id, onOpenUser, onBack }: { id: string; onOpenUser: (id: 
               const mine = m.role === "ADMIN";
               const ai = m.role === "AI";
               return (
-                <Animated.View key={m.id} entering={FadeInUp.duration(200)} style={[styles.bubbleWrap, mine ? { alignItems: "flex-end" } : { alignItems: "flex-start" }]}>
+                <Animated.View key={m.id} entering={FadeIn.duration(180)} style={[styles.bubbleWrap, mine ? { alignItems: "flex-end" } : { alignItems: "flex-start" }]}>
                   {(ai || mine) && <Text style={styles.bubbleWho}>{ai ? a("coach") : a("team")}</Text>}
                   <View style={[styles.bubble, mine ? styles.bubbleMine : ai ? styles.bubbleAi : styles.bubbleUser]}>
                     {!!m.imageUrl && <Image source={{ uri: m.imageUrl }} style={styles.bubbleImg} resizeMode="cover" />}
@@ -404,7 +404,7 @@ export function AdminVerifications({ onOpenUser, onBack }: { onOpenUser: (id: st
         {rows?.map((v, n) => (
           <Animated.View
             key={v.id}
-            entering={FadeInDown.delay(Math.min(n, 6) * 50)}
+            entering={FadeIn.duration(180)}
             exiting={exit[v.id] === "no" ? FadeOutLeft : FadeOutRight}
             layout={LinearTransition}
             style={[styles.card, busy === v.id && { opacity: 0.5 }]}
@@ -548,7 +548,7 @@ export function AdminMetrics({ onBack }: { onBack?: () => void }) {
                 <Text style={styles.section}>{a("today2")}</Text>
                 <View style={styles.todayGrid}>
                   {today.map((x, i) => (
-                    <Animated.View key={x.k} entering={FadeInDown.delay(i * 40)} style={styles.todayTile}>
+                    <Animated.View key={x.k} entering={FadeIn.duration(180)} style={styles.todayTile}>
                       <Text style={styles.todayValue}>{x.v}</Text>
                       <Text style={styles.todayLabel} numberOfLines={2}>
                         {a(x.k)}

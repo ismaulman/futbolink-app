@@ -6,7 +6,7 @@ import VerifiedBadge from "../components/VerifiedBadge";
 import Flag from "../components/Flag";
 import { Image, Linking, Modal, Pressable, ScrollView, Share, StyleSheet, View, useWindowDimensions } from "react-native";
 import { shareLinks } from "../deepLinks";
-import Animated, { Easing, FadeIn, FadeInDown, SharedValue, useAnimatedReaction, useAnimatedScrollHandler, useAnimatedStyle, useSharedValue, withDelay, withTiming } from "react-native-reanimated";
+import Animated, { Easing, FadeIn, SharedValue, useAnimatedReaction, useAnimatedScrollHandler, useAnimatedStyle, useSharedValue, withDelay, withTiming } from "react-native-reanimated";
 import { useTranslation } from "react-i18next";
 import Text from "../components/AppText";
 import Avatar from "../components/Avatar";
@@ -200,7 +200,7 @@ function TimelineItem({ item, last, onOpenClub }: { item: PlayerView["items"][nu
 
 function Card({ title, children, action }: { title: string; children: React.ReactNode; action?: React.ReactNode }) {
   return (
-    <Animated.View entering={FadeInDown.duration(260)} style={styles.card}>
+    <Animated.View entering={FadeIn.duration(180)} style={styles.card}>
       <View style={styles.cardHead}>
         <Text style={styles.cardTitle}>{title}</Text>
         {action}
@@ -265,6 +265,7 @@ export default function PlayerProfileScreen({
     </Pressable>
   ) : null;
   const [safety, setSafety] = useState(false);
+  const [folderSheet, setFolderSheet] = useState(false);
   const [personalOpen, setPersonalOpen] = useState(false);
   const hasMedia = (v.videoUrls?.length ?? 0) > 0 || v.photos.length > 0;
   const [tab, setTab] = useState<Tab>("info");
@@ -389,7 +390,15 @@ export default function PlayerProfileScreen({
           ) : (
             <View style={{ flexDirection: "row", alignItems: "center", gap: 14 }}>
               {shareBtn}
-              <Pressable onPress={onToggleSave} hitSlop={10} accessibilityLabel={saved ? t("player.unsave") : t("player.save")}>
+              <Pressable
+                onPress={() => {
+                  // Un solo "guardar": se guarda y, si tenés carpetas, elegís en cuál sumarlo.
+                  if (!saved && canPropose && folders.length > 0) setFolderSheet(true);
+                  onToggleSave();
+                }}
+                hitSlop={10}
+                accessibilityLabel={saved ? t("player.unsave") : t("player.save")}
+              >
                 <BookmarkIcon filled={saved} size={23} />
               </Pressable>
               <Pressable onPress={() => (haptic.tap(), setSafety(true))} hitSlop={10} accessibilityLabel={t("safety.more")}>
@@ -643,25 +652,7 @@ export default function PlayerProfileScreen({
               </Card>
             )}
 
-            {canPropose && (
-              <Card title={t("folders.inProfile")}>
-                {folders.length === 0 ? (
-                  <Text style={styles.empty}>{t("folders.noneYet")}</Text>
-                ) : (
-                  <View style={styles.folderChips}>
-                    {folders.map((folder) => {
-                      const active = folder.playerIds.includes(player.id);
-                      return (
-                        <Pressable key={folder.id} onPress={() => onToggleFolder(folder.id)} style={[styles.folderChip, active && styles.folderChipActive]}>
-                          <Ionicons name={active ? "folder" : "folder-outline"} size={15} color={active ? COLORS.primaryDark : COLORS.muted} />
-                          <Text style={[styles.folderText, active && styles.folderTextActive]}>{folder.name}</Text>
-                        </Pressable>
-                      );
-                    })}
-                  </View>
-                )}
-              </Card>
-            )}
+
           </View>
         )}
 
@@ -803,27 +794,48 @@ export default function PlayerProfileScreen({
       )}
       {canPropose && !onAdminEditCareer && (
         <View style={styles.footer}>
-          {(onToggleCompare || onWriteReport) && (
-            <View style={styles.scoutRow}>
-              {onToggleCompare && (
-                <Pressable onPress={onToggleCompare} style={({ pressed }) => [styles.scoutBtn, inCompare && styles.scoutBtnOn, pressed && styles.pressed]}>
-                  <Ionicons name={inCompare ? "checkmark" : "git-compare-outline"} size={15} color={inCompare ? COLORS.primaryDark : COLORS.ink} />
-                  <Text style={[styles.scoutText, inCompare && styles.scoutTextOn]}>{inCompare ? t("scout.inCompare") : t("scout.compare")}</Text>
-                </Pressable>
-              )}
-              {onWriteReport && (
-                <Pressable onPress={onWriteReport} style={({ pressed }) => [styles.scoutBtn, pressed && styles.pressed]}>
-                  <Ionicons name="create-outline" size={15} color={COLORS.ink} />
-                  <Text style={styles.scoutText}>{t("scout.writeReport")}</Text>
-                </Pressable>
-              )}
-            </View>
-          )}
-          <Pressable onPress={onSendProposal} disabled={proposalSent} style={({ pressed }) => [styles.button, proposalSent && styles.buttonDone, pressed && styles.pressed]}>
+          <View style={styles.footRow}>
+            {onToggleCompare && (
+              <Pressable onPress={onToggleCompare} style={({ pressed }) => [styles.iconBtn, inCompare && styles.scoutBtnOn, pressed && styles.pressed]} accessibilityLabel={inCompare ? t("scout.inCompare") : t("scout.compare")}>
+                <Ionicons name={inCompare ? "checkmark" : "git-compare-outline"} size={20} color={inCompare ? COLORS.primaryDark : COLORS.ink} />
+              </Pressable>
+            )}
+            {onWriteReport && (
+              <Pressable onPress={onWriteReport} style={({ pressed }) => [styles.iconBtn, pressed && styles.pressed]} accessibilityLabel={t("scout.writeReport")}>
+                <Ionicons name="create-outline" size={20} color={COLORS.ink} />
+              </Pressable>
+            )}
+          <Pressable onPress={onSendProposal} disabled={proposalSent} style={({ pressed }) => [styles.button, { flex: 1 }, proposalSent && styles.buttonDone, pressed && styles.pressed]}>
             <Text style={[styles.buttonText, proposalSent && styles.buttonTextDone]}>{proposalSent ? t("player.proposalSent") : t("player.sendProposal")}</Text>
           </Pressable>
+          </View>
         </View>
       )}
+      {/* Guardado: elegir carpeta (opcional) */}
+      <Modal visible={folderSheet} transparent animationType="fade" onRequestClose={() => setFolderSheet(false)}>
+        <Pressable style={styles.fsBackdrop} onPress={() => setFolderSheet(false)} />
+        <View style={styles.fsSheet}>
+          <View style={styles.fsHead}>
+            <Ionicons name="checkmark-circle" size={22} color={COLORS.primary} />
+            <Text style={styles.fsTitle}>{t("pp.savedTitle")}</Text>
+          </View>
+          <Text style={styles.fsSub}>{t("pp.savedFolders")}</Text>
+          <View style={styles.folderChips}>
+            {folders.map((folder) => {
+              const active = folder.playerIds.includes(player.id);
+              return (
+                <Pressable key={folder.id} onPress={() => onToggleFolder(folder.id)} style={[styles.folderChip, active && styles.folderChipActive]}>
+                  <Ionicons name={active ? "folder" : "folder-outline"} size={15} color={active ? COLORS.primaryDark : COLORS.muted} />
+                  <Text style={[styles.folderText, active && styles.folderTextActive]}>{folder.name}</Text>
+                </Pressable>
+              );
+            })}
+          </View>
+          <Pressable onPress={() => setFolderSheet(false)} style={[styles.button, { marginTop: 18 }]}>
+            <Text style={styles.buttonText}>{t("wiz.done")}</Text>
+          </Pressable>
+        </View>
+      </Modal>
       {!isOwn && <SafetySheet open={safety} onClose={() => setSafety(false)} name={v.name} userId={linkId} />}
     </View>
   );
@@ -1029,6 +1041,13 @@ const styles = StyleSheet.create({
   mediaLabel: { fontSize: 13, fontWeight: "700", color: COLORS.muted, marginTop: 6, marginBottom: 8 },
   currentPill: { paddingHorizontal: 8, paddingVertical: 2, borderRadius: RADIUS.pill, backgroundColor: COLORS.primarySoft },
   currentText: { fontSize: 11, fontWeight: "600", color: COLORS.primaryDark },
+  footRow: { flexDirection: "row", alignItems: "center", gap: 8 },
+  iconBtn: { width: 48, height: 48, borderRadius: RADIUS.sm, borderWidth: 1, borderColor: COLORS.border, backgroundColor: COLORS.white, alignItems: "center", justifyContent: "center" },
+  fsBackdrop: { flex: 1, backgroundColor: "rgba(0,0,0,0.35)" },
+  fsSheet: { backgroundColor: COLORS.white, borderTopLeftRadius: 20, borderTopRightRadius: 20, padding: 20, paddingBottom: 34 },
+  fsHead: { flexDirection: "row", alignItems: "center", gap: 8 },
+  fsTitle: { fontSize: 18, fontWeight: "700", color: COLORS.ink },
+  fsSub: { fontSize: 14, color: COLORS.muted, marginTop: 6, marginBottom: 8 },
   folderChips: { flexDirection: "row", flexWrap: "wrap", gap: 8, marginTop: 6 },
   folderChip: { flexDirection: "row", alignItems: "center", gap: 6, paddingHorizontal: 12, paddingVertical: 8, borderRadius: RADIUS.pill, borderWidth: 1, borderColor: COLORS.border, backgroundColor: COLORS.white },
   folderChipActive: { backgroundColor: COLORS.primarySoft, borderColor: COLORS.primaryBorder },

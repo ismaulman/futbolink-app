@@ -1,7 +1,7 @@
 import { Ionicons } from "@expo/vector-icons";
 import { useEffect, useMemo, useState } from "react";
 import { ActivityIndicator, Linking, Modal, Pressable, ScrollView, StyleSheet, TextInput, View } from "react-native";
-import Animated, { FadeIn, FadeInDown, ZoomIn } from "react-native-reanimated";
+import Animated, { FadeIn } from "react-native-reanimated";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { useTranslation } from "react-i18next";
 import * as api from "../api";
@@ -112,7 +112,7 @@ export default function AgencyApplySheet({
 
         {done ? (
           <Animated.View entering={FadeIn} style={styles.success}>
-            <Animated.View entering={ZoomIn.duration(240)} style={styles.successIcon}>
+            <Animated.View entering={FadeIn.duration(180)} style={styles.successIcon}>
               <Ionicons name="checkmark" size={36} color={COLORS.white} />
             </Animated.View>
             <Text style={styles.kicker}>{ao("successKicker")}</Text>
@@ -179,7 +179,7 @@ export default function AgencyApplySheet({
                   {list.map((p, i) => {
                     const on = sel.includes(p.id);
                     return (
-                      <Animated.View key={p.id} entering={FadeInDown.delay(Math.min(i, 8) * 30).duration(220)}>
+                      <Animated.View key={p.id} entering={FadeIn.duration(180)}>
                         <Pressable onPress={() => toggle(p.id)} style={[styles.row, on && styles.rowOn]}>
                           <Avatar name={p.name} uri={p.photo ?? undefined} size={44} />
                           <View style={{ flex: 1, minWidth: 0 }}>

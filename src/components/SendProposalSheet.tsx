@@ -1,7 +1,7 @@
 import { Ionicons } from "@expo/vector-icons";
 import { ComponentProps, ReactNode, useEffect, useState } from "react";
 import { ActivityIndicator, KeyboardAvoidingView, Linking, Modal, Platform, Pressable, ScrollView, StyleSheet, TextInput, View } from "react-native";
-import Animated, { FadeIn, FadeInLeft, FadeInRight, LinearTransition, ZoomIn } from "react-native-reanimated";
+import Animated, { FadeIn, FadeInLeft, FadeInRight, LinearTransition } from "react-native-reanimated";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { useTranslation } from "react-i18next";
 import * as api from "../api";
@@ -150,7 +150,7 @@ export default function SendProposalSheet({ visible, recipient, myClub, onClose,
   let body: ReactNode = null;
   if (sent)
     body = (
-      <Animated.View entering={ZoomIn.duration(320)} style={styles.done}>
+      <Animated.View entering={FadeIn.duration(180)} style={styles.done}>
         <View style={styles.doneIcon}>
           <Ionicons name="paper-plane" size={30} color={COLORS.white} />
         </View>

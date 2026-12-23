@@ -2,7 +2,7 @@ import { Ionicons } from "@expo/vector-icons";
 import { LinearGradient } from "expo-linear-gradient";
 import VerifiedBadge from "../components/VerifiedBadge";
 import { ScrollView, StyleSheet, View } from "react-native";
-import Animated, { FadeInDown } from "react-native-reanimated";
+import Animated, { FadeIn } from "react-native-reanimated";
 import PressableScale from "../ui/PressableScale";
 import { useTranslation } from "react-i18next";
 import Text from "../components/AppText";
@@ -88,7 +88,7 @@ export default function HomeScreen(props: Props) {
       </View>
       <Text style={styles.subtitle}>{t(isAgency ? "home.subtitleAgency" : isRecruiter ? "home.subtitleRecruit" : "home.subtitleSeeker")}</Text>
 
-      <Animated.View entering={FadeInDown.delay(80).duration(450)}>
+      <Animated.View entering={FadeIn.duration(180)}>
       <LinearGradient colors={[COLORS.primary, COLORS.brand]} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={styles.stats}>
         {isRecruiter ? (
           <>
@@ -111,7 +111,7 @@ export default function HomeScreen(props: Props) {
       </Animated.View>
 
       {props.onSearchPlayers && (
-        <Animated.View entering={FadeInDown.delay(120).duration(450)}>
+        <Animated.View entering={FadeIn.duration(180)}>
           <PressableScale onPress={props.onSearchPlayers} style={styles.searchCard}>
             <View style={styles.searchIcon}>
               <Ionicons name="search" size={20} color={COLORS.white} />
@@ -128,7 +128,7 @@ export default function HomeScreen(props: Props) {
       )}
 
       {!!props.gettingStarted && props.gettingStarted.items.some((it) => !it.done) && (
-        <Animated.View entering={FadeInDown.delay(140).duration(450)} style={styles.gs}>
+        <Animated.View entering={FadeIn.duration(180)} style={styles.gs}>
           <Text style={styles.gsTitle}>{t("gs.title")}</Text>
           <Text style={styles.gsSub}>
             {t("gs.sub", { done: props.gettingStarted.items.filter((it) => it.done).length, total: props.gettingStarted.items.length })}
@@ -156,7 +156,7 @@ export default function HomeScreen(props: Props) {
       )}
 
       {percent < 100 && !props.gettingStarted && (
-        <Animated.View entering={FadeInDown.delay(160).duration(450)}>
+        <Animated.View entering={FadeIn.duration(180)}>
           <PressableScale onPress={props.onEditProfile} style={[styles.card, styles.progressCard]}>
             <ProgressRing percent={percent} size={64} stroke={7} />
             <View style={styles.teaserBody}>
@@ -231,7 +231,7 @@ export default function HomeScreen(props: Props) {
             <Text style={styles.empty}>{t("home.noApplications")}</Text>
           ) : (
             applied.slice(0, 3).map((offer, i) => (
-              <Animated.View key={offer.id} entering={FadeInDown.delay(i * 50).duration(220)}>
+              <Animated.View key={offer.id} entering={FadeIn.duration(180)}>
                 <PressableScale onPress={() => props.onOpenOffer(offer)} scaleTo={0.98} style={styles.appCard}>
                   <OfferLogo offer={offer} size={56} />
                   <View style={styles.rowBody}>

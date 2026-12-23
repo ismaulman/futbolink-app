@@ -1,7 +1,7 @@
 import { Ionicons } from "@expo/vector-icons";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { ActivityIndicator, Alert, Modal, Pressable, RefreshControl, ScrollView, StyleSheet, TextInput, View } from "react-native";
-import Animated, { FadeIn, FadeInDown, LinearTransition } from "react-native-reanimated";
+import Animated, { FadeIn, LinearTransition } from "react-native-reanimated";
 import { useTranslation } from "react-i18next";
 import * as api from "../api";
 import Text from "../components/AppText";
@@ -234,7 +234,7 @@ export default function AgencyPortfolioScreen({ myId, offers, initialTab = "play
               shown.map((p, i) => (
                 <Animated.View
                   key={p.id}
-                  entering={FadeInDown.delay(Math.min(i, 8) * 40).duration(260)}
+                  entering={FadeIn.duration(180)}
                   layout={LinearTransition}
                   style={[styles.card, busy === p.id && { opacity: 0.4 }]}
                 >
@@ -309,7 +309,7 @@ export default function AgencyPortfolioScreen({ myId, offers, initialTab = "play
               (repTab === "received" ? received : sent).map((r, i) => (
                 <Animated.View
                   key={r.id}
-                  entering={FadeInDown.delay(Math.min(i, 8) * 40).duration(260)}
+                  entering={FadeIn.duration(180)}
                   layout={LinearTransition}
                   style={[styles.card, busy === r.id && { opacity: 0.5 }]}
                 >

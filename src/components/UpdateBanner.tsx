@@ -2,7 +2,7 @@ import { Ionicons } from "@expo/vector-icons";
 import * as Updates from "expo-updates";
 import { useEffect, useState } from "react";
 import { AppState, Pressable, StyleSheet, View } from "react-native";
-import Animated, { FadeInDown, FadeOutDown } from "react-native-reanimated";
+import Animated, { FadeIn, FadeOutDown } from "react-native-reanimated";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { useTranslation } from "react-i18next";
 import { COLORS } from "../theme";
@@ -35,7 +35,7 @@ function Inner() {
   if (!isUpdatePending || hidden) return null;
   return (
     <View pointerEvents="box-none" style={[styles.wrap, { bottom: insets.bottom + 76 }]}>
-      <Animated.View entering={FadeInDown.duration(260)} exiting={FadeOutDown} style={styles.pill}>
+      <Animated.View entering={FadeIn.duration(180)} exiting={FadeOutDown} style={styles.pill}>
         <Ionicons name="sparkles" size={18} color={COLORS.white} />
         <Text style={styles.title}>{t("upd.ready")}</Text>
         <Pressable onPress={() => setHidden(true)} hitSlop={8}>

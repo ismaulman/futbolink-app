@@ -4,7 +4,7 @@
 import { Ionicons } from "@expo/vector-icons";
 import { useEffect, useMemo, useState } from "react";
 import { ScrollView, StyleSheet, View } from "react-native";
-import Animated, { FadeInDown } from "react-native-reanimated";
+import Animated, { FadeIn } from "react-native-reanimated";
 import { useTranslation } from "react-i18next";
 import Avatar from "../components/Avatar";
 import Text from "../components/AppText";
@@ -124,7 +124,7 @@ export default function OpportunitiesScreen({ roster, offers, initialPlayer, myI
           <Text style={styles.emptyText}>{sel ? t("opp.noneForPlayer", { name: selName }) : t("opp.none")}</Text>
         </View>
       ) : (
-        <Animated.View entering={FadeInDown.duration(380)} style={[rs.card, styles.list]}>
+        <Animated.View entering={FadeIn.duration(180)} style={[rs.card, styles.list]}>
           {list.map((x, i) => (
             <OfferFitRow key={x.o.id} offer={x.o} fits={x.fits} first={i === 0} onPress={() => onOpenOffer(x.o)} />
           ))}

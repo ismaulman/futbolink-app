@@ -4,7 +4,7 @@
 import { Ionicons } from "@expo/vector-icons";
 import { useState } from "react";
 import { Pressable, StyleSheet, useWindowDimensions, View } from "react-native";
-import Animated, { FadeIn, FadeInDown, ZoomIn } from "react-native-reanimated";
+import Animated, { FadeIn } from "react-native-reanimated";
 import Svg, { Circle, Line, Path, Rect } from "react-native-svg";
 import { useTranslation } from "react-i18next";
 import { tc } from "../i18n";
@@ -166,7 +166,7 @@ export default function PositionPicker({ primary, secondary, onPrimary, onSecond
             >
               <Text style={[styles.dotText, isP && styles.dotTextP, isS && styles.dotTextS]}>{s.abbr}</Text>
               {(isP || isS) && (
-                <Animated.View entering={ZoomIn.duration(220)} style={[styles.badge, { backgroundColor: isP ? COLORS.primaryDark : BLUE }]}>
+                <Animated.View entering={FadeIn.duration(180)} style={[styles.badge, { backgroundColor: isP ? COLORS.primaryDark : BLUE }]}>
                   <Text style={styles.badgeText}>{isP ? 1 : 2}</Text>
                 </Animated.View>
               )}
@@ -181,7 +181,7 @@ export default function PositionPicker({ primary, secondary, onPrimary, onSecond
       </PressableScale>
 
       {list && (
-        <Animated.View entering={FadeInDown.duration(260)}>
+        <Animated.View entering={FadeIn.duration(180)}>
           {ZONES.map((z) => (
             <View key={z.zone} style={styles.group}>
               <Text style={styles.groupTitle}>{t(z.key)}</Text>

@@ -2,7 +2,7 @@ import { Ionicons } from "@expo/vector-icons";
 import * as ImagePicker from "expo-image-picker";
 import { ReactNode, useEffect, useState } from "react";
 import { ActivityIndicator, Image, KeyboardAvoidingView, Platform, Pressable, ScrollView, StyleSheet, TextInput, View } from "react-native";
-import Animated, { FadeIn, FadeInDown, FadeInLeft, FadeInRight, LinearTransition, ZoomIn } from "react-native-reanimated";
+import Animated, { FadeIn, FadeInLeft, FadeInRight, LinearTransition } from "react-native-reanimated";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { useTranslation } from "react-i18next";
 import * as api from "../api";
@@ -224,7 +224,7 @@ export default function PortfolioPlayerWizard({ agencyId, agencyEmail, player, o
             <View style={styles.shotScan} />
           </Animated.View>
         ) : (
-          <Animated.View entering={ZoomIn.duration(240)} style={[styles.doneIcon, { backgroundColor: COLORS.primarySoft }]}>
+          <Animated.View entering={FadeIn.duration(180)} style={[styles.doneIcon, { backgroundColor: COLORS.primarySoft }]}>
             <Ionicons name="sparkles" size={38} color={COLORS.primaryDark} />
           </Animated.View>
         )}
@@ -238,13 +238,13 @@ export default function PortfolioPlayerWizard({ agencyId, agencyEmail, player, o
   if (done) {
     return (
       <View style={[styles.screen, styles.doneWrap]}>
-        <Animated.View entering={ZoomIn.duration(240)} style={styles.doneIcon}>
+        <Animated.View entering={FadeIn.duration(180)} style={styles.doneIcon}>
           <Ionicons name="checkmark" size={42} color={COLORS.white} />
         </Animated.View>
-        <Animated.Text entering={FadeInDown.delay(150)} style={styles.doneTitle}>
+        <Animated.Text entering={FadeIn.duration(180)} style={styles.doneTitle}>
           {`${f.name} ${f.lastname}`.trim()}
         </Animated.Text>
-        <Animated.View entering={FadeInDown.delay(250)}>
+        <Animated.View entering={FadeIn.duration(180)}>
           <Text style={styles.doneText}>{done}</Text>
         </Animated.View>
       </View>
@@ -284,7 +284,7 @@ export default function PortfolioPlayerWizard({ agencyId, agencyEmail, player, o
       body = (
         <View style={styles.stack}>
           {!editing && (
-            <Animated.View entering={FadeInDown.duration(300)} style={styles.quick}>
+            <Animated.View entering={FadeIn.duration(180)} style={styles.quick}>
               <View style={styles.quickTop}>
                 <View style={styles.quickIcon}>
                   <Ionicons name="sparkles" size={20} color={COLORS.white} />
@@ -305,7 +305,7 @@ export default function PortfolioPlayerWizard({ agencyId, agencyEmail, player, o
                 </PressableScale>
               </View>
               {quickLink && (
-                <Animated.View entering={FadeInDown.duration(220)}>
+                <Animated.View entering={FadeIn.duration(180)}>
                   {input(quickText, setQuickText, { placeholder: t("quick.linkPh"), multiline: true, autoCapitalize: "none", autoCorrect: false })}
                   <Button title={t("quick.read")} icon="sparkles" size="md" disabled={quickText.trim().length < 6} onPress={() => runQuick({ text: quickText })} />
                 </Animated.View>
@@ -658,7 +658,7 @@ export default function PortfolioPlayerWizard({ agencyId, agencyEmail, player, o
       body = (
         <View>
           {quickFilled > 0 && (
-            <Animated.View entering={FadeInDown.duration(300)} style={styles.aiBanner}>
+            <Animated.View entering={FadeIn.duration(180)} style={styles.aiBanner}>
               <Ionicons name="sparkles" size={18} color={COLORS.primaryDark} />
               <Text style={styles.aiBannerText}>{t("quick.filled", { count: quickFilled })}</Text>
             </Animated.View>

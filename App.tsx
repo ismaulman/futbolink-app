@@ -80,7 +80,7 @@ import RepresentationScreen from "./src/screens/RepresentationScreen";
 import { OfferDraft, offerToDraft } from "./src/offerDraft";
 import CVScreen from "./src/screens/CVScreen";
 import SuccessCasesScreen from "./src/screens/SuccessCasesScreen";
-import { JobAlert } from "./src/forYou";
+import { JobAlert, residenceCountry } from "./src/forYou";
 import HelpScreen from "./src/screens/HelpScreen";
 import GuidedTour, { TourStep } from "./src/components/GuidedTour";
 import CoachScreen from "./src/screens/CoachScreen";
@@ -1247,9 +1247,7 @@ export default function App() {
   const freshTotal = freshByOffer.reduce((n, x) => n + x.n, 0);
   const recruiterTodo: TodoItem[] = [
     ...(freshTotal > 0 ? [{ key: "fresh", icon: "people" as const, urgent: true, label: t("rh.todoFresh", { count: freshTotal }), onPress: () => openOfferCandidates(freshByOffer[0].m) }] : []),
-    ...(unreadThreads > 0 ? [{ key: "msgs", icon: "chatbubbles-outline" as const, label: t("rh.todoMessages", { count: unreadThreads }), onPress: () => changeTab("mensajes") }] : []),
     ...(proposalsMyTurn > 0 ? [{ key: "props", icon: "paper-plane-outline" as const, label: t("rh.todoProposals", { count: proposalsMyTurn }), onPress: () => setOverlay("proposals") }] : []),
-    ...(unreadNotifs > 0 ? [{ key: "notifs", icon: "notifications-outline" as const, label: t("rh.todoNotifs", { count: unreadNotifs }), onPress: () => setOverlay("notifications") }] : []),
   ];
   const goSearchPlayers = () => {
     setBuscarQuery("");
@@ -1293,24 +1291,25 @@ export default function App() {
     }
     return false;
   };
+  // Herramientas del inicio: solo lo que no está ya en la barra de abajo ni en "Para hacer ahora".
+  // Comparar aparece cuando hay jugadores elegidos para comparar.
+  const compareTool: ToolItem[] = compareIds.length > 0 ? [{ ...toolCompare, title: `${t("rh.toolCompare")} (${compareIds.length})` }] : [];
   const recruiterTools: ToolItem[] = isAgencyUser
     ? [
         toolMatch,
-        { key: "find", icon: "search-outline", title: t("home.searchPlayers"), onPress: goSearchPlayers },
         { key: "portfolio", icon: "briefcase-outline", title: t("portfolio.title"), onPress: () => setOverlay("portfolio") },
         toolFolders,
-        toolProposals,
-        { key: "publish", icon: "add-circle-outline", title: t("rh.toolPublish"), onPress: () => setOverlay("publish") },
         toolReports,
+        toolProposals,
+        ...compareTool,
         { key: "manage", icon: "list-outline", title: t("rh.toolManage"), onPress: () => changeTab("panel") },
       ]
     : [
-        { key: "find", icon: "search-outline", title: t("home.searchPlayers"), onPress: goSearchPlayers },
         toolMatch,
         toolFolders,
         toolReports,
-        toolCompare,
         toolProposals,
+        ...compareTool,
         { key: "myClub", icon: "shield-outline", title: t("scout.clubTitle"), onPress: () => setOverlay("myClub") },
         { key: "manage", icon: "list-outline", title: t("rh.toolManage"), onPress: () => changeTab("panel") },
       ];
@@ -2433,6 +2432,7 @@ export default function App() {
         onOpenFolders={() => setOverlay(session ? "board" : "folders")}
         liveBoard={!!session}
         onOpenMatch={() => setOverlay("match")}
+        offersOnly={canRecruit && !adminMode}
         onStartTour={startTour}
         admin={user.admin && session ? { count: adminCount, onPress: () => setOverlay("admin") } : undefined}
         portfolioCount={user.role === "agency" ? (session ? (livePortfolioCount ?? 0) : portfolio.filter((e) => e.status === "active").length) : undefined}
@@ -2472,6 +2472,8 @@ export default function App() {
         initialQuery={buscarQuery}
         live={!!session}
         onOpenUser={openSearchUser}
+        onOpenUserId={openUserById}
+        country={residenceCountry(profile)}
         savedIds={savedPlayerIds}
         onOpenPlayer={setSelectedPlayer}
         onToggleSave={toggleSavePlayer}
@@ -2537,7 +2539,7 @@ export default function App() {
       )}
       <View style={styles.root}>
         <SafeAreaView style={styles.content} edges={["top"]}>
-          {!adminMode && !selectedOffer && !selectedPlayer && !selectedLeague && !selectedClub && !overlay && tab !== "perfil" && tab !== "mensajes" && (
+          {!adminMode && !selectedOffer && !selectedPlayer && !selectedLeague && !selectedClub && !overlay && tab !== "perfil" && tab !== "mensajes" && tab !== "buscar" && (
             <TopBar
               hideMessages={canRecruit}
               initials={initials}

@@ -14,7 +14,7 @@ import {
   TextInput,
   View,
 } from "react-native";
-import Animated, { FadeIn, FadeInDown, LinearTransition } from "react-native-reanimated";
+import Animated, { FadeIn, LinearTransition } from "react-native-reanimated";
 import { useTranslation } from "react-i18next";
 import * as api from "../api";
 import Text from "../components/AppText";
@@ -296,7 +296,7 @@ export default function CandidatesBoardScreen({ onOpenUserId, onSearchPlayers, o
             const due = c.nextContactAt ? new Date(c.nextContactAt) : null;
             const overdueC = due && due.getTime() <= Date.now();
             return (
-              <Animated.View key={c.id} entering={FadeInDown.delay(Math.min(i, 8) * 35).duration(240)} layout={LinearTransition}>
+              <Animated.View key={c.id} entering={FadeIn.duration(180)} layout={LinearTransition}>
                 <PressableScale onPress={() => setOpen(c)} scaleTo={0.985} style={styles.card}>
                   <Avatar name={c.name} uri={c.photo ?? undefined} size={50} />
                   <View style={styles.flex}>

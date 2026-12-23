@@ -168,9 +168,9 @@ async def club(pw, run):
         async def match(pg):
             await s.open("match")
             await pg.wait_for_timeout(600)
-            await s.click("Delantero Centro", exact=True)
-            await s.click("Buscar", last=True)
-        await s.step("Recruit Match: buscar delanteros", match)
+            await pg.get_by_label("Delantero Centro", exact=True).first.click()
+            await pg.wait_for_timeout(400)
+        await s.step("Recruit Match: buscar delanteros", match, must_see="perfiles encontrados")
 
         async def candidates(pg):
             await s.tab("panel")
@@ -179,10 +179,9 @@ async def club(pw, run):
         await s.step("Mi panel: revisar postulantes", candidates)
 
         async def find_players(pg):
-            await s.tab("inicio")
-            await pg.wait_for_timeout(400)
-            await s.click("Buscar jugadores")
-        await s.step("Inicio: Buscar jugadores", find_players)
+            await s.tab("buscar")
+            await pg.wait_for_timeout(500)
+        await s.step("Buscar: jugadores desde la barra de abajo", find_players, must_see="Top 10 de la semana")
 
         async def reports(pg):
             await s.open("reports")
@@ -197,10 +196,10 @@ async def agencia(pw, run):
         pg = s.page
 
         async def portfolio(pg):
-            await s.tab("panel")
+            await s.tab("inicio")
             await pg.wait_for_timeout(500)
-            await s.click("Mi portafolio", exact=False)
-        await s.step("Mi panel: abrir portafolio", portfolio, must_see="Representados")
+            await s.click("Mi portafolio", exact=False, last=True)
+        await s.step("Inicio: abrir portafolio desde herramientas", portfolio, must_see="Representados")
 
         async def offer_candidate(pg):
             await s.tab("mercado")
@@ -363,7 +362,7 @@ async def representacion(pw, run):
         async def buscar(pg):
             await s.open("findAgent")
             await pg.wait_for_timeout(800)
-        await s.step("secciones distintas para elegir agente", buscar, must_see=["Recomendados para vos", "Agentes en Italia", "Con más jugadores", "Puede postularte"])
+        await s.step("secciones distintas para elegir agente", buscar, must_see=["Recomendados para vos", "Agentes en Italia", "Con más jugadores", "Activo hoy"])
 
         async def perfil(pg):
             await pg.get_by_label("Gol Sports Management").first.click()
@@ -387,4 +386,27 @@ async def representacion(pw, run):
         await s.step("Editar perfil: botón para buscar representante", editar, must_see=["Buscar representante", "Mi agente no está en FutboLink"])
 
 
-ALL = [jugador, club, agencia, recorrido, perfil_jugador, carga_rapida, representacion]
+async def buscador(pw, run):
+    """Quien recluta: buscador vivo (Top 10, ligas con logo, filtros rápidos, tarjetas simples)"""
+    async with Session(pw, run, "Buscador", "club") as s:
+        pg = s.page
+
+        async def abrir(pg):
+            await s.tab("buscar")
+            await pg.wait_for_timeout(700)
+        await s.step("Top 10 y jugadores por liga", abrir, must_see=["Top 10 de la semana", "Jugadores por liga", "Serie D", "Disponibles", "Sin agente"])
+
+        async def liga(pg):
+            await pg.get_by_label("Serie D", exact=True).first.click()
+            await pg.wait_for_timeout(600)
+        await s.step("tocar una liga filtra sus jugadores", liga, must_see=["Serie D", "Posición", "Edad"])
+
+        async def edad(pg):
+            await s.click("Edad")
+            await pg.wait_for_timeout(300)
+            await s.click("Sub-21")
+            await pg.wait_for_timeout(500)
+        await s.step("filtro rápido de edad", edad, must_see="Sub-21")
+
+
+ALL = [jugador, club, agencia, recorrido, perfil_jugador, carga_rapida, representacion, buscador]

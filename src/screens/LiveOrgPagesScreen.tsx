@@ -14,7 +14,7 @@ import {
   TextInput,
   View,
 } from "react-native";
-import Animated, { FadeIn, FadeInDown, FadeInLeft, FadeInRight, LinearTransition } from "react-native-reanimated";
+import Animated, { FadeIn, FadeInLeft, FadeInRight, LinearTransition } from "react-native-reanimated";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { useTranslation } from "react-i18next";
 import * as api from "../api";
@@ -169,7 +169,7 @@ export default function LiveOrgPagesScreen({ agencyOnly, onView, onBack, onWizar
         }
       >
         {!!notice && (
-          <Animated.View entering={FadeInDown} style={styles.notice}>
+          <Animated.View entering={FadeIn.duration(180)} style={styles.notice}>
             <Ionicons name="checkmark-circle" size={18} color="#166534" />
             <Text style={styles.noticeText}>{notice}</Text>
           </Animated.View>
@@ -197,7 +197,7 @@ export default function LiveOrgPagesScreen({ agencyOnly, onView, onBack, onWizar
         {pages?.map((page, i) => {
           const sc = STATUS_COLOR[page.status] ?? STATUS_COLOR.DRAFT;
           return (
-            <Animated.View key={page.id} entering={FadeInDown.delay(Math.min(i, 6) * 50)} layout={LinearTransition} style={styles.card}>
+            <Animated.View key={page.id} entering={FadeIn.duration(180)} layout={LinearTransition} style={styles.card}>
               {!!page.bannerUrl && <Image source={{ uri: page.bannerUrl }} style={styles.banner} />}
               <View style={styles.cardTop}>
                 {page.logoUrl ? (
@@ -475,7 +475,7 @@ function OrgWizard({ mode, page, agencyOnly, fresh, onClose, onCreated, onSaved 
   if (showFresh) {
     return (
       <View style={[styles.screen, styles.freshWrap]}>
-        <Animated.View entering={FadeInDown.duration(240)} style={styles.freshIcon}>
+        <Animated.View entering={FadeIn.duration(180)} style={styles.freshIcon}>
           <Ionicons name="checkmark" size={40} color={COLORS.white} />
         </Animated.View>
         <Text style={styles.freshTitle}>{t("orgw.createdTitle")}</Text>
@@ -566,7 +566,7 @@ function OrgWizard({ mode, page, agencyOnly, fresh, onClose, onCreated, onSaved 
             </View>
           )}
           {mode === "create" && dups.length > 0 && (
-            <Animated.View entering={FadeInDown} style={styles.dupBox}>
+            <Animated.View entering={FadeIn.duration(180)} style={styles.dupBox}>
               <View style={styles.dupHead}>
                 <Ionicons name="alert-circle" size={18} color="#B45309" />
                 <Text style={styles.dupTitle}>{willBePending ? t("org.duplicateMatchTitleHigh") : t("org.duplicateMatchTitle")}</Text>

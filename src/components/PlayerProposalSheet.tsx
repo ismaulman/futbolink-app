@@ -3,7 +3,7 @@
 import { Ionicons } from "@expo/vector-icons";
 import { useEffect, useState } from "react";
 import { KeyboardAvoidingView, Modal, Platform, Pressable, ScrollView, StyleSheet, TextInput, View } from "react-native";
-import Animated, { FadeIn, FadeInDown } from "react-native-reanimated";
+import Animated, { FadeIn } from "react-native-reanimated";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { useTranslation } from "react-i18next";
 import * as api from "../api";
@@ -118,7 +118,7 @@ export default function PlayerProposalSheet({ open, onClose, onSent, recruiterId
             ) : (
               <>
                 <ScrollView keyboardShouldPersistTaps="handled" style={styles.scroll} contentContainerStyle={{ paddingBottom: 8 }}>
-                  <Animated.View entering={FadeInDown.duration(220)}>
+                  <Animated.View entering={FadeIn.duration(180)}>
                     {!!info.jobTitle && <Text style={styles.job}>{p("forJob", { job: info.jobTitle })}</Text>}
                     <View style={styles.trust}>
                       {info.recruiterVerified ? <VerifiedBadge size={16} /> : <Ionicons name="information-circle-outline" size={16} color={COLORS.muted} />}

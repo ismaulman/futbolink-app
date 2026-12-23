@@ -3,7 +3,7 @@ import { useEffect, useMemo, useState } from "react";
 import VerifiedBadge from "../components/VerifiedBadge";
 import Flag from "../components/Flag";
 import { ActivityIndicator, Linking, Modal, Pressable, ScrollView, StyleSheet, TextInput, View } from "react-native";
-import Animated, { FadeIn, FadeInDown } from "react-native-reanimated";
+import Animated, { FadeIn } from "react-native-reanimated";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { useTranslation } from "react-i18next";
 import Text from "../components/AppText";
@@ -348,7 +348,7 @@ export default function SearchScreen({ mode, live, userId, onOpenUser, initialTa
             <View style={styles.list}>
               {people.map((row, i) =>
                 row.kind === "player" ? (
-                  <Animated.View key={row.p.id} entering={FadeInDown.delay(Math.min(i, 8) * 25).duration(220)}>
+                  <Animated.View key={row.p.id} entering={FadeIn.duration(180)}>
                     <Pressable onPress={() => onOpenPlayer(row.p)} style={({ pressed }) => [styles.row, i > 0 && styles.divider, pressed && styles.pressed]}>
                       <Avatar name={row.p.name} size={46} />
                       <View style={styles.flex}>
@@ -372,7 +372,7 @@ export default function SearchScreen({ mode, live, userId, onOpenUser, initialTa
                     </Pressable>
                   </Animated.View>
                 ) : (
-                  <Animated.View key={row.r.id} entering={FadeInDown.delay(Math.min(i, 8) * 25).duration(220)}>
+                  <Animated.View key={row.r.id} entering={FadeIn.duration(180)}>
                     <ProRow pro={row.r} first={i === 0} />
                   </Animated.View>
                 ),
@@ -491,7 +491,7 @@ export default function SearchScreen({ mode, live, userId, onOpenUser, initialTa
       <Modal visible={!!sheet} transparent animationType="fade" onRequestClose={() => setSheet(null)}>
         <Pressable style={styles.backdrop} onPress={() => setSheet(null)} />
         {sheet && (
-          <Animated.View entering={FadeInDown.duration(220)} style={[styles.sheet, { paddingBottom: insets.bottom + 12 }]}>
+          <Animated.View entering={FadeIn.duration(180)} style={[styles.sheet, { paddingBottom: insets.bottom + 12 }]}>
             <View style={styles.grabber} />
             <View style={styles.sheetHead}>
               <Text style={styles.sheetTitle}>{sheet.title}</Text>

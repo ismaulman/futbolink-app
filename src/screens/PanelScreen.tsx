@@ -4,7 +4,7 @@ import { ComponentProps, useEffect, useState } from "react";
 import * as api from "../api";
 import { tc } from "../i18n";
 import { Alert, Modal, Pressable, ScrollView, StyleSheet, View } from "react-native";
-import Animated, { FadeInDown, LinearTransition } from "react-native-reanimated";
+import Animated, { FadeIn, LinearTransition } from "react-native-reanimated";
 import Crest from "../components/Crest";
 import PressableScale from "../ui/PressableScale";
 import { haptic } from "../ui/feedback";
@@ -39,6 +39,8 @@ type Props = {
   live?: boolean;
   // Volver a ver el recorrido guiado de la app.
   onStartTour?: () => void;
+  // Quien recluta ya tiene las herramientas en su inicio: acá solo sus búsquedas.
+  offersOnly?: boolean;
 };
 
 function SheetItem({ icon, label, danger, onPress }: { icon: ComponentProps<typeof Ionicons>["name"]; label: string; danger?: boolean; onPress: () => void }) {
@@ -75,6 +77,7 @@ export default function PanelScreen({
   admin,
   live,
   onStartTour,
+  offersOnly,
 }: Props) {
   const { t } = useTranslation();
   const [alerts, setAlerts] = useState<Record<string, string>>({}); // jobId → id de la alerta
@@ -144,7 +147,7 @@ export default function PanelScreen({
   return (
     <ScrollView contentContainerStyle={styles.content} showsVerticalScrollIndicator={false}>
       <View style={styles.titleRow}>
-        <Text style={styles.heading}>{t("panel.title")}</Text>
+        <Text style={styles.heading}>{offersOnly ? t("rh.toolManage") : t("panel.title")}</Text>
         {!!onStartTour && (
           <Pressable onPress={onStartTour} hitSlop={8} style={styles.tourLink}>
             <Ionicons name="help-circle-outline" size={18} color={COLORS.primaryDark} />
@@ -182,6 +185,7 @@ export default function PanelScreen({
       </TourTarget>
 
       {/* Accesos rápidos: lo que más se usa para reclutar, sin bajar hasta Herramientas */}
+      {!offersOnly && (
       <TourTarget id="panel-quick" style={styles.quickRow}>
         {(
           [
@@ -198,9 +202,10 @@ export default function PanelScreen({
           </PressableScale>
         ))}
       </TourTarget>
+      )}
 
       {unopened > 0 && firstPending && (
-        <Animated.View entering={FadeInDown.duration(260)}>
+        <Animated.View entering={FadeIn.duration(180)}>
           <PressableScale onPress={() => onOpenOffer(firstPending)} scaleTo={0.98} style={styles.attention}>
             <View style={styles.attentionDot} />
             <Text style={styles.attentionText}>{t("panel.attnUnopened", { count: unopened })}</Text>
@@ -289,7 +294,8 @@ export default function PanelScreen({
         </Pressable>
       </Modal>
 
-      <Text style={styles.section}>{t("panel.tools")}</Text>
+      {!offersOnly && <Text style={styles.section}>{t("panel.tools")}</Text>}
+      {!offersOnly && (
       <ToolList
         tools={[
           { key: "match", icon: "sparkles-outline", title: t("match.open"), meta: t("match.openHint"), onPress: onOpenMatch },
@@ -302,6 +308,7 @@ export default function PanelScreen({
           ...extraTools,
         ]}
       />
+      )}
     </ScrollView>
   );
 }

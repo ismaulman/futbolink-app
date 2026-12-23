@@ -2,7 +2,7 @@ import { Ionicons } from "@expo/vector-icons";
 import * as Clipboard from "expo-clipboard";
 import { useEffect, useRef, useState } from "react";
 import { ActivityIndicator, KeyboardAvoidingView, Linking, Modal, Platform, Pressable, ScrollView, Share, StyleSheet, TextInput, View } from "react-native";
-import Animated, { FadeIn, FadeInDown, ZoomIn, useAnimatedProps, useSharedValue, withTiming, Easing } from "react-native-reanimated";
+import Animated, { Easing, FadeIn, useAnimatedProps, useSharedValue, withTiming } from "react-native-reanimated";
 import Svg, { Circle } from "react-native-svg";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { useTranslation } from "react-i18next";
@@ -135,7 +135,7 @@ export function ShareFriendSheet({ open, offer, onClose }: { open: boolean; offe
         </View>
         {done ? (
           <Animated.View entering={FadeIn} style={styles.doneBox}>
-            <Animated.View entering={ZoomIn.duration(240)} style={styles.doneIcon}>
+            <Animated.View entering={FadeIn.duration(180)} style={styles.doneIcon}>
               <Ionicons name="paper-plane" size={30} color={COLORS.white} />
             </Animated.View>
             <Text style={[styles.cardTitle, { textAlign: "center" }]}>{j("shareFriendSent")}</Text>
@@ -282,7 +282,7 @@ export function MatchCard({ player, offer }: { player: Player | null; offer: Off
   const tone = r.score >= 80 ? COLORS.primary : r.score >= 60 ? "#22A06B" : r.score >= 40 ? "#F59E0B" : "#EF4444";
   const label = r.score >= 80 ? j("excellentMatchLabel") : r.score >= 60 ? j("goodMatchLabel") : r.score >= 40 ? j("partialMatchLabel") : j("lowMatchLabel");
   return (
-    <Animated.View entering={FadeInDown.duration(300)} style={styles.card}>
+    <Animated.View entering={FadeIn.duration(180)} style={styles.card}>
       <View style={styles.matchTop}>
         <View style={{ width: 74, height: 74, alignItems: "center", justifyContent: "center" }}>
           <Svg width={74} height={74} style={{ position: "absolute", transform: [{ rotate: "-90deg" }] }}>

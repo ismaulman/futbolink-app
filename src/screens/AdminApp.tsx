@@ -15,7 +15,7 @@ import {
   TextInput,
   View,
 } from "react-native";
-import Animated, { FadeIn, FadeInDown, FadeOutUp, LinearTransition, SlideInDown } from "react-native-reanimated";
+import Animated, { FadeIn, FadeOutUp, LinearTransition, SlideInDown } from "react-native-reanimated";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { useTranslation } from "react-i18next";
 import * as api from "../api";
@@ -240,7 +240,7 @@ export default function AdminApp({ userName, onOpenOffer, onOpenUser, onPublish,
       <View style={styles.flex}>{body}</View>
 
       {feed.banner && (
-        <Animated.View entering={FadeInDown.duration(240)} exiting={FadeOutUp} style={[styles.banner, { top: 8 }]}>
+        <Animated.View entering={FadeIn.duration(180)} exiting={FadeOutUp} style={[styles.banner, { top: 8 }]}>
           <Pressable onPress={() => openFeedItem(feed.banner!)} style={styles.bannerInner}>
             <View style={[styles.feedIcon, { backgroundColor: FEED_ICON[feed.banner.kind].bg }]}>
               <Ionicons name={FEED_ICON[feed.banner.kind].icon} size={18} color={FEED_ICON[feed.banner.kind].color} />
@@ -616,7 +616,7 @@ function OffersTab({ onOpenOffer, onOpenUser, onPublish, onChanged }: { onOpenOf
           }
         >
           {!!notice && (
-            <Animated.View entering={FadeInDown} style={styles.notice}>
+            <Animated.View entering={FadeIn.duration(180)} style={styles.notice}>
               <Ionicons name="checkmark-circle" size={18} color="#166534" />
               <Text style={styles.noticeText}>{notice}</Text>
             </Animated.View>
@@ -628,7 +628,7 @@ function OffersTab({ onOpenOffer, onOpenUser, onPublish, onChanged }: { onOpenOf
             <Text style={[styles.small, { marginBottom: 8 }]}>{a(seg === "scheduled" ? "scheduledCount" : "openCount", { n: total })}</Text>
           )}
           {rows?.map((r, i) => (
-            <Animated.View key={r.id} entering={FadeInDown.delay(Math.min(i, 8) * 30)} layout={LinearTransition} style={styles.card}>
+            <Animated.View key={r.id} entering={FadeIn.duration(180)} layout={LinearTransition} style={styles.card}>
               <Pressable onPress={() => open(r)} style={styles.row}>
                 {r.img ? <Image source={{ uri: r.img }} style={styles.logo} resizeMode="contain" /> : <View style={[styles.logo, styles.logoEmpty]}><Ionicons name="briefcase-outline" size={20} color={COLORS.subtle} /></View>}
                 <View style={styles.flex}>
@@ -871,7 +871,7 @@ function SalesScreen({ onOpenUser, onBack }: { onOpenUser: (id: string) => void;
         }
       >
         {!!notice && (
-          <Animated.View entering={FadeInDown} style={styles.notice}>
+          <Animated.View entering={FadeIn.duration(180)} style={styles.notice}>
             <Ionicons name="checkmark-circle" size={18} color="#166534" />
             <Text style={styles.noticeText}>{notice}</Text>
           </Animated.View>
@@ -916,7 +916,7 @@ function SalesScreen({ onOpenUser, onBack }: { onOpenUser: (id: string) => void;
         {rows?.map((l, i) => {
           const st = STATE_STYLE[l.state] ?? STATE_STYLE.NO_ACCOUNT;
           return (
-            <Animated.View key={l.email} entering={FadeInDown.delay(Math.min(i, 8) * 30)} style={styles.card}>
+            <Animated.View key={l.email} entering={FadeIn.duration(180)} style={styles.card}>
               <Pressable onPress={() => l.userId && onOpenUser(l.userId)} style={styles.row}>
                 <Avatar name={l.name || l.email} size={40} />
                 <View style={styles.flex}>
@@ -1072,7 +1072,7 @@ export function CareerAdmin({ onOpenUser, onBack, initial }: { onOpenUser: (id: 
           )}
           {!!err && <Text style={[styles.small, { color: COLORS.danger, marginTop: 10 }]}>{err}</Text>}
           {saved && (
-            <Animated.View entering={FadeInDown} style={[styles.notice, { marginTop: 12 }]}>
+            <Animated.View entering={FadeIn.duration(180)} style={[styles.notice, { marginTop: 12 }]}>
               <Ionicons name="checkmark-circle" size={18} color="#166534" />
               <Text style={styles.noticeText}>{a("careerSaved")}</Text>
             </Animated.View>

@@ -15,7 +15,7 @@ import {
   useWindowDimensions,
   View,
 } from "react-native";
-import Animated, { FadeIn, FadeInDown, FadeInUp, FadeOut, useAnimatedStyle, useSharedValue, withSequence, withSpring, withTiming } from "react-native-reanimated";
+import Animated, { FadeIn, FadeOut, useAnimatedStyle, useSharedValue, withSequence, withTiming } from "react-native-reanimated";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { useTranslation } from "react-i18next";
 import Text from "../components/AppText";
@@ -355,7 +355,7 @@ function Article({ item, all, isAdmin, onOpen, onBack, onOpenMarket }: { item: N
         ) : (
           <View style={{ height: 56 }} />
         )}
-        <Animated.View entering={FadeInUp.duration(260)} key={full.id} style={[styles.sheet, !full.imageUrl && { marginTop: 0 }]}>
+        <Animated.View entering={FadeIn.duration(180)} key={full.id} style={[styles.sheet, !full.imageUrl && { marginTop: 0 }]}>
           {!!full.category && (
             <View style={[styles.catPill, { backgroundColor: colorOf(full.category) + "1A" }]}>
               <View style={[styles.catDot, { backgroundColor: colorOf(full.category) }]} />
@@ -573,7 +573,7 @@ export default function NoticiasScreen({ isAdmin, onOpenMarket, onBack, onReadin
         </Pressable>
       </View>
       {searchOpen && (
-        <Animated.View entering={FadeInDown.duration(180)} style={styles.searchWrap}>
+        <Animated.View entering={FadeIn.duration(180)} style={styles.searchWrap}>
           <View style={styles.search}>
             <Ionicons name="search" size={16} color={COLORS.subtle} />
             <TextInput autoFocus value={query} onChangeText={setQuery} placeholder={n("searchPlaceholder")} placeholderTextColor={COLORS.subtle} style={styles.searchInput} returnKeyType="search" />
@@ -653,7 +653,7 @@ export default function NoticiasScreen({ isAdmin, onOpenMarket, onBack, onReadin
 
         {feed.map((x, i) => (
           <View key={x.id}>
-            <Animated.View entering={FadeInDown.delay(Math.min(i, 6) * 40).duration(240)}>
+            <Animated.View entering={FadeIn.duration(180)}>
               <Post item={x} isAdmin={isAdmin} onOpen={() => (haptic.tap(), setOpen(x))} />
             </Animated.View>
             {i === 2 && showFeatured && <MarketCard onPress={onOpenMarket} />}

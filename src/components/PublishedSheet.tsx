@@ -1,7 +1,7 @@
 import { Ionicons } from "@expo/vector-icons";
 import { useEffect, useState } from "react";
 import { ActivityIndicator, Modal, Pressable, StyleSheet, View } from "react-native";
-import Animated, { FadeIn, FadeInDown, ZoomIn } from "react-native-reanimated";
+import Animated, { FadeIn } from "react-native-reanimated";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { useTranslation } from "react-i18next";
 import * as api from "../api";
@@ -39,8 +39,8 @@ export default function PublishedSheet({
   return (
     <Modal visible transparent animationType="fade" onRequestClose={onClose}>
       <View style={styles.backdrop}>
-        <Animated.View entering={FadeInDown.duration(240)} style={[styles.card, { marginBottom: Math.max(insets.bottom, 16) }]}>
-          <Animated.View entering={ZoomIn.delay(120).duration(240)} style={[styles.icon, info.inReview && { backgroundColor: "#F59E0B" }]}>
+        <Animated.View entering={FadeIn.duration(180)} style={[styles.card, { marginBottom: Math.max(insets.bottom, 16) }]}>
+          <Animated.View entering={FadeIn.duration(180)} style={[styles.icon, info.inReview && { backgroundColor: "#F59E0B" }]}>
             <Ionicons name={info.inReview ? "time" : "checkmark"} size={34} color={COLORS.white} />
           </Animated.View>
           <Text style={styles.kicker}>{t("publish.pubKicker")}</Text>
@@ -50,7 +50,7 @@ export default function PublishedSheet({
           {p === undefined ? (
             <ActivityIndicator color={COLORS.primary} style={{ marginVertical: 14 }} />
           ) : p && p.total > 0 ? (
-            <Animated.View entering={FadeIn.delay(150)} style={styles.match}>
+            <Animated.View entering={FadeIn.duration(180)} style={styles.match}>
               <Text style={styles.matchBig}>{p.kind === "STAFF" ? t("publish.pubMatchStaff", { n: p.total }) : t("publish.pubMatchPlayers", { n: p.total })}</Text>
               <Text style={styles.matchText}>
                 {p.notified > 0 ? (info.inReview ? t("publish.pubNotifiedReview", { n: p.notified }) : t("publish.pubNotified", { n: p.notified })) : t("publish.pubFindThem")}

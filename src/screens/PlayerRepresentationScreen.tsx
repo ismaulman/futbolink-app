@@ -1,7 +1,7 @@
 import { Ionicons } from "@expo/vector-icons";
 import { useCallback, useEffect, useState } from "react";
 import { ActivityIndicator, Alert, Modal, Pressable, RefreshControl, ScrollView, StyleSheet, View } from "react-native";
-import Animated, { FadeInDown, LinearTransition, ZoomIn } from "react-native-reanimated";
+import Animated, { FadeIn, LinearTransition } from "react-native-reanimated";
 import { useTranslation } from "react-i18next";
 import * as api from "../api";
 import * as WebBrowser from "expo-web-browser";
@@ -104,7 +104,7 @@ export default function PlayerRepresentationScreen({ userId, agent, onAgentChang
         }
       >
         {/* Agente actual o "Free Agent" */}
-        <Animated.View entering={ZoomIn.duration(280)} style={styles.agentCard}>
+        <Animated.View entering={FadeIn.duration(180)} style={styles.agentCard}>
           {agent ? (
             <>
               <Pressable onPress={() => onOpenUserId(agent.id)} style={styles.agentTop}>
@@ -166,7 +166,7 @@ export default function PlayerRepresentationScreen({ userId, agent, onAgentChang
             {invitations.map((r, i) => (
               <Animated.View
                 key={r.id}
-                entering={FadeInDown.delay(i * 40).duration(240)}
+                entering={FadeIn.duration(180)}
                 layout={LinearTransition}
                 style={[styles.card, busy === r.id && { opacity: 0.5 }]}
               >
@@ -203,7 +203,7 @@ export default function PlayerRepresentationScreen({ userId, agent, onAgentChang
 
             {mine.length > 0 && <Text style={styles.section}>{t("prep.myRequests")}</Text>}
             {mine.map((r, i) => (
-              <Animated.View key={r.id} entering={FadeInDown.delay(i * 40).duration(240)} style={styles.card}>
+              <Animated.View key={r.id} entering={FadeIn.duration(180)} style={styles.card}>
                 <Pressable onPress={() => r.agency && onOpenUserId(r.agency.id)} style={styles.cardTop}>
                   <Avatar name={r.agency?.name || "?"} uri={r.agency?.photo ?? undefined} size={46} />
                   <View style={styles.flex}>

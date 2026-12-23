@@ -2,7 +2,7 @@ import { Ionicons } from "@expo/vector-icons";
 import { useCallback, useEffect, useState } from "react";
 import { ActivityIndicator, Linking, Pressable, ScrollView, StyleSheet, Switch, TextInput, View } from "react-native";
 import * as DocumentPicker from "expo-document-picker";
-import Animated, { FadeIn, ZoomIn } from "react-native-reanimated";
+import Animated, { FadeIn } from "react-native-reanimated";
 import * as api from "../api";
 import { useTranslation } from "react-i18next";
 import Text from "../components/AppText";
@@ -256,7 +256,7 @@ function LiveVerification({
         {view === "loading" && <ActivityIndicator color={COLORS.primary} style={{ marginTop: 32 }} />}
 
         {view === "verified" && (
-          <Animated.View entering={ZoomIn.duration(300)} style={live.center}>
+          <Animated.View entering={FadeIn.duration(180)} style={live.center}>
             <Ionicons name="checkmark-circle" size={56} color={COLORS.primary} />
             <Text style={live.centerTitle}>{t("verw.Already")}</Text>
           </Animated.View>
@@ -283,7 +283,7 @@ function LiveVerification({
         )}
 
         {view === "sent" && (
-          <Animated.View entering={ZoomIn.duration(300)}>
+          <Animated.View entering={FadeIn.duration(180)}>
             <View style={live.center}>
               <Ionicons name="checkmark-circle" size={56} color={COLORS.primary} />
               <Text style={live.centerTitle}>{t("verw.SentTitle")}</Text>

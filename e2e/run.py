@@ -27,8 +27,11 @@ async def main():
             await live.search_rep(pw, run)
             await live.explore_top(pw, run)
             await live.org_pages(pw, run)
+            await live.recruit_live(pw, run)
             await live.coach_ficha(pw, run)
             await live.change_email(pw, run)
+        if ONLY and "reclutar" in ONLY:
+            await live.recruit_live(pw, run)
         for j in journeys.ALL:
             if ONLY and j.__name__ not in ONLY and "journeys" not in ONLY: continue
             try:

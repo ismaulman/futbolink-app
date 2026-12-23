@@ -3,7 +3,7 @@
 import { Ionicons } from "@expo/vector-icons";
 import { useState } from "react";
 import { Pressable, StyleSheet, TextInput, View } from "react-native";
-import Animated, { FadeIn, FadeInDown, FadeOut, LinearTransition } from "react-native-reanimated";
+import Animated, { FadeIn, FadeOut, LinearTransition } from "react-native-reanimated";
 import { useTranslation } from "react-i18next";
 import { tc } from "../i18n";
 import { FEET, LANGUAGE_LEVELS, LANGUAGES } from "../playerProfile";
@@ -109,7 +109,7 @@ export function LanguagePicker({ value, onChange }: { value: Lang[]; onChange: (
     <View>
       {value.length === 0 && <Text style={styles.langEmpty}>{t("lang.empty")}</Text>}
       {value.map((l, i) => (
-        <Animated.View key={l.language} entering={FadeInDown.duration(240)} exiting={FadeOut.duration(150)} layout={LinearTransition} style={styles.langCard}>
+        <Animated.View key={l.language} entering={FadeIn.duration(180)} exiting={FadeOut.duration(150)} layout={LinearTransition} style={styles.langCard}>
           <View style={styles.langTop}>
             <Text style={styles.flag}>{flagOf(l.language)}</Text>
             <Text style={styles.langName}>{tc(l.language)}</Text>

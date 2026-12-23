@@ -3,19 +3,7 @@ import * as AppleAuthentication from "expo-apple-authentication";
 import Flag from "../components/Flag";
 import { ReactNode, useEffect, useRef, useState } from "react";
 import { Alert, Image, KeyboardAvoidingView, Platform, Pressable, ScrollView, StyleSheet, View, type TextInputInstance } from "react-native";
-import Animated, {
-  Easing,
-  FadeIn,
-  FadeInDown,
-  FadeInLeft,
-  FadeInRight,
-  useAnimatedStyle,
-  useSharedValue,
-  withDelay,
-  withRepeat,
-  withSequence,
-  withTiming,
-} from "react-native-reanimated";
+import Animated, { Easing, FadeIn, FadeInLeft, FadeInRight, useAnimatedStyle, useSharedValue, withDelay, withRepeat, withSequence, withTiming } from "react-native-reanimated";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { useTranslation } from "react-i18next";
 import Text from "../components/AppText";
@@ -77,7 +65,7 @@ function FloatingPhoto({ source, delay, style }: { source: any; delay: number; s
   }, [delay, y]);
   const anim = useAnimatedStyle(() => ({ transform: [{ translateY: y.value }] }));
   return (
-    <Animated.View entering={FadeInDown.delay(delay / 3).duration(600)} style={[styles.photo, style, anim]}>
+    <Animated.View entering={FadeIn.duration(180)} style={[styles.photo, style, anim]}>
       <Image source={source} style={styles.photoImg} />
     </Animated.View>
   );
@@ -85,7 +73,7 @@ function FloatingPhoto({ source, delay, style }: { source: any; delay: number; s
 
 function Chip({ icon, text, style, delay }: { icon: keyof typeof Ionicons.glyphMap; text: string; style: object; delay: number }) {
   return (
-    <Animated.View entering={FadeInDown.delay(delay).duration(240)} style={[styles.chip, style]}>
+    <Animated.View entering={FadeIn.duration(180)} style={[styles.chip, style]}>
       <View style={styles.chipIcon}>
         <Ionicons name={icon} size={12} color={COLORS.white} />
       </View>
@@ -98,7 +86,7 @@ function Chip({ icon, text, style, delay }: { icon: keyof typeof Ionicons.glyphM
 function SignedChip({ item, style, delay }: { item: (typeof WELCOME_SIGNINGS)[number]; style: object; delay: number }) {
   const { t } = useTranslation();
   return (
-    <Animated.View entering={FadeInDown.delay(delay).duration(240)} style={[styles.signed, style]}>
+    <Animated.View entering={FadeIn.duration(180)} style={[styles.signed, style]}>
       <View style={styles.signedLogo}>
         <Image source={{ uri: item.logo }} style={styles.signedLogoImg} resizeMode="contain" />
       </View>
@@ -314,13 +302,13 @@ export default function AuthScreen({ onSubmit }: Props) {
         </View>
 
         <View style={styles.welcomeBottom}>
-          <Animated.View entering={FadeInDown.delay(200).duration(500)}>
+          <Animated.View entering={FadeIn.duration(180)}>
             <Text style={styles.headline}>
               The football{"\n"}transfer <Text style={styles.headlineAccent}>marketplace</Text>
             </Text>
             <Text style={styles.headlineSub}>{t("auth.welcomeSub")}</Text>
           </Animated.View>
-          <Animated.View entering={FadeIn.delay(450).duration(500)} style={styles.trust}>
+          <Animated.View entering={FadeIn.duration(180)} style={styles.trust}>
             <View style={styles.trustLogos}>
               {WELCOME_CLUB_LOGOS.map((uri, i) => (
                 <View key={uri} style={[styles.trustLogo, i > 0 && styles.trustOverlap]}>
@@ -330,11 +318,11 @@ export default function AuthScreen({ onSubmit }: Props) {
             </View>
             <Text style={styles.trustText}>{t("auth.trustClubs")}</Text>
           </Animated.View>
-          <Animated.View entering={FadeInDown.delay(350).duration(500)} style={styles.actions}>
+          <Animated.View entering={FadeIn.duration(180)} style={styles.actions}>
             {SocialButtons}
             <Button variant="ghost" title={t("auth.emailContinue")} icon="mail-outline" onPress={() => go("login")} />
           </Animated.View>
-          <Animated.View entering={FadeIn.delay(600)}>
+          <Animated.View entering={FadeIn.duration(180)}>
             <Text style={styles.joinLine}>
               {t("auth.newHere")}{" "}
               <Text style={styles.joinLink} onPress={() => go("register")}>
@@ -464,7 +452,7 @@ export default function AuthScreen({ onSubmit }: Props) {
         <Text style={styles.h1}>{t("auth.chooseRoleTitle")}</Text>
         <Text style={styles.sub}>{t("auth.chooseRoleSubtitle")}</Text>
         {ROLE_KEYS.map((key, i) => (
-          <Animated.View key={key} entering={FadeInDown.delay(80 * i).duration(350)}>
+          <Animated.View key={key} entering={FadeIn.duration(180)}>
             <PressableScale onPress={() => chooseRole(key)} feel="none" style={styles.roleCard}>
               <View style={styles.roleIcon}>
                 <Ionicons name={ROLE_ICONS[key]} size={24} color={COLORS.primaryDark} />

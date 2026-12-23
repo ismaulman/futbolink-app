@@ -1,7 +1,7 @@
 import { Ionicons } from "@expo/vector-icons";
 import { ComponentProps, ReactNode, useEffect, useState } from "react";
 import { ActivityIndicator, KeyboardAvoidingView, Platform, Pressable, ScrollView, StyleSheet, TextInput, View } from "react-native";
-import Animated, { FadeIn, FadeInDown, FadeInLeft, FadeInRight, LinearTransition, ZoomIn } from "react-native-reanimated";
+import Animated, { FadeIn, FadeInLeft, FadeInRight, LinearTransition } from "react-native-reanimated";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { useTranslation } from "react-i18next";
 import * as api from "../api";
@@ -139,10 +139,10 @@ export default function AdminRecruiterWizard({ onClose }: { onClose: () => void 
   if (done) {
     return (
       <View style={[styles.screen, styles.doneWrap]}>
-        <Animated.View entering={ZoomIn.duration(240)} style={styles.doneIcon}>
+        <Animated.View entering={FadeIn.duration(180)} style={styles.doneIcon}>
           <Ionicons name="checkmark" size={42} color={COLORS.white} />
         </Animated.View>
-        <Animated.Text entering={FadeInDown.delay(120)} style={styles.doneTitle}>
+        <Animated.Text entering={FadeIn.duration(180)} style={styles.doneTitle}>
           {f.name}
         </Animated.Text>
         <Text style={styles.doneText}>
@@ -261,7 +261,7 @@ export default function AdminRecruiterWizard({ onClose }: { onClose: () => void 
             </>
           )}
           {dups.length > 0 && (
-            <Animated.View entering={FadeInDown} style={styles.dupBox}>
+            <Animated.View entering={FadeIn.duration(180)} style={styles.dupBox}>
               <Ionicons name="alert-circle" size={18} color="#B45309" />
               <View style={styles.flex}>
                 <Text style={styles.dupTitle}>{a("dup")}</Text>

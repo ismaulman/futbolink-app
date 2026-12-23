@@ -1,7 +1,7 @@
 import { Ionicons } from "@expo/vector-icons";
 import { useEffect, useMemo, useState } from "react";
 import { ActivityIndicator, Linking, Pressable, ScrollView, StyleSheet, View } from "react-native";
-import Animated, { FadeIn, FadeInDown, LinearTransition } from "react-native-reanimated";
+import Animated, { FadeIn, LinearTransition } from "react-native-reanimated";
 import { useTranslation } from "react-i18next";
 import * as api from "../api";
 import Text from "../components/AppText";
@@ -222,7 +222,7 @@ export default function LiveCompareScreen({ ids: allIds, onChange, scout, onOpen
         ) : (
           <>
             {/* Jugadores e índice */}
-            <Animated.View entering={FadeInDown} style={styles.hero}>
+            <Animated.View entering={FadeIn.duration(180)} style={styles.hero}>
               <Text style={styles.heroKicker}>{p("indexTitle")}</Text>
               <View style={styles.heroRow}>
                 {list.map((d) => {
@@ -279,7 +279,7 @@ export default function LiveCompareScreen({ ids: allIds, onChange, scout, onOpen
 
             {/* Áreas con porcentaje y porqué */}
             {table.keys.map((k, i) => (
-              <Animated.View key={k} entering={FadeInDown.delay(Math.min(i, 6) * 50)} style={styles.card}>
+              <Animated.View key={k} entering={FadeIn.duration(180)} style={styles.card}>
                 <Text style={styles.cardTitle}>{p(k)}</Text>
                 {list.map((d) => {
                   const id = d.user.id;

@@ -13,7 +13,7 @@ import {
   TextInput,
   View,
 } from "react-native";
-import Animated, { FadeIn, FadeInDown, FadeInLeft, FadeInRight, LinearTransition } from "react-native-reanimated";
+import Animated, { FadeIn, FadeInLeft, FadeInRight, LinearTransition } from "react-native-reanimated";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { useTranslation } from "react-i18next";
 import * as api from "../api";
@@ -336,7 +336,7 @@ function ReportCard({
   const pos = r.playerPosition || d.positionPlayed;
 
   return (
-    <Animated.View entering={FadeInDown.delay(Math.min(index, 6) * 45)} layout={LinearTransition} style={styles.card}>
+    <Animated.View entering={FadeIn.duration(180)} layout={LinearTransition} style={styles.card}>
       <Pressable onPress={onToggle}>
         <View style={styles.cardTop}>
           <ScoreRing value={score} />
@@ -853,7 +853,7 @@ function ReportEditor({
           ) : (
             <View style={{ marginTop: 16 }}>
               {moments.map((m, i) => (
-                <Animated.View key={`${m.minute}-${i}-${m.note}`} entering={FadeInDown} layout={LinearTransition} style={styles.moment}>
+                <Animated.View key={`${m.minute}-${i}-${m.note}`} entering={FadeIn.duration(180)} layout={LinearTransition} style={styles.moment}>
                   <View style={[styles.momentDot, { backgroundColor: m.good ? "#16A34A" : "#F97316" }]} />
                   <Text style={styles.momentMin}>{m.minute}'</Text>
                   <Text style={styles.momentNote}>{m.note}</Text>

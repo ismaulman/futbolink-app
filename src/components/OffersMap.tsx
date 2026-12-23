@@ -4,7 +4,7 @@
 import { Ionicons } from "@expo/vector-icons";
 import { useMemo, useState } from "react";
 import { FlatList, Modal, Platform, Pressable, StyleSheet, View } from "react-native";
-import Animated, { FadeInDown } from "react-native-reanimated";
+import Animated, { FadeIn } from "react-native-reanimated";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { WebView } from "react-native-webview";
 import { useTranslation } from "react-i18next";
@@ -101,7 +101,7 @@ export default function OffersMap({ open, offers, onClose, onOpenOffer }: { open
         {!sel && <Text style={[styles.hint, { bottom: insets.bottom + 16 }]}>{t("map.hint", { n: offers.length })}</Text>}
 
         {!!sel && (
-          <Animated.View entering={FadeInDown.duration(220)} style={[styles.panel, { paddingBottom: Math.max(insets.bottom, 12) }]}>
+          <Animated.View entering={FadeIn.duration(180)} style={[styles.panel, { paddingBottom: Math.max(insets.bottom, 12) }]}>
             <View style={styles.panelHead}>
               <Flag country={sel.country} size={18} />
               <Text style={styles.panelTitle}>{tc(sel.country)}</Text>

@@ -1,7 +1,7 @@
 import { Ionicons } from "@expo/vector-icons";
 import { useCallback, useEffect, useState } from "react";
 import { ActivityIndicator, KeyboardAvoidingView, Linking, Modal, Platform, Pressable, ScrollView, StyleSheet, Switch, TextInput, View } from "react-native";
-import Animated, { FadeIn, FadeInDown } from "react-native-reanimated";
+import Animated, { FadeIn } from "react-native-reanimated";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { useTranslation } from "react-i18next";
 import * as api from "../api";
@@ -120,7 +120,7 @@ export function MyPlanSection({ userId, role, onOpenPlans }: { userId: string; r
       ) : (
         <View style={{ gap: 10 }}>
           {cards.map((x) => (
-            <Animated.View key={x.title} entering={FadeInDown.duration(220)} style={styles.planCard}>
+            <Animated.View key={x.title} entering={FadeIn.duration(180)} style={styles.planCard}>
               <View style={styles.rowBetween}>
                 <Text style={styles.planKicker}>{x.title}</Text>
                 <View style={[styles.badge, { backgroundColor: BADGE[x.status].bg }]}>

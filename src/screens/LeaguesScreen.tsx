@@ -5,7 +5,7 @@ import { loadOrgsOfCountry } from "../liveData";
 import { FONT } from "../theme";
 import Flag from "../components/Flag";
 import { ScrollView, StyleSheet, View } from "react-native";
-import Animated, { FadeInDown } from "react-native-reanimated";
+import Animated, { FadeIn } from "react-native-reanimated";
 import { useTranslation } from "react-i18next";
 import Text from "../components/AppText";
 import Crest from "../components/Crest";
@@ -69,7 +69,7 @@ export default function LeaguesScreen({ mode, onOpenLeague, onOpenClub, onBack, 
 
         {mode === "leagues"
           ? leagues.map((l, i) => (
-              <Animated.View key={l.id} entering={FadeInDown.delay(30 * i).duration(300)}>
+              <Animated.View key={l.id} entering={FadeIn.duration(180)}>
                 <PressableScale onPress={() => onOpenLeague(l)} scaleTo={0.98} style={styles.card}>
                   {l.logo ? (
                     <Crest name={l.name} logo={l.logo} size={48} />
@@ -92,7 +92,7 @@ export default function LeaguesScreen({ mode, onOpenLeague, onOpenClub, onBack, 
               </Animated.View>
             ))
           : clubs.map((c, i) => (
-              <Animated.View key={c.id} entering={FadeInDown.delay(30 * i).duration(300)}>
+              <Animated.View key={c.id} entering={FadeIn.duration(180)}>
                 <PressableScale onPress={() => onOpenClub(c)} scaleTo={0.98} style={styles.card}>
                   <Crest name={c.name} logo={c.logo} size={48} />
                   <View style={styles.flex}>

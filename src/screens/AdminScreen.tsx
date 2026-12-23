@@ -1,7 +1,7 @@
 import { Ionicons } from "@expo/vector-icons";
 import { ComponentProps, useCallback, useEffect, useState } from "react";
 import { ActivityIndicator, Alert, Image, Linking, Platform, Pressable, RefreshControl, ScrollView, StyleSheet, View } from "react-native";
-import Animated, { FadeIn, FadeInDown, FadeOutLeft, FadeOutRight, LinearTransition } from "react-native-reanimated";
+import Animated, { FadeIn, FadeOutLeft, FadeOutRight, LinearTransition } from "react-native-reanimated";
 import { useTranslation } from "react-i18next";
 import * as api from "../api";
 import Text from "../components/AppText";
@@ -169,7 +169,7 @@ export default function AdminScreen({ onOpenOffer, onOpenUser, onBack, onWizardC
             {attention.items.map((i, n) => {
               const inApp = ["offers", "today", "overdue", "support", "verif"].includes(i.key);
               return (
-                <Animated.View key={i.key} entering={FadeInDown.delay(n * 40)}>
+                <Animated.View key={i.key} entering={FadeIn.duration(180)}>
                   <PressableScale scaleTo={0.99} onPress={() => open(i)} style={[styles.item, n < attention.items.length - 1 && styles.divider]}>
                     <View style={[styles.itemIcon, i.tone === "urgent" && styles.itemIconUrgent]}>
                       <Ionicons name={ICON[i.key] ?? "ellipse-outline"} size={18} color={i.tone === "urgent" ? "#B45309" : COLORS.primaryDark} />
@@ -318,7 +318,7 @@ export function PendingOffers({ onOpenOffer, onOpenUser, onBack, onChanged, embe
         }
       >
         {!!notice && (
-          <Animated.View entering={FadeInDown} style={styles.notice}>
+          <Animated.View entering={FadeIn.duration(180)} style={styles.notice}>
             <Ionicons name="checkmark-circle" size={18} color="#166534" />
             <Text style={styles.noticeText}>{notice}</Text>
           </Animated.View>
@@ -343,7 +343,7 @@ export function PendingOffers({ onOpenOffer, onOpenUser, onBack, onChanged, embe
           return (
             <Animated.View
               key={o.id}
-              entering={FadeInDown.delay(Math.min(n, 6) * 50)}
+              entering={FadeIn.duration(180)}
               exiting={dir === "reject" ? FadeOutLeft : FadeOutRight}
               layout={LinearTransition}
               style={[styles.card, busy === o.id && { opacity: 0.5 }]}
@@ -528,7 +528,7 @@ export function TodayTasks({ onBack }: { onBack?: () => void }) {
         }
       >
         {!!notice && (
-          <Animated.View entering={FadeInDown} style={styles.notice}>
+          <Animated.View entering={FadeIn.duration(180)} style={styles.notice}>
             <Ionicons name="information-circle" size={18} color="#166534" />
             <Text style={styles.noticeText}>{notice}</Text>
           </Animated.View>

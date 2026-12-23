@@ -22,7 +22,6 @@ export default function FindAgentScreen({ live, myAgentId, onOpenAgent, onBack }
     <View style={styles.screen}>
       <ScreenHeader title={t("ag.title")} onBack={onBack} />
       <ScrollView contentContainerStyle={styles.content} keyboardShouldPersistTaps="handled" showsVerticalScrollIndicator={false}>
-        <Text style={styles.lead}>{t("ag.lead")}</Text>
         <View style={styles.search}>
           <Ionicons name="search" size={18} color={COLORS.subtle} />
           <TextInput

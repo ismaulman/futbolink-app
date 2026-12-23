@@ -220,6 +220,63 @@ async def search_rep(pw, run):
         await s.step("Perfil del agente; sin plan: ver planes", noplan, must_see=["Representa a 8 jugadores", "Juan Delantero", "Para pedir representación necesitás un plan", "Ver planes en futbolink.net"])
 
 
+async def recruit_live(pw, run):
+    """Staff con cuenta: buscador (Top 10, ligas, filtros) y Recruit Match (posición busca sola)."""
+    acc = ACCOUNTS["staff (cuenta)"]
+    base = make_server(acc, {})
+    pl = lambda i, n, l, pos, age, club, logo=None: {"id": i, "name": n, "lastname": l, "primaryPosition": pos, "age": age, "nationality": "Argentina",
+        "trayectorias": [{"club": club, "fechaFinalizacion": None, "clubPageLogo": logo}] if club else []}
+    rows = [
+        {"player": pl("m1", "Bruno", "Sosa", "Delantero Centro", 22, "Sportivo Italiano"), "score": 91,
+         "breakdown": [{"key": "position", "status": "match", "points": 30, "weight": 30}, {"key": "age", "status": "match", "points": 20, "weight": 20}, {"key": "league", "status": "partial", "points": 8, "weight": 15}]},
+        {"player": pl("m2", "Iván", "Rojas", "Delantero Centro", 27, None), "score": 64,
+         "breakdown": [{"key": "position", "status": "match", "points": 30, "weight": 30}, {"key": "age", "status": "miss", "points": 0, "weight": 20}]},
+    ]
+    users = [{"id": "u1", "name": "Tomás", "lastname": "Vega", "role": "PLAYER", "primaryPosition": "Extremo Izquierdo", "age": 20, "nationality": "Argentina", "trayectorias": []},
+             {"id": "u2", "name": "Luca", "lastname": "Neri", "role": "PLAYER", "primaryPosition": "Portero", "age": 24, "nationality": "Italia", "trayectorias": [{"club": "ASD Vibonese", "fechaFinalizacion": None}]}]
+    top = [{"id": f"t{i}", "rank": i + 1, "name": n, "lastname": "", "primaryPosition": "Mediocampista Central", "nationality": "Italia", "age": 21 + i, "views": 90 - i * 7}
+           for i, n in enumerate(["Marco Testa", "Pietro Galli", "Nico Russo"])]
+    leagues = [{"id": "lgA", "name": "Serie D", "division": "Cuarta división"}, {"id": "lgB", "name": "Eccellenza", "division": "Quinta división"}]
+
+    async def handler(route):
+        url = route.request.url.split("railway.app", 1)[-1]
+        J = lambda o: route.fulfill(status=200, content_type="application/json", body=json.dumps(o))
+        if url.startswith("/recruit-entitlements/me"):
+            return await J({"plan": {"tier": "PRO"}, "capabilities": {"canSearch": True, "maxResults": None, "allowedFilters": ["age", "nationality", "pasaporteUe", "leagueExperience", "availability", "contract"],
+                                                                      "canSeeCompatibility": True, "canViewContacts": True, "canUseShortlist": True, "canReceiveAlerts": True}})
+        if url.startswith("/recruit-match/featured"): return await J({"results": rows[:1], "total": 1})
+        if url.startswith("/recruit-match/search"): return await J({"results": rows, "total": 2, "criteria": {"position": "Delantero Centro", "profileKind": "FOOTBALLER"}})
+        if url.startswith("/weekly-top/most-viewed"): return await J(top)
+        if url.startswith("/organization-pages/leagues-for-filter"): return await J(leagues)
+        if url.startswith("/user/search/users"):
+            only = [u for u in users if "currentLeagueId=lgA" not in url or u["id"] == "u2"]
+            return await J({"users": only, "total": len(only)})
+        await base(route)
+
+    async with LiveSession(pw, run, "reclutar", acc, handler) as s:
+        s.suite = "Buscador y Recruit Match (cuenta real)"
+
+        async def buscar(pg):
+            await pg.evaluate("window.__e2e.tab('buscar')")
+            await pg.wait_for_timeout(1200)
+        await s.step("Buscador: Top 10, ligas y tarjetas simples", buscar, must_see=["Top 10 de la semana", "Marco Testa", "Serie D", "Eccellenza", "Tomás Vega", "Sin club", "ASD Vibonese"])
+
+        async def liga(pg):
+            await pg.get_by_label("Serie D", exact=True).first.click()
+            await pg.wait_for_timeout(1000)
+        await s.step("Buscador: tocar una liga trae sus jugadores", liga, must_see=["Luca Neri", "1 perfil encontrado"])
+
+        async def match(pg):
+            await pg.evaluate("window.__e2e.open('match')")
+            await pg.wait_for_timeout(1000)
+        await s.step("Recruit Match: posiciones a la vista", match, must_see=["¿Qué posición buscás?", "Delantero Centro", "Más criterios"])
+
+        async def pick(pg):
+            await pg.get_by_label("Delantero Centro", exact=True).first.click()
+            await pg.wait_for_timeout(1600)
+        await s.step("Recruit Match: al tocar la posición busca sola", pick, must_see=["Bruno Sosa", "91% compatible", "Iván Rojas", "Sin club"])
+
+
 async def org_pages(pw, run):
     """Páginas de club y liga con cuenta real: estadio, plantel, qué busca, escalera y grupos."""
     acc = ACCOUNTS["jugador (cuenta)"]

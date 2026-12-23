@@ -1,7 +1,7 @@
 import { Ionicons } from "@expo/vector-icons";
 import { useEffect, useRef, useState } from "react";
 import { ActivityIndicator, Pressable, StyleSheet, View } from "react-native";
-import Animated, { FadeInUp, FadeOutUp } from "react-native-reanimated";
+import Animated, { FadeIn, FadeOutUp } from "react-native-reanimated";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { useTranslation } from "react-i18next";
 import { pingServer } from "../api";
@@ -44,7 +44,7 @@ export default function NetBanner() {
   if (!bad && !back) return null;
   return (
     <View pointerEvents="box-none" style={[styles.wrap, { top: insets.top + 6 }]}>
-      <Animated.View entering={FadeInUp.duration(250)} exiting={FadeOutUp.duration(250)} style={[styles.pill, back && !bad && styles.ok]}>
+      <Animated.View entering={FadeIn.duration(180)} exiting={FadeOutUp.duration(250)} style={[styles.pill, back && !bad && styles.ok]}>
         <Ionicons name={back && !bad ? "checkmark-circle" : !net.online ? "cloud-offline-outline" : "alert-circle-outline"} size={18} color={COLORS.white} />
         <View style={{ flex: 1 }}>
           <Text style={styles.title}>{back && !bad ? t("net.back") : !net.online ? t("net.offlineBanner") : t("net.serverBanner")}</Text>

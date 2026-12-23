@@ -5,7 +5,7 @@
 import { Ionicons } from "@expo/vector-icons";
 import { useEffect, useMemo, useState } from "react";
 import { ScrollView, StyleSheet, View } from "react-native";
-import Animated, { FadeInDown } from "react-native-reanimated";
+import Animated, { FadeIn } from "react-native-reanimated";
 import { useTranslation } from "react-i18next";
 import * as api from "../api";
 import Text from "../components/AppText";
@@ -84,6 +84,9 @@ export default function MyPositionsScreen(props: Props) {
   const [suggest, setSuggest] = useState<Record<string, ShowPlayer[] | null>>({});
   // Jugadores de la liga del club (y la de arriba y la de abajo). Sin club o sin servidor: Recruit Match.
   const [nearby, setNearby] = useState<Record<string, api.NearbyLeague | null>>({});
+  // Solo un puesto muestra sus jugadores a la vez (el primero); los otros, al tocar.
+  const [openIdState, setOpenId] = useState<string | null>(null);
+  const openId = openIdState ?? puestos[0]?.m.id ?? null;
   const [featured, setFeatured] = useState<ShowPlayer[] | null>(null);
 
   // Jugadores que encajan con cada puesto (Recruit Match con cuenta real; en la demo, por posición).
@@ -154,13 +157,13 @@ export default function MyPositionsScreen(props: Props) {
       </Text>
 
       {props.todo.length > 0 && puestos.length > 0 && (
-        <Animated.View entering={FadeInDown.delay(60).duration(400)} style={{ marginTop: 16 }}>
+        <Animated.View entering={FadeIn.duration(180)} style={{ marginTop: 16 }}>
           <TodoList items={props.todo} />
         </Animated.View>
       )}
 
       {puestos.length === 0 ? (
-        <Animated.View entering={FadeInDown.delay(100).duration(450)}>
+        <Animated.View entering={FadeIn.duration(180)}>
           <View style={styles.ask}>
             <Text style={styles.askTitle}>{t("rh.askTitle")}</Text>
             <Text style={styles.askSub}>{t("rh.askSub")}</Text>
@@ -200,7 +203,7 @@ export default function MyPositionsScreen(props: Props) {
             const fresh = p.m.candidates.filter((c) => !c.viewed && !c.interested).length;
             const total = p.m.candidates.length;
             return (
-              <Animated.View key={p.m.id} entering={FadeInDown.delay(100 + i * 60).duration(420)} style={[rs.card, styles.puesto]}>
+              <Animated.View key={p.m.id} entering={FadeIn.duration(180)} style={[rs.card, styles.puesto]}>
                 <PressableScale onPress={() => props.onOpenPuesto(p.m)} style={styles.puestoHead} accessibilityLabel={p.m.title}>
                   <OfferLogo offer={{ logo: p.m.logo ?? p.offer?.logo ?? null, title: p.m.title }} size={44} />
                   <View style={styles.flex}>
@@ -227,7 +230,12 @@ export default function MyPositionsScreen(props: Props) {
                   <Text style={styles.link}>{total > 0 ? t("rh.seeApplicants") : t("rh.seePuesto")}</Text>
                 </PressableScale>
 
-                {nearby[p.m.id] ? (
+                {openId !== p.m.id && (nearby[p.m.id] || p.m.id in suggest) ? (
+                  <PressableScale onPress={() => setOpenId(p.m.id)} style={styles.fitHead} accessibilityLabel={t("rh.showPlayers")}>
+                    <Text style={styles.link}>{t("rh.showPlayers")}</Text>
+                    <Ionicons name="chevron-down" size={15} color={COLORS.primaryDark} />
+                  </PressableScale>
+                ) : nearby[p.m.id] ? (
                   <>
                     <View style={styles.fitHead}>
                       <Text style={styles.fitTitle}>{t("rh.nearbyTitle")}</Text>

@@ -5,7 +5,7 @@
 import { Ionicons } from "@expo/vector-icons";
 import { useEffect, useState } from "react";
 import { Alert, KeyboardAvoidingView, Linking, Modal, Platform, Pressable, StyleSheet, TextInput, View } from "react-native";
-import Animated, { FadeIn, FadeInDown } from "react-native-reanimated";
+import Animated, { FadeIn } from "react-native-reanimated";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { useTranslation } from "react-i18next";
 import * as api from "../api";
@@ -130,7 +130,7 @@ export default function SafetySheet({ open, onClose, name, userId, threadId, liv
               </Animated.View>
             )}
             {stage === "report" && (
-              <Animated.View entering={FadeInDown.duration(220)}>
+              <Animated.View entering={FadeIn.duration(180)}>
                 <View style={{ flexDirection: "row", alignItems: "center", gap: 8 }}>
                   <Pressable onPress={() => setStage("menu")} hitSlop={8}>
                     <Ionicons name="chevron-back" size={22} color={COLORS.ink} />
@@ -155,7 +155,7 @@ export default function SafetySheet({ open, onClose, name, userId, threadId, liv
               </Animated.View>
             )}
             {stage === "confirm" && (
-              <Animated.View entering={FadeInDown.duration(220)} style={{ alignItems: "center" }}>
+              <Animated.View entering={FadeIn.duration(180)} style={{ alignItems: "center" }}>
                 <View style={[styles.icon, { width: 56, height: 56, borderRadius: 28, backgroundColor: "#FEF2F2" }]}>
                   <Ionicons name="ban-outline" size={28} color={COLORS.danger} />
                 </View>

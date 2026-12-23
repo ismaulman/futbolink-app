@@ -9,7 +9,7 @@ import * as Google from "expo-auth-session/providers/google";
 import * as WebBrowser from "expo-web-browser";
 import { ReactNode, useEffect, useState } from "react";
 import { Modal, Platform, Pressable, ScrollView, StyleSheet, View } from "react-native";
-import Animated, { FadeIn, FadeInDown } from "react-native-reanimated";
+import Animated, { FadeIn } from "react-native-reanimated";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { useTranslation } from "react-i18next";
 import * as api from "../api";
@@ -169,7 +169,7 @@ export function GoogleSignupSheet({ data, onClose, onDone }: { data: GoogleSignu
             {cats.map((c, i) => {
               const on = cat === c.id;
               return (
-                <Animated.View key={c.id} entering={FadeInDown.delay(i * 60)}>
+                <Animated.View key={c.id} entering={FadeIn.duration(180)}>
                   <Pressable onPress={() => pick(c.id)} style={[styles.cat, on && styles.catOn]}>
                     <View style={[styles.catIcon, on && { backgroundColor: COLORS.primary }]}>
                       <Ionicons name={c.icon} size={20} color={on ? COLORS.white : COLORS.primaryDark} />

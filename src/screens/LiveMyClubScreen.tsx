@@ -1,7 +1,7 @@
 import { Ionicons } from "@expo/vector-icons";
 import { ReactNode, useCallback, useEffect, useState } from "react";
 import { ActivityIndicator, Alert, Image, KeyboardAvoidingView, Platform, Pressable, ScrollView, StyleSheet, TextInput, View } from "react-native";
-import Animated, { FadeIn, FadeInDown, FadeInLeft, FadeInRight, LinearTransition } from "react-native-reanimated";
+import Animated, { FadeIn, FadeInLeft, FadeInRight, LinearTransition } from "react-native-reanimated";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { useTranslation } from "react-i18next";
 import * as api from "../api";
@@ -178,7 +178,7 @@ export default function LiveMyClubScreen({ onOpenUser, onOpenMatch, onOpenPage, 
               <Button title={t("orgw.retry")} variant="outline" size="md" onPress={load} style={{ marginTop: 12 }} />
             </View>
           ) : pendingName ? (
-            <Animated.View entering={FadeInDown} style={[styles.card, styles.center]}>
+            <Animated.View entering={FadeIn.duration(180)} style={[styles.card, styles.center]}>
               <View style={styles.bigIcon}>
                 <Ionicons name="time-outline" size={28} color={COLORS.primaryDark} />
               </View>
@@ -401,7 +401,7 @@ export default function LiveMyClubScreen({ onOpenUser, onOpenMatch, onOpenPage, 
         )}
 
         {club && n && (
-          <Animated.View entering={FadeInDown} style={styles.summary}>
+          <Animated.View entering={FadeIn.duration(180)} style={styles.summary}>
             <View style={styles.summaryTop}>
               <Crest name={club.name} logo={club.logoUrl} size={44} />
               <View style={styles.flex}>
@@ -450,7 +450,7 @@ export default function LiveMyClubScreen({ onOpenUser, onOpenMatch, onOpenPage, 
               n.positions.map((pos, i) => {
                 const r = suggest[pos];
                 return (
-                  <Animated.View key={pos} entering={FadeInDown.delay(i * 60)} style={styles.card}>
+                  <Animated.View key={pos} entering={FadeIn.duration(180)} style={styles.card}>
                     <View style={styles.posHead}>
                       <Text style={styles.posTitle}>{tc(pos)}</Text>
                       {r && r.total > 0 && (

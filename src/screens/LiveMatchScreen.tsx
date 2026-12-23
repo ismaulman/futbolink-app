@@ -2,7 +2,7 @@ import { Ionicons } from "@expo/vector-icons";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import VerifiedBadge from "../components/VerifiedBadge";
 import { ActivityIndicator, KeyboardAvoidingView, Linking, Modal, Platform, Pressable, ScrollView, type ScrollViewInstance, StyleSheet, TextInput, View } from "react-native";
-import Animated, { FadeIn, FadeInDown, FadeOut, LinearTransition, useAnimatedStyle, useSharedValue, withRepeat, withTiming, Easing } from "react-native-reanimated";
+import Animated, { Easing, FadeIn, FadeOut, LinearTransition, useAnimatedStyle, useSharedValue, withRepeat, withTiming } from "react-native-reanimated";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { useTranslation } from "react-i18next";
 import * as api from "../api";
@@ -12,6 +12,8 @@ import Crest from "../components/Crest";
 import Flag from "../components/Flag";
 import { abbrOf } from "../components/PositionField";
 import ScreenHeader from "../components/ScreenHeader";
+import { ClubMark } from "../components/PlayerRow";
+import Svg, { Circle } from "react-native-svg";
 import { POSITIONS, STAFF_ROLES } from "../data";
 import { tc } from "../i18n";
 import { OfferDraft } from "../offerDraft";
@@ -38,7 +40,7 @@ const STATUS_ICON = { match: "checkmark-circle", partial: "remove-circle", miss:
 const PLAYER_POS = POSITIONS.filter((p) => p !== "Todas");
 const ALL = "*";
 const PAGE = 20;
-const MIN_LOADER_MS = 1800;
+const MIN_LOADER_MS = 700;
 // Filtro → capacidad del plan (igual que recruitFilterGate de la web).
 const CAP = { age: "age", nationality: "nationality", citizenship: "pasaporteUe", league: "leagueExperience", availability: "availability", budget: "contract" } as const;
 const SAL_ORDER = api.SALARY_RANGES.map((r) => r.value);
@@ -158,6 +160,24 @@ export default function LiveMatchScreen({ onOpenUser, onBack, initial, onPublish
   }, []);
 
   const set = (patch: Partial<Filters>) => setFilters((f) => ({ ...f, ...patch }));
+  // Al elegir posición o quitar un criterio se vuelve a buscar solo (sin botón "Buscar").
+  const auto = useRef(false);
+  useEffect(() => {
+    if (!auto.current) return;
+    auto.current = false;
+    if (filters.position) search(filters);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [filters, league]);
+  const pickPosition = (p: string) => {
+    haptic.select();
+    if (!p) {
+      set({ position: "" });
+      setRes(null);
+      return;
+    }
+    auto.current = true;
+    set({ position: p, offset: 0 });
+  };
 
   // Chips arriba de los resultados: cada criterio se puede quitar de a uno.
   const chips = useMemo(() => {
@@ -314,46 +334,34 @@ export default function LiveMatchScreen({ onOpenUser, onBack, initial, onPublish
       />
       <KeyboardAvoidingView style={{ flex: 1 }} behavior={Platform.OS === "ios" ? "padding" : undefined}>
         <ScrollView ref={scroll} contentContainerStyle={styles.content} keyboardShouldPersistTaps="handled" showsVerticalScrollIndicator={false}>
-          <Text style={styles.h1}>{rm("heroHeadline")}</Text>
-
           {ent !== undefined && ent && <PlanBanner ent={ent} />}
 
-          {/* ---------- IA ---------- */}
+          {/* ---------- IA: describilo con tus palabras ---------- */}
           <View style={styles.ai}>
-            <View style={styles.aiHead}>
-              <View style={styles.aiIcon}>
-                <Ionicons name="sparkles" size={16} color={COLORS.white} />
-              </View>
-              <View style={{ flex: 1 }}>
-                <Text style={styles.aiTitle}>{rm("aiTitle")}</Text>
-                {msgs.length === 0 && <Text style={styles.aiSub}>{rm("aiSubtitle")}</Text>}
-              </View>
-              {msgs.length > 0 && (
-                <Pressable onPress={() => setMsgs([])} hitSlop={8}>
-                  <Text style={styles.link}>{rm("aiReset")}</Text>
-                </Pressable>
-              )}
-            </View>
             {(msgs.length > 0 || thinking) && (
               <View style={styles.bubbles}>
                 {msgs.map((m) => (
-                  <Animated.View key={m.id} entering={FadeInDown.duration(200)} style={[styles.bubble, m.role === "user" ? styles.bubbleMe : m.local ? styles.bubbleWarn : styles.bubbleAi]}>
+                  <Animated.View key={m.id} entering={FadeIn.duration(160)} style={[styles.bubble, m.role === "user" ? styles.bubbleMe : m.local ? styles.bubbleWarn : styles.bubbleAi]}>
                     <Text style={[styles.bubbleText, m.role === "user" && { color: COLORS.white }, m.local && { color: "#92400E" }]}>{m.content}</Text>
                   </Animated.View>
                 ))}
                 {thinking && (
-                  <Animated.View entering={FadeIn} style={[styles.bubble, styles.bubbleAi, { flexDirection: "row", gap: 8, alignItems: "center" }]}>
+                  <View style={[styles.bubble, styles.bubbleAi, { flexDirection: "row", gap: 8, alignItems: "center" }]}>
                     <ActivityIndicator size="small" color={COLORS.primary} />
                     <Text style={styles.bubbleText}>{rm("aiThinking")}</Text>
-                  </Animated.View>
+                  </View>
                 )}
+                <Pressable onPress={() => setMsgs([])} hitSlop={8} style={{ alignSelf: "flex-end" }}>
+                  <Text style={styles.link}>{rm("aiReset")}</Text>
+                </Pressable>
               </View>
             )}
             <View style={styles.aiInputRow}>
+              <Ionicons name="sparkles" size={18} color={COLORS.primary} style={{ marginBottom: 12 }} />
               <TextInput
                 value={draft}
                 onChangeText={setDraft}
-                placeholder={rm("aiPlaceholder")}
+                placeholder={rm("aiPlaceholderShort")}
                 placeholderTextColor={COLORS.subtle}
                 style={styles.aiInput}
                 multiline
@@ -362,82 +370,76 @@ export default function LiveMatchScreen({ onOpenUser, onBack, initial, onPublish
                 blurOnSubmit
                 onSubmitEditing={sendAi}
               />
-              <Pressable onPress={sendAi} disabled={!draft.trim() || thinking || loading} style={[styles.send, (!draft.trim() || thinking) && { opacity: 0.4 }]}>
-                <Ionicons name="arrow-up" size={20} color={COLORS.white} />
+              <Pressable onPress={sendAi} disabled={!draft.trim() || thinking || loading} style={[styles.send, (!draft.trim() || thinking) && { opacity: 0.35 }]} accessibilityLabel={rm("search")}>
+                <Ionicons name="arrow-up" size={18} color={COLORS.white} />
               </Pressable>
             </View>
           </View>
 
-          <View style={styles.orRow}>
-            <View style={styles.orLine} />
-            <Text style={styles.orText}>{rm("orFilter")}</Text>
-            <View style={styles.orLine} />
+          {/* ---------- Jugadores / Staff ---------- */}
+          <View style={styles.seg}>
+            {(["FOOTBALLER", "STAFF"] as const).map((k) => (
+              <Pressable
+                key={k}
+                onPress={() => {
+                  if (k === kind) return;
+                  haptic.select();
+                  set({ profileKind: k, position: "" });
+                  setRes(null);
+                }}
+                style={[styles.segBtn, kind === k && styles.segOn]}
+              >
+                <Text style={[styles.segText, kind === k && styles.segTextOn]}>{rm(k === "STAFF" ? "staff" : "footballer")}</Text>
+              </Pressable>
+            ))}
           </View>
 
-          {/* ---------- formulario ---------- */}
-          <View style={styles.form}>
-            <View style={styles.seg}>
-              {(["FOOTBALLER", "STAFF"] as const).map((k) => (
-                <Pressable
-                  key={k}
-                  onPress={() => {
-                    if (k === kind) return;
-                    haptic.select();
-                    set({ profileKind: k, position: "" });
-                    setRes(null);
-                  }}
-                  style={[styles.segBtn, kind === k && styles.segOn]}
-                >
-                  <Text style={[styles.segText, kind === k && styles.segTextOn]}>{rm(k === "STAFF" ? "staff" : "footballer")}</Text>
+          {/* ---------- Posición: todas a la vista; al tocar, busca sola ---------- */}
+          <Text style={styles.label}>{kind === "STAFF" ? rm("pickPuesto") : rm("pickPosition")}</Text>
+          <View style={styles.posGrid}>
+            {options.map((p) => {
+              const on = filters.position === p;
+              return (
+                <Pressable key={p} onPress={() => pickPosition(on ? "" : p)} style={[styles.pos, kind === "STAFF" && styles.posWide, on && styles.posOn]} accessibilityState={{ selected: on }} accessibilityLabel={tc(p)}>
+                  {kind === "FOOTBALLER" && <Text style={[styles.posAbbr, on && styles.posAbbrOn]}>{abbrOf(p)}</Text>}
+                  <Text style={[styles.posText, on && styles.posTextOn]} numberOfLines={2}>
+                    {tc(p)}
+                  </Text>
                 </Pressable>
-              ))}
-            </View>
+              );
+            })}
+          </View>
 
-            <Text style={styles.label}>
-              {kind === "STAFF" ? rm("puestoLabel") : rm("positionLabel")} <Text style={styles.req}>· {rm("required")}</Text>
-            </Text>
-            <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.chipsRow}>
-              {options.map((p) => {
-                const on = filters.position === p;
-                return (
-                  <Pressable key={p} onPress={() => (haptic.select(), set({ position: on ? "" : p }))} style={[styles.chip, on && styles.chipOn]}>
-                    {kind === "FOOTBALLER" && <Text style={[styles.abbr, on && styles.chipTextOn]}>{abbrOf(p)}</Text>}
-                    <Text style={[styles.chipText, on && styles.chipTextOn]}>{tc(p)}</Text>
-                  </Pressable>
-                );
-              })}
-            </ScrollView>
-
-            <Pressable onPress={() => (haptic.tap(), setMoreOpen(true))} style={styles.moreRow}>
-              <Ionicons name="options-outline" size={18} color={COLORS.primaryDark} />
-              <Text style={styles.moreText}>{rm("refine")}</Text>
+          {/* ---------- Criterios: se quitan al toque; "Más criterios" abre el resto ---------- */}
+          <ScrollView horizontal showsHorizontalScrollIndicator={false} style={styles.critWrap} contentContainerStyle={styles.critRow}>
+            <Pressable onPress={() => (haptic.tap(), setMoreOpen(true))} style={styles.moreChip}>
+              <Ionicons name="options-outline" size={16} color={COLORS.ink} />
+              <Text style={styles.moreChipText}>{rm("refineShort")}</Text>
               {chips.length > 0 && (
                 <View style={styles.countPill}>
                   <Text style={styles.countText}>{chips.length}</Text>
                 </View>
               )}
-              <Ionicons name="chevron-forward" size={16} color={COLORS.primaryDark} />
             </Pressable>
-
-            {chips.length > 0 && (
-              <Animated.View layout={LinearTransition} style={[styles.wrap, { marginTop: 10 }]}>
-                {chips.map((c) => (
-                  <Animated.View key={c.key} entering={FadeIn} exiting={FadeOut} style={styles.activeChip}>
-                    <Text style={styles.activeChipText} numberOfLines={1}>
-                      {c.label}
-                    </Text>
-                    <Pressable onPress={() => (haptic.tap(), c.clear())} hitSlop={8}>
-                      <Ionicons name="close" size={14} color={COLORS.primaryDark} />
-                    </Pressable>
-                  </Animated.View>
-                ))}
-              </Animated.View>
-            )}
-
-            {!!error && <Text style={styles.error}>{error}</Text>}
-            <Button title={loading ? rm("searching") : rm("search")} icon="search" onPress={() => search(filters)} loading={loading} style={{ marginTop: 14 }} />
-            <Text style={[styles.hint, { textAlign: "center" }]}>{rm("noFilterDrops")}</Text>
-          </View>
+            {chips.map((c) => (
+              <Pressable
+                key={c.key}
+                onPress={() => {
+                  haptic.tap();
+                  auto.current = true;
+                  c.clear();
+                }}
+                style={styles.activeChip}
+                accessibilityLabel={c.label}
+              >
+                <Text style={styles.activeChipText} numberOfLines={1}>
+                  {c.label}
+                </Text>
+                <Ionicons name="close" size={14} color={COLORS.white} />
+              </Pressable>
+            ))}
+          </ScrollView>
+          {!!error && <Text style={styles.error}>{error}</Text>}
 
           {/* ---------- resultados ---------- */}
           <View onLayout={(e) => (resultsY.current = e.nativeEvent.layout.y)}>
@@ -460,7 +462,7 @@ export default function LiveMatchScreen({ onOpenUser, onBack, initial, onPublish
                 </View>
 
                 {res?.criteria?.position && (
-                  <Animated.View entering={FadeInDown} style={styles.alertBox}>
+                  <Animated.View entering={FadeIn.duration(180)} style={styles.alertBox}>
                     <Ionicons name="notifications-outline" size={20} color={COLORS.primaryDark} />
                     <Text style={[styles.body, { flex: 1 }]}>{rm("alertAsk")}</Text>
                     <Pressable onPress={saveAlert} disabled={alert !== "idle"} style={[styles.alertBtn, alert === "saved" && { backgroundColor: COLORS.primarySoft }]}>
@@ -488,7 +490,9 @@ export default function LiveMatchScreen({ onOpenUser, onBack, initial, onPublish
                     {res && onPublishOffer && <Button title={rm("publishAsOffer")} icon="add" variant="outline" onPress={publish} style={{ marginTop: 12, alignSelf: "stretch" }} />}
                   </View>
                 ) : (
-                  shown.rows.map((r, i) => (
+                  <View style={styles.list}>
+                  {res && searchedLocked && <Text style={[styles.hint, { paddingVertical: 10 }]}>{rm("compatLocked")}</Text>}
+                  {shown.rows.map((r, i) => (
                     <MatchCard
                       key={r.user.id}
                       r={r}
@@ -500,7 +504,8 @@ export default function LiveMatchScreen({ onOpenUser, onBack, initial, onPublish
                         onOpenUser(r.user);
                       }}
                     />
-                  ))
+                  ))}
+                  </View>
                 )}
                 {res && res.rows.length < res.total && (ent?.caps.maxResults == null || res.rows.length < ent.caps.maxResults) && (
                   <Button title={rm("more")} variant="outline" onPress={() => search(filters, res.rows.length)} loading={loading} style={{ marginTop: 10 }} />
@@ -588,7 +593,7 @@ function Calculating() {
         <Animated.View style={[styles.calcRing, ring]} />
         <Ionicons name="sparkles" size={24} color={COLORS.primary} />
       </View>
-      <Animated.Text key={i} entering={FadeInDown.duration(200)} style={styles.calcText}>
+      <Animated.Text key={i} entering={FadeIn.duration(180)} style={styles.calcText}>
         {t(`rm.${steps[i]}`)}…
       </Animated.Text>
       <Text style={styles.hint}>{t("rm.searchingHint")}</Text>
@@ -597,17 +602,37 @@ function Calculating() {
 }
 
 // ------------------------------------------------------------ tarjeta
+// Anillo de compatibilidad alrededor de la foto: se llena según el porcentaje.
+function ScoreRing({ score, color, size = 58, children }: { score: number | null; color: string; size?: number; children: React.ReactNode }) {
+  const r = (size - 4) / 2;
+  const c = 2 * Math.PI * r;
+  return (
+    <View style={{ width: size, height: size, alignItems: "center", justifyContent: "center" }}>
+      <Svg width={size} height={size} style={StyleSheet.absoluteFill}>
+        <Circle cx={size / 2} cy={size / 2} r={r} stroke={COLORS.border} strokeWidth={3} fill="none" />
+        {score !== null && (
+          <Circle cx={size / 2} cy={size / 2} r={r} stroke={color} strokeWidth={3} fill="none" strokeLinecap="round" strokeDasharray={`${(c * score) / 100} ${c}`} transform={`rotate(-90 ${size / 2} ${size / 2})`} />
+        )}
+      </Svg>
+      {children}
+    </View>
+  );
+}
+
 function MatchCard({ r, i, locked, hideWhy, onOpen }: { r: api.MatchRow; i: number; locked: boolean; hideWhy: boolean; onOpen: () => void }) {
   const { t } = useTranslation();
   const [open, setOpen] = useState(false);
   const u = r.user;
   const role = u.isPlayer ? u.position : u.puesto;
-  const tone = r.score === null ? COLORS.muted : r.score >= 75 ? COLORS.primary : r.score >= 50 ? "#F59E0B" : "#EF4444";
   const showScore = !locked && r.score !== null;
+  const tone = !showScore ? COLORS.border : r.score! >= 75 ? COLORS.primary : r.score! >= 50 ? "#F59E0B" : "#EF4444";
+  const known = r.breakdown.filter((b) => b.status !== "unknown");
   return (
-    <Animated.View entering={FadeInDown.delay(Math.min(i, 8) * 40).duration(260)} layout={LinearTransition} style={styles.card}>
-      <PressableScale onPress={onOpen} scaleTo={0.99} style={styles.cardTop}>
-        <Avatar name={u.name} uri={u.imgUrl ?? undefined} size={54} />
+    <View style={[styles.card, i === 0 && { borderTopWidth: 0 }]}>
+      <PressableScale onPress={onOpen} scaleTo={0.98} style={styles.cardTop} accessibilityLabel={u.name}>
+        <ScoreRing score={showScore ? r.score : null} color={tone}>
+          <Avatar name={u.name} uri={u.imgUrl ?? undefined} size={48} />
+        </ScoreRing>
         <View style={styles.flex}>
           <View style={styles.nameRow}>
             <Text style={styles.name} numberOfLines={1}>
@@ -615,60 +640,39 @@ function MatchCard({ r, i, locked, hideWhy, onOpen }: { r: api.MatchRow; i: numb
             </Text>
             <VerifiedBadge size={15} userId={u.id} show={u.verified} />
           </View>
-          <Text style={styles.meta} numberOfLines={1}>
-            {[role ? tc(role) : "", u.age ? t("player.age", { count: u.age }) : ""].filter(Boolean).join(" · ")}
-          </Text>
           <View style={styles.metaRow}>
-            {!!u.nationality && <Flag country={u.nationality} size={12} />}
-            {!!u.club && <Crest name={u.club} logo={r.clubLogo} size={14} />}
+            {!!u.nationality && <Flag country={u.nationality} size={13} />}
             <Text style={styles.meta} numberOfLines={1}>
-              {[u.club, r.league || (u.nationality ? tc(u.nationality) : "")].filter(Boolean).join(" · ")}
+              {[u.age ? t("pr.age", { n: u.age }) : "", role ? tc(role) : ""].filter(Boolean).join(" · ")}
             </Text>
           </View>
-          {(!!r.salary || !!r.marketValue) && (
-            <Text style={styles.price} numberOfLines={1}>
-              {[r.salary ? t("rm.perMonth", { v: salLabel(r.salary) }) : "", r.marketValue ? t("rm.value", { v: r.marketValue }) : ""].filter(Boolean).join(" · ")}
-            </Text>
+          {showScore && (
+            <Text style={[styles.scoreLine, { color: tone }]}>{t("rm.compatShort", { n: r.score })}</Text>
           )}
         </View>
-        {showScore ? (
-          <View style={[styles.score, { borderColor: tone }]}>
-            <Text style={[styles.scoreText, { color: tone }]}>{r.score}%</Text>
-          </View>
-        ) : !hideWhy ? (
-          <View style={styles.scoreLocked}>
-            <Ionicons name="lock-closed" size={16} color={COLORS.muted} />
-          </View>
-        ) : null}
+        <ClubMark club={u.hasClub ? u.club : ""} logo={r.clubLogo} />
       </PressableScale>
-      {!hideWhy &&
-        (showScore && r.breakdown.length > 0 ? (
-          <>
-            <Pressable onPress={() => (haptic.tap(), setOpen((o) => !o))} style={styles.whyRow}>
-              <Text style={styles.why}>{t("rm.why")}</Text>
-              <Ionicons name={open ? "chevron-up" : "chevron-down"} size={14} color={COLORS.primaryDark} />
-              <View style={styles.dots}>
-                {r.breakdown
-                  .filter((b) => b.status !== "unknown")
-                  .map((b) => (
-                    <View key={b.key} style={[styles.dot, { backgroundColor: STATUS_COLOR[b.status] }]} />
-                  ))}
+      {!hideWhy && showScore && known.length > 0 && (
+        <>
+          <Pressable onPress={() => (haptic.tap(), setOpen((o) => !o))} style={styles.whyRow}>
+            <View style={styles.dots}>
+              {known.map((b) => (
+                <View key={b.key} style={[styles.dot, { backgroundColor: STATUS_COLOR[b.status] }]} />
+              ))}
+            </View>
+            <Text style={styles.why}>{open ? t("rm.whyHide") : t("rm.why")}</Text>
+            <Ionicons name={open ? "chevron-up" : "chevron-down"} size={14} color={COLORS.primaryDark} />
+          </Pressable>
+          {open &&
+            known.map((b) => (
+              <View key={b.key} style={styles.bd}>
+                <Ionicons name={STATUS_ICON[b.status] ?? "help-circle"} size={16} color={STATUS_COLOR[b.status] ?? COLORS.muted} />
+                <Text style={styles.bdText}>{t(`rm.breakdown_${b.key}_${b.status}`, { defaultValue: b.label ?? b.key })}</Text>
               </View>
-            </Pressable>
-            {open &&
-              r.breakdown
-                .filter((b) => b.status !== "unknown")
-                .map((b) => (
-                  <Animated.View key={b.key} entering={FadeIn} style={styles.bd}>
-                    <Ionicons name={STATUS_ICON[b.status] ?? "help-circle"} size={16} color={STATUS_COLOR[b.status] ?? COLORS.muted} />
-                    <Text style={styles.bdText}>{t(`rm.breakdown_${b.key}_${b.status}`, { defaultValue: b.label ?? b.key })}</Text>
-                  </Animated.View>
-                ))}
-          </>
-        ) : locked ? (
-          <Text style={[styles.hint, { marginTop: 8 }]}>{t("rm.compatLocked")}</Text>
-        ) : null)}
-    </Animated.View>
+            ))}
+        </>
+      )}
+    </View>
   );
 }
 
@@ -1058,7 +1062,7 @@ function HelpSheet({ open, onClose }: { open: boolean; onClose: () => void }) {
       <Pressable style={styles.backdrop} onPress={onClose} />
       <View style={[styles.help, { paddingBottom: Math.max(insets.bottom, 16) }]}>
         <Text style={styles.hint}>{t("rm.guideStep", { n: i + 1, total: n })}</Text>
-        <Animated.View key={i} entering={FadeInDown.duration(220)} style={{ alignItems: "center", marginVertical: 14 }}>
+        <Animated.View key={i} entering={FadeIn.duration(180)} style={{ alignItems: "center", marginVertical: 14 }}>
           <View style={styles.helpIcon}>
             <Ionicons name={icons[i]} size={28} color={COLORS.white} />
           </View>
@@ -1111,7 +1115,7 @@ const styles = StyleSheet.create({
   plan: { flexDirection: "row", alignItems: "center", gap: 10, padding: 12, borderRadius: RADIUS.md, backgroundColor: COLORS.primarySoft, marginBottom: 12 },
   planBtn: { paddingHorizontal: 12, height: 32, borderRadius: RADIUS.pill, backgroundColor: COLORS.primary, alignItems: "center", justifyContent: "center" },
   planBtnText: { fontSize: 12, fontWeight: "700", color: COLORS.white },
-  ai: { padding: 14, borderRadius: RADIUS.lg, backgroundColor: COLORS.white, borderWidth: 1.5, borderColor: COLORS.primaryBorder ?? COLORS.primary, ...SHADOW.card },
+  ai: { marginTop: 4 },
   aiHead: { flexDirection: "row", alignItems: "flex-start", gap: 10 },
   aiIcon: { width: 30, height: 30, borderRadius: 15, backgroundColor: COLORS.primary, alignItems: "center", justifyContent: "center" },
   aiTitle: { fontSize: 15, fontWeight: "800", color: COLORS.ink },
@@ -1122,15 +1126,15 @@ const styles = StyleSheet.create({
   bubbleAi: { alignSelf: "flex-start", backgroundColor: COLORS.surface, borderBottomLeftRadius: 4 },
   bubbleWarn: { alignSelf: "flex-start", backgroundColor: "#FFFBEB", borderWidth: 1, borderColor: "#FDE68A" },
   bubbleText: { fontSize: 14, color: COLORS.ink, lineHeight: 19 },
-  aiInputRow: { flexDirection: "row", alignItems: "flex-end", gap: 8, marginTop: 12 },
-  aiInput: { flex: 1, fontFamily: FONT.regular, minHeight: 44, maxHeight: 110, paddingHorizontal: 14, paddingTop: 11, paddingBottom: 11, fontSize: 14, color: COLORS.ink, borderRadius: 22, backgroundColor: COLORS.surface },
-  send: { width: 44, height: 44, borderRadius: 22, backgroundColor: COLORS.primary, alignItems: "center", justifyContent: "center" },
+  aiInputRow: { flexDirection: "row", alignItems: "flex-end", gap: 8, paddingLeft: 14, paddingRight: 5, paddingVertical: 5, borderRadius: 24, borderWidth: 1, borderColor: COLORS.border, backgroundColor: COLORS.white, ...SHADOW.card },
+  aiInput: { flex: 1, fontFamily: FONT.regular, minHeight: 40, maxHeight: 110, paddingTop: 10, paddingBottom: 10, fontSize: 15, color: COLORS.ink },
+  send: { width: 38, height: 38, borderRadius: 19, backgroundColor: COLORS.primary, alignItems: "center", justifyContent: "center" },
   orRow: { flexDirection: "row", alignItems: "center", gap: 10, marginVertical: 14 },
   orLine: { flex: 1, height: StyleSheet.hairlineWidth, backgroundColor: COLORS.border },
   orText: { fontSize: 12, color: COLORS.muted },
   form: { padding: 14, borderRadius: RADIUS.lg, backgroundColor: COLORS.white, borderWidth: 1, borderColor: COLORS.border, ...SHADOW.card },
-  seg: { flexDirection: "row", backgroundColor: COLORS.surface, borderRadius: RADIUS.pill, padding: 3 },
-  segBtn: { flex: 1, height: 38, borderRadius: RADIUS.pill, alignItems: "center", justifyContent: "center" },
+  seg: { flexDirection: "row", backgroundColor: COLORS.surface, borderRadius: RADIUS.sm, padding: 3, marginTop: 16 },
+  segBtn: { flex: 1, height: 34, borderRadius: RADIUS.sm - 2, alignItems: "center", justifyContent: "center" },
   segOn: { backgroundColor: COLORS.white, ...SHADOW.card },
   segText: { fontSize: 14, color: COLORS.muted },
   segTextOn: { color: COLORS.ink, fontWeight: "700" },
@@ -1147,8 +1151,8 @@ const styles = StyleSheet.create({
   moreText: { flex: 1, fontSize: 14, fontWeight: "700", color: COLORS.primaryDark },
   countPill: { minWidth: 22, height: 22, borderRadius: 11, paddingHorizontal: 6, backgroundColor: COLORS.primary, alignItems: "center", justifyContent: "center" },
   countText: { fontSize: 12, fontWeight: "800", color: COLORS.white },
-  activeChip: { flexDirection: "row", alignItems: "center", gap: 6, maxWidth: "100%", paddingLeft: 12, paddingRight: 8, height: 32, borderRadius: RADIUS.pill, backgroundColor: COLORS.primarySoft },
-  activeChipText: { fontSize: 12, fontWeight: "700", color: COLORS.primaryDark, flexShrink: 1 },
+  activeChip: { flexDirection: "row", alignItems: "center", gap: 6, paddingLeft: 12, paddingRight: 10, height: 34, borderRadius: 17, backgroundColor: COLORS.ink },
+  activeChipText: { fontSize: 13, fontWeight: "600", color: COLORS.white, maxWidth: 200 },
   row2: { flexDirection: "row", gap: 10 },
   input: { flex: 1, minWidth: 0, fontFamily: FONT.regular, height: 46, paddingHorizontal: 14, fontSize: 15, color: COLORS.ink, borderRadius: RADIUS.md, borderWidth: 1.5, borderColor: COLORS.border },
   hint: { fontSize: 12, color: COLORS.muted, lineHeight: 17, marginTop: 6 },
@@ -1162,7 +1166,21 @@ const styles = StyleSheet.create({
   capNoteText: { fontSize: 12, color: COLORS.primaryDark, lineHeight: 17 },
   emptyBox: { alignItems: "center", padding: 22, marginTop: 12, borderRadius: RADIUS.md, borderWidth: 1, borderStyle: "dashed", borderColor: COLORS.border, backgroundColor: COLORS.white },
   empty: { fontSize: 14, color: COLORS.muted, textAlign: "center", marginTop: 12, paddingHorizontal: 16 },
-  card: { padding: 14, marginTop: 10, borderRadius: RADIUS.md, backgroundColor: COLORS.white, borderWidth: 1, borderColor: COLORS.border },
+  posGrid: { flexDirection: "row", flexWrap: "wrap", gap: 8, marginTop: 10 },
+  pos: { width: "31.5%", minHeight: 58, paddingHorizontal: 6, paddingVertical: 8, borderRadius: RADIUS.sm, borderWidth: 1, borderColor: COLORS.border, backgroundColor: COLORS.white, alignItems: "center", justifyContent: "center", gap: 2 },
+  posWide: { width: "48.5%", minHeight: 48 },
+  posOn: { borderColor: COLORS.primary, backgroundColor: COLORS.primary },
+  posAbbr: { fontSize: 15, fontWeight: "800", color: COLORS.ink },
+  posAbbrOn: { color: COLORS.white },
+  posText: { fontSize: 11, color: COLORS.muted, textAlign: "center", lineHeight: 14 },
+  posTextOn: { color: COLORS.white, fontWeight: "600" },
+  critWrap: { marginHorizontal: -16, marginTop: 14 },
+  critRow: { gap: 8, paddingHorizontal: 16 },
+  moreChip: { flexDirection: "row", alignItems: "center", gap: 6, height: 34, paddingHorizontal: 12, borderRadius: 17, borderWidth: 1, borderColor: COLORS.border, backgroundColor: COLORS.white },
+  moreChipText: { fontSize: 13, fontWeight: "600", color: COLORS.ink },
+  list: { marginTop: 10, borderRadius: RADIUS.md, borderWidth: 1, borderColor: COLORS.border, backgroundColor: COLORS.white, paddingHorizontal: 12 },
+  scoreLine: { fontSize: 12, fontWeight: "700", marginTop: 3 },
+  card: { paddingVertical: 12, borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: COLORS.border },
   cardTop: { flexDirection: "row", alignItems: "center", gap: 12 },
   nameRow: { flexDirection: "row", alignItems: "center", gap: 6 },
   name: { fontSize: 15, fontWeight: "700", color: COLORS.ink, flexShrink: 1 },
@@ -1172,9 +1190,9 @@ const styles = StyleSheet.create({
   score: { width: 58, height: 58, borderRadius: 29, borderWidth: 3, alignItems: "center", justifyContent: "center" },
   scoreText: { fontSize: 15, fontWeight: "800" },
   scoreLocked: { width: 44, height: 44, borderRadius: 22, backgroundColor: COLORS.surface, alignItems: "center", justifyContent: "center" },
-  whyRow: { flexDirection: "row", alignItems: "center", gap: 4, marginTop: 10 },
+  whyRow: { flexDirection: "row", alignItems: "center", gap: 6, marginTop: 8, marginLeft: 70 },
   why: { fontSize: 13, fontWeight: "600", color: COLORS.primaryDark },
-  dots: { flex: 1, flexDirection: "row", justifyContent: "flex-end", gap: 4 },
+  dots: { flexDirection: "row", gap: 4 },
   dot: { width: 8, height: 8, borderRadius: 4 },
   bd: { flexDirection: "row", alignItems: "center", gap: 8, paddingVertical: 4 },
   bdText: { flex: 1, fontSize: 13, color: COLORS.ink },

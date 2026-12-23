@@ -1,6 +1,6 @@
 import { Ionicons } from "@expo/vector-icons";
 import { useEffect, useRef, useState } from "react";
-import Animated, { FadeInDown } from "react-native-reanimated";
+import Animated, { FadeIn } from "react-native-reanimated";
 import * as api from "../api";
 import Flag from "../components/Flag";
 import { OfferLogo } from "../components/OfferCard";
@@ -112,7 +112,7 @@ export default function MyApplicationsScreen({ offers, statuses, onOpenOffer, on
           visible.map((offer, i) => {
             const st = statusOf(offer);
             return (
-              <Animated.View key={offer.id} entering={FadeInDown.delay(Math.min(i, 6) * 40).duration(220)}>
+              <Animated.View key={offer.id} entering={FadeIn.duration(180)}>
                 <Pressable onPress={() => onOpenOffer(offer)} style={({ pressed }) => [styles.card, pressed && { opacity: 0.85 }]}>
                   <View style={styles.cardTop}>
                     <OfferLogo offer={offer} size={60} />

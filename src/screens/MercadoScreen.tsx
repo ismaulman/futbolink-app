@@ -1,7 +1,7 @@
 import { Ionicons } from "@expo/vector-icons";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { ActivityIndicator, FlatList, Modal, Pressable, ScrollView, StyleSheet, TextInput, View } from "react-native";
-import Animated, { FadeInDown } from "react-native-reanimated";
+import Animated, { FadeIn } from "react-native-reanimated";
 import ReputationBadge from "../components/ReputationBadge";
 import OffersMap from "../components/OffersMap";
 import PressableScale from "../ui/PressableScale";
@@ -310,7 +310,7 @@ export default function MercadoScreen({
         </View>
 
         {view === "offers" && (
-          <Animated.View entering={FadeInDown.duration(200)}>
+          <Animated.View entering={FadeIn.duration(180)}>
             <View style={styles.searchBox}>
               <Ionicons name="search" size={17} color={COLORS.muted} />
               <TextInput

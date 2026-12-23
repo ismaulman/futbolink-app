@@ -4,7 +4,7 @@ import Flag from "../components/Flag";
 import { LinearGradient } from "expo-linear-gradient";
 import { useEffect, useState } from "react";
 import { Image, ScrollView, StyleSheet, View } from "react-native";
-import Animated, { FadeIn, FadeInDown } from "react-native-reanimated";
+import Animated, { FadeIn } from "react-native-reanimated";
 import { useTranslation } from "react-i18next";
 import * as api from "../api";
 import Text from "../components/AppText";
@@ -140,7 +140,7 @@ export default function OrgDetailScreen(props: Props) {
         )}
 
         <View style={[styles.head, banner ? styles.headOverCover : null]}>
-          <Animated.View entering={FadeInDown.duration(240)} style={styles.logoWrap}>
+          <Animated.View entering={FadeIn.duration(180)} style={styles.logoWrap}>
             {isLeague && league?.logo ? (
               <Crest name={league.name} logo={league.logo} size={104} />
             ) : isLeague ? (

@@ -1,7 +1,7 @@
 import { Ionicons } from "@expo/vector-icons";
 import { ComponentProps, useEffect, useMemo, useState } from "react";
 import { ActivityIndicator, Image, KeyboardAvoidingView, Modal, Platform, Pressable, ScrollView, StyleSheet, Switch, TextInput, View } from "react-native";
-import Animated, { FadeIn, FadeInDown, FadeInRight, FadeInLeft } from "react-native-reanimated";
+import Animated, { FadeIn, FadeInLeft, FadeInRight } from "react-native-reanimated";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import Svg, { Line, Path, Rect, Circle } from "react-native-svg";
 import { useTranslation } from "react-i18next";
@@ -889,7 +889,7 @@ function BudgetField({ value, onChange, orgId }: { value: string; onChange: (v: 
       </View>
       {band && <Text style={[styles.bandText, band === "Low" && { color: "#B45309" }, band === "High" && { color: COLORS.primaryDark }]}>{g(`Budget${band}`)}</Text>}
       {open && (
-        <Animated.View entering={FadeInDown.duration(200)} style={styles.refBox}>
+        <Animated.View entering={FadeIn.duration(180)} style={styles.refBox}>
           {ref ? (
             <>
               <Text style={styles.muted}>{g("BudgetRefTitle", { league: data?.league ?? "" })}</Text>

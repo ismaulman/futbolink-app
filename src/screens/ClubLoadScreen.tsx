@@ -16,7 +16,7 @@ import {
   TextInput,
   View,
 } from "react-native";
-import Animated, { FadeInDown, FadeOutLeft, LinearTransition } from "react-native-reanimated";
+import Animated, { FadeIn, FadeOutLeft, LinearTransition } from "react-native-reanimated";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { useTranslation } from "react-i18next";
 import * as api from "../api";
@@ -202,7 +202,7 @@ function QueueList({ onOpen, onCount }: { onOpen: (p: api.QueuePlayer) => void; 
         </Pressable>
       </View>
       {adding && (
-        <Animated.View entering={FadeInDown} style={[styles.card, { gap: 10 }]}>
+        <Animated.View entering={FadeIn.duration(180)} style={[styles.card, { gap: 10 }]}>
           <Text style={styles.label}>{c("addLabel")}</Text>
           <TextInput
             value={addTo}
@@ -233,7 +233,7 @@ function QueueList({ onOpen, onCount }: { onOpen: (p: api.QueuePlayer) => void; 
         const linked = p.entries.reduce((n, e) => n + (e.club?.state === "linked" ? 1 : 0) + (e.liga?.state === "linked" ? 1 : 0), 0);
         const parts = p.entries.reduce((n, e) => n + (e.club ? 1 : 0) + (e.liga ? 1 : 0), 0);
         return (
-          <Animated.View key={p.id} entering={FadeInDown.delay(Math.min(i, 8) * 30)}>
+          <Animated.View key={p.id} entering={FadeIn.duration(180)}>
             <PressableScale scaleTo={0.98} onPress={() => (haptic.tap(), onOpen(p))} style={styles.card}>
               <View style={styles.row}>
                 <Avatar name={p.name} uri={p.photo ?? undefined} size={46} />
@@ -401,7 +401,7 @@ function PlayerLoad({
         {pages === null && <ActivityIndicator color={COLORS.primary} style={{ marginTop: 16 }} />}
 
         {!!msg && (
-          <Animated.View entering={FadeInDown} style={[styles.notice, !msg.ok && styles.noticeErr]}>
+          <Animated.View entering={FadeIn.duration(180)} style={[styles.notice, !msg.ok && styles.noticeErr]}>
             <Ionicons name={msg.ok ? "checkmark-circle" : "alert-circle"} size={18} color={msg.ok ? "#166534" : "#991B1B"} />
             <Text style={[styles.noticeText, !msg.ok && { color: "#991B1B" }]}>{msg.text}</Text>
           </Animated.View>
@@ -505,7 +505,7 @@ function PagesList({ onOpen, onCount }: { onOpen: (p: api.PendingPage, done: (id
         </View>
       )}
       {rows?.map((p, i) => (
-        <Animated.View key={p.id} entering={FadeInDown.delay(Math.min(i, 8) * 25)} exiting={FadeOutLeft} layout={LinearTransition}>
+        <Animated.View key={p.id} entering={FadeIn.duration(180)} exiting={FadeOutLeft} layout={LinearTransition}>
           <PageRow page={p} onPress={() => onOpen(p, done)} />
         </Animated.View>
       ))}
@@ -804,7 +804,7 @@ function PageEditor({ page, onBack, onDone }: { page: api.PendingPage; onBack: (
               )}
             </View>
             {research && (
-              <Animated.View entering={FadeInDown} style={[styles.aiBox, { marginTop: 10 }]}>
+              <Animated.View entering={FadeIn.duration(180)} style={[styles.aiBox, { marginTop: 10 }]}>
                 <Text style={[styles.aiText, { fontWeight: "700" }]}>
                   {research.category
                     ? c("suggestion", {

@@ -9,7 +9,7 @@ import * as WebBrowser from "expo-web-browser";
 import { LinearGradient } from "expo-linear-gradient";
 import { ReactNode, useEffect, useMemo, useState } from "react";
 import { ActivityIndicator, Image, Linking, ScrollView, StyleSheet, View } from "react-native";
-import Animated, { FadeIn, FadeInDown } from "react-native-reanimated";
+import Animated, { FadeIn } from "react-native-reanimated";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { useTranslation } from "react-i18next";
 import * as api from "../api";
@@ -200,7 +200,7 @@ export default function LiveOrgPageScreen(props: Props) {
             <LinearGradient colors={isLeague ? ["#0f3d2e", COLORS.primary] : [COLORS.brand, "#1f2937"]} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={styles.banner} />
           )}
           <View style={styles.body}>
-            <Animated.View entering={FadeInDown.duration(380)} style={styles.logoWrap}>
+            <Animated.View entering={FadeIn.duration(180)} style={styles.logoWrap}>
               {page.logoUrl || !isLeague ? (
                 <Crest name={page.name} logo={page.logoUrl} size={88} />
               ) : (

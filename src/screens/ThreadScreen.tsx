@@ -13,7 +13,7 @@ import {
 import { useTranslation } from "react-i18next";
 import Text from "../components/AppText";
 import ThreadAvatar from "../components/ThreadAvatar";
-import Animated, { FadeInDown, LinearTransition } from "react-native-reanimated";
+import Animated, { FadeIn, LinearTransition } from "react-native-reanimated";
 import AfterAccept from "../components/AfterAccept";
 import CounterOfferSheet from "../components/CounterOfferSheet";
 import ProposalCard from "../components/ProposalCard";
@@ -153,7 +153,7 @@ export default function ThreadScreen({ thread, onBack, onSend, onRespond, onCoun
         showsVerticalScrollIndicator={false}
       >
         {!!thread.offer && (
-          <Animated.View entering={FadeInDown.duration(260)}>
+          <Animated.View entering={FadeIn.duration(180)}>
             {(neg?.counters ?? 0) > 0 && (
               <Text style={styles.counterBadge}>
                 <Ionicons name="swap-horizontal" size={12} /> {t("mp.counterBadge")}
@@ -171,7 +171,7 @@ export default function ThreadScreen({ thread, onBack, onSend, onRespond, onCoun
         )}
         {/* Cómo se negocia: que se entienda que no es "sí o no" */}
         {canRespond && (
-          <Animated.View entering={FadeInDown.duration(240)} style={styles.guide}>
+          <Animated.View entering={FadeIn.duration(180)} style={styles.guide}>
             <Text style={styles.guideTitle}>{t("neg.title")}</Text>
             {(
               [
@@ -191,7 +191,7 @@ export default function ThreadScreen({ thread, onBack, onSend, onRespond, onCoun
           const prev = thread.messages[i - 1];
           const grouped = !!prev && prev.fromMe === m.fromMe;
           return (
-            <Animated.View key={m.id} entering={FadeInDown.duration(220)} layout={LinearTransition} style={[styles.bubbleRow, m.fromMe && styles.bubbleRowMe, grouped && { marginTop: -6 }]}>
+            <Animated.View key={m.id} entering={FadeIn.duration(180)} layout={LinearTransition} style={[styles.bubbleRow, m.fromMe && styles.bubbleRowMe, grouped && { marginTop: -6 }]}>
               {!m.fromMe && (grouped ? <View style={{ width: 28 }} /> : <ThreadAvatar name={m.fromName ?? thread.withName} uri={m.fromImg ?? thread.withImg} platform={m.platform || thread.withPlatform} size={28} />)}
               <View style={[styles.bubble, m.fromMe ? styles.bubbleMe : styles.bubbleOther]}>
                 <Text style={[styles.bubbleText, m.fromMe && styles.bubbleTextMe]}>{m.bodyKey ? t(m.bodyKey) : m.body}</Text>

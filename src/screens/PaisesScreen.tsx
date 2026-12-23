@@ -1,7 +1,7 @@
 import { Ionicons } from "@expo/vector-icons";
 import { useEffect, useState } from "react";
 import { ActivityIndicator, Pressable, ScrollView, StyleSheet, View } from "react-native";
-import Animated, { FadeInDown } from "react-native-reanimated";
+import Animated, { FadeIn } from "react-native-reanimated";
 import { useTranslation } from "react-i18next";
 import Text from "../components/AppText";
 import Crest from "../components/Crest";
@@ -97,7 +97,7 @@ export default function PaisesScreen({ offers, onOpenOffer, onOpenLeague, initia
             <Text style={styles.section}>{t("countries.leagues")}</Text>
             {info.leagues.length === 0 && <Text style={styles.muted}>{t("countries.noLeagues")}</Text>}
             {info.leagues.map((l, i) => (
-              <Animated.View key={l.id} entering={FadeInDown.delay(i * 30).duration(220)}>
+              <Animated.View key={l.id} entering={FadeIn.duration(180)}>
                 <Pressable
                   onPress={() => loadOrgPage(l.id).then((r) => r.league && onOpenLeague?.(r.league)).catch(() => {})}
                   style={({ pressed }) => [styles.card, pressed && styles.pressed]}
@@ -199,7 +199,7 @@ export default function PaisesScreen({ offers, onOpenOffer, onOpenLeague, initia
       {!list && !error && <ActivityIndicator style={styles.loader} color={COLORS.primary} />}
       {list?.length === 0 && <Text style={styles.muted}>{t("countries.empty")}</Text>}
       {list?.map((c, i) => (
-        <Animated.View key={c.country} entering={FadeInDown.delay(Math.min(i, 10) * 25).duration(220)}>
+        <Animated.View key={c.country} entering={FadeIn.duration(180)}>
           <Pressable onPress={() => setCountry(c.country)} style={({ pressed }) => [styles.countryRow, pressed && styles.pressed]}>
             <Flag country={c.country} size={34} />
             <View style={styles.flex}>

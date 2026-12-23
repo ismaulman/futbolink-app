@@ -4,7 +4,7 @@ import VerifiedBadge from "../components/VerifiedBadge";
 import Flag from "../components/Flag";
 import Crest from "../components/Crest";
 import { ActivityIndicator, Pressable, ScrollView, StyleSheet, TextInput, View } from "react-native";
-import Animated, { FadeInDown, LinearTransition } from "react-native-reanimated";
+import Animated, { FadeIn, LinearTransition } from "react-native-reanimated";
 import * as api from "../api";
 import Avatar from "../components/Avatar";
 import PressableScale from "../ui/PressableScale";
@@ -327,7 +327,7 @@ export default function CandidatesScreen({
           <>
             <Text style={styles.sorted}>{t("apps.sortedByMatch")}</Text>
             {visible.map((r, i) => (
-              <Animated.View key={r.id} entering={FadeInDown.delay(Math.min(i, 8) * 40).duration(260)} layout={LinearTransition} style={styles.card}>
+              <Animated.View key={r.id} entering={FadeIn.duration(180)} layout={LinearTransition} style={styles.card}>
                 <Pressable onPress={() => openRow(r)} style={styles.cardTop}>
                   <Avatar name={r.name} uri={r.photo ?? undefined} size={52} />
                   <View style={styles.body}>

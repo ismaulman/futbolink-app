@@ -3,10 +3,9 @@
 // agencia, como la web) y el botón para pedirle representación.
 import { Ionicons } from "@expo/vector-icons";
 import * as WebBrowser from "expo-web-browser";
-import { LinearGradient } from "expo-linear-gradient";
 import { useEffect, useState } from "react";
 import { ActivityIndicator, Image, KeyboardAvoidingView, Linking, Modal, Platform, Pressable, ScrollView, StyleSheet, TextInput, View } from "react-native";
-import Animated, { FadeIn, FadeInDown } from "react-native-reanimated";
+import Animated, { FadeIn } from "react-native-reanimated";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { useTranslation } from "react-i18next";
 import * as api from "../api";
@@ -156,15 +155,11 @@ export default function AgentProfileScreen({ agentId, live, userId, isPlayer, my
   return (
     <View style={styles.screen}>
       <ScrollView contentContainerStyle={{ paddingBottom: 140 }} showsVerticalScrollIndicator={false}>
-        {a.page?.bannerUrl ? (
-          <Image source={{ uri: a.page.bannerUrl }} style={styles.banner} />
-        ) : (
-          <LinearGradient colors={[COLORS.brand, COLORS.primary]} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={styles.banner} />
-        )}
+        {a.page?.bannerUrl ? <Image source={{ uri: a.page.bannerUrl }} style={styles.banner} /> : <View style={{ height: insets.top + 64 }} />}
         <View style={styles.body}>
-          <Animated.View entering={FadeInDown.duration(380)} style={styles.logoWrap}>
-            {a.pageSlug ? <Crest name={a.name} logo={a.imgUrl} size={84} /> : <Avatar name={a.name} uri={a.imgUrl ?? undefined} size={84} />}
-          </Animated.View>
+          <View style={[styles.logoWrap, !a.page?.bannerUrl && styles.logoPlain]}>
+            {a.pageSlug ? <Crest name={a.name} logo={a.imgUrl} size={76} /> : <Avatar name={a.name} uri={a.imgUrl ?? undefined} size={76} />}
+          </View>
           <View style={styles.nameRow}>
             <Text style={styles.name}>{a.name}</Text>
             {a.verified && <Ionicons name="checkmark-circle" size={20} color={COLORS.primary} />}
@@ -343,7 +338,8 @@ const styles = StyleSheet.create({
   center: { flex: 1, alignItems: "center", justifyContent: "center", gap: 10 },
   banner: { height: 140, width: "100%" },
   body: { paddingHorizontal: 18 },
-  logoWrap: { marginTop: -44, alignSelf: "flex-start", borderRadius: 50, borderWidth: 4, borderColor: COLORS.white, backgroundColor: COLORS.white },
+  logoWrap: { marginTop: -40, alignSelf: "flex-start", borderRadius: 44, borderWidth: 3, borderColor: COLORS.white, backgroundColor: COLORS.white },
+  logoPlain: { marginTop: 0, borderWidth: 0 },
   nameRow: { flexDirection: "row", alignItems: "center", gap: 6, marginTop: 10 },
   name: { fontSize: 24, fontWeight: "700", color: COLORS.ink, flexShrink: 1, letterSpacing: -0.3 },
   metaRow: { flexDirection: "row", alignItems: "center", gap: 6, marginTop: 4 },

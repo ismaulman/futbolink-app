@@ -1,7 +1,7 @@
 import { Ionicons } from "@expo/vector-icons";
 import { useEffect, useState } from "react";
 import { ActivityIndicator, Pressable, StyleSheet, View } from "react-native";
-import Animated, { FadeIn, ZoomIn } from "react-native-reanimated";
+import Animated, { FadeIn } from "react-native-reanimated";
 import { useTranslation } from "react-i18next";
 import * as api from "../api";
 import { ProposalOffer, Signing } from "../proposal";
@@ -102,7 +102,7 @@ function SigningCard({ threadId, signing, onChanged }: { threadId: string; signi
   if (signing.stage === "SIGNED") {
     const { mine, other } = signing.publish;
     return (
-      <Animated.View entering={ZoomIn.duration(300)} style={[styles.box, styles.signed]}>
+      <Animated.View entering={FadeIn.duration(180)} style={[styles.box, styles.signed]}>
         <View style={styles.signedHead}>
           <View style={styles.signedIcon}>
             <Ionicons name="checkmark" size={20} color={COLORS.white} />

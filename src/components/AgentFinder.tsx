@@ -4,7 +4,6 @@
 import { Ionicons } from "@expo/vector-icons";
 import { useEffect, useState } from "react";
 import { ActivityIndicator, ScrollView, StyleSheet, View } from "react-native";
-import Animated, { FadeIn, FadeInDown } from "react-native-reanimated";
 import { useTranslation } from "react-i18next";
 import * as api from "../api";
 import { demoDiscover } from "../agentsDemo";
@@ -33,65 +32,45 @@ function Logo({ a, size }: { a: Card; size: number }) {
   return a.pageSlug ? <Crest name={a.name} logo={a.imgUrl} size={size} /> : <Avatar name={a.name} uri={a.imgUrl ?? undefined} size={size} />;
 }
 
-function Facts({ a }: { a: Card }) {
+// Una línea sobria: país · jugadores, y debajo "Activo hoy" con un punto verde.
+function Meta({ a, center }: { a: Card; center?: boolean }) {
   const { t } = useTranslation();
   const act = activityLabel(t, a.lastActiveAt);
+  const bits = [tc(a.country ?? ""), a.players > 0 ? t("ag.players", { count: a.players }) : ""].filter(Boolean).join(" · ");
   return (
-    <View style={styles.facts}>
-      {a.players > 0 && (
-        <View style={styles.fact}>
-          <Ionicons name="people" size={12} color={COLORS.primaryDark} />
-          <Text style={styles.factText}>{t("ag.players", { count: a.players })}</Text>
+    <View style={center && { alignItems: "center" }}>
+      {!!bits && (
+        <View style={styles.countryRow}>
+          {!!a.country && <Flag country={a.country} size={12} />}
+          <Text style={styles.meta} numberOfLines={1}>
+            {bits}
+          </Text>
         </View>
       )}
-      {act && (
-        <View style={[styles.fact, act.hot && styles.factHot]}>
-          <View style={[styles.dot, act.hot && styles.dotHot]} />
-          <Text style={[styles.factText, act.hot && styles.factTextHot]}>{act.text}</Text>
-        </View>
-      )}
-      {a.canApply && (
-        <View style={styles.fact}>
-          <Ionicons name="paper-plane" size={11} color={COLORS.primaryDark} />
-          <Text style={styles.factText}>{t("ag.canApply")}</Text>
-        </View>
-      )}
-      {a.responseRate !== null && a.responseRate >= 60 && (
-        <View style={styles.fact}>
-          <Ionicons name="chatbubble-ellipses" size={11} color={COLORS.primaryDark} />
-          <Text style={styles.factText}>{t("ag.responds", { n: a.responseRate })}</Text>
+      {act?.hot && (
+        <View style={styles.activeRow}>
+          <View style={styles.dotHot} />
+          <Text style={styles.activeText}>{act.text}</Text>
         </View>
       )}
     </View>
   );
 }
 
-// Tarjeta grande (carrusel de recomendados).
+// Tarjeta del carrusel de recomendados: logo, nombre, país y jugadores. Sin botones dentro.
 function BigCard({ a, onPress, mine }: { a: Card; onPress: () => void; mine?: boolean }) {
   const { t } = useTranslation();
   return (
-    <PressableScale onPress={onPress} style={styles.big} accessibilityLabel={a.name}>
-      <View style={styles.bigTop}>
-        <Logo a={a} size={52} />
-        {a.verified && (
-          <View style={styles.bigVerified}>
-            <Ionicons name="checkmark-circle" size={18} color={COLORS.primary} />
-          </View>
-        )}
-      </View>
-      <Text style={styles.bigName} numberOfLines={2}>
-        {a.name}
-      </Text>
-      <View style={styles.countryRow}>
-        {!!a.country && <Flag country={a.country} size={12} />}
-        <Text style={styles.meta} numberOfLines={1}>
-          {tc(a.country ?? "")}
+    <PressableScale onPress={onPress} scaleTo={0.98} style={styles.big} accessibilityLabel={a.name}>
+      <Logo a={a} size={56} />
+      <View style={styles.nameRowCenter}>
+        <Text style={styles.bigName} numberOfLines={2}>
+          {a.name}
         </Text>
+        {a.verified && <Ionicons name="checkmark-circle" size={15} color={COLORS.primary} />}
       </View>
-      <Facts a={a} />
-      <View style={styles.bigBtn}>
-        <Text style={styles.bigBtnText}>{mine ? t("ag.yourAgent") : t("ag.seeProfile")}</Text>
-      </View>
+      <Meta a={a} center />
+      {mine && <Text style={styles.mine}>{t("ag.yourAgent")}</Text>}
     </PressableScale>
   );
 }
@@ -99,9 +78,9 @@ function BigCard({ a, onPress, mine }: { a: Card; onPress: () => void; mine?: bo
 // Fila (listas).
 function Row({ a, onPress, rank, first }: { a: Card; onPress: () => void; rank?: number; first?: boolean }) {
   return (
-    <PressableScale onPress={onPress} style={[styles.row, !first && styles.rowLine]} accessibilityLabel={a.name}>
+    <PressableScale onPress={onPress} scaleTo={0.98} style={[styles.row, !first && styles.rowLine]} accessibilityLabel={a.name}>
       {rank !== undefined && <Text style={styles.rank}>{rank}</Text>}
-      <Logo a={a} size={46} />
+      <Logo a={a} size={44} />
       <View style={styles.flex}>
         <View style={styles.nameRow}>
           <Text style={styles.name} numberOfLines={1}>
@@ -109,13 +88,7 @@ function Row({ a, onPress, rank, first }: { a: Card; onPress: () => void; rank?:
           </Text>
           {a.verified && <Ionicons name="checkmark-circle" size={15} color={COLORS.primary} />}
         </View>
-        <View style={styles.countryRow}>
-          {!!a.country && <Flag country={a.country} size={12} />}
-          <Text style={styles.meta} numberOfLines={1}>
-            {tc(a.country ?? "")}
-          </Text>
-        </View>
-        <Facts a={a} />
+        <Meta a={a} />
       </View>
       <Ionicons name="chevron-forward" size={18} color={COLORS.subtle} />
     </PressableScale>
@@ -124,11 +97,11 @@ function Row({ a, onPress, rank, first }: { a: Card; onPress: () => void; rank?:
 
 function Section({ title, sub, children }: { title: string; sub?: string; children: React.ReactNode }) {
   return (
-    <Animated.View entering={FadeInDown.duration(380)} style={styles.section}>
+    <View style={styles.section}>
       <Text style={styles.sectionTitle}>{title}</Text>
       {!!sub && <Text style={styles.sectionSub}>{sub}</Text>}
       {children}
-    </Animated.View>
+    </View>
   );
 }
 
@@ -181,11 +154,11 @@ export default function AgentFinder({ query, live, myAgentId, onOpenAgent }: Pro
         </View>
       );
     return (
-      <Animated.View entering={FadeIn.duration(200)} style={styles.listCard}>
+      <View style={styles.listCard}>
         {data.results.map((a, i) => (
           <Row key={a.id} a={a} first={i === 0} onPress={() => onOpenAgent(a.id)} />
         ))}
-      </Animated.View>
+      </View>
     );
   }
 
@@ -200,10 +173,7 @@ export default function AgentFinder({ query, live, myAgentId, onOpenAgent }: Pro
 
   return (
     <View>
-      <View style={styles.tip}>
-        <Ionicons name="bulb-outline" size={18} color={COLORS.primaryDark} />
-        <Text style={styles.tipText}>{t("ag.tip")}</Text>
-      </View>
+      <Text style={styles.tipText}>{t("ag.tip")}</Text>
 
       {!!data.recommended?.length && (
         <Section title={t("ag.recommended")} sub={t("ag.recommendedSub")}>
@@ -232,34 +202,27 @@ export default function AgentFinder({ query, live, myAgentId, onOpenAgent }: Pro
 
 const styles = StyleSheet.create({
   flex: { flex: 1, minWidth: 0 },
-  tip: { flexDirection: "row", gap: 10, alignItems: "flex-start", padding: 12, borderRadius: RADIUS.sm, backgroundColor: COLORS.primarySoft, marginBottom: 4 },
-  tipText: { flex: 1, fontSize: 13, color: COLORS.primaryDark, lineHeight: 19 },
-  section: { marginTop: 22 },
-  sectionTitle: { fontSize: 19, fontWeight: "700", color: COLORS.ink },
+  tipText: { fontSize: 14, color: COLORS.muted, lineHeight: 20 },
+  section: { marginTop: 24 },
+  sectionTitle: { fontSize: 18, fontWeight: "700", color: COLORS.ink },
   sectionSub: { fontSize: 13, color: COLORS.muted, marginTop: 2 },
   carouselWrap: { marginHorizontal: -16, marginTop: 12 },
   carousel: { gap: 10, paddingHorizontal: 16 },
-  big: { width: 220, padding: 14, borderRadius: RADIUS.md, borderWidth: 1, borderColor: COLORS.border, backgroundColor: COLORS.white },
-  bigTop: { flexDirection: "row", alignItems: "flex-start" },
-  bigVerified: { marginLeft: -10, marginTop: -4, backgroundColor: COLORS.white, borderRadius: 10 },
-  bigName: { fontSize: 16, fontWeight: "700", color: COLORS.ink, marginTop: 10, minHeight: 40, lineHeight: 20 },
-  bigBtn: { marginTop: 12, height: 38, borderRadius: RADIUS.pill, backgroundColor: COLORS.primary, alignItems: "center", justifyContent: "center" },
-  bigBtnText: { fontSize: 14, fontWeight: "700", color: COLORS.white },
+  big: { width: 168, paddingVertical: 16, paddingHorizontal: 12, borderRadius: RADIUS.md, borderWidth: 1, borderColor: COLORS.border, backgroundColor: COLORS.white, alignItems: "center" },
+  nameRowCenter: { flexDirection: "row", alignItems: "center", gap: 4, marginTop: 10, marginBottom: 2 },
+  bigName: { fontSize: 15, fontWeight: "700", color: COLORS.ink, textAlign: "center", flexShrink: 1, lineHeight: 19 },
+  mine: { fontSize: 12, fontWeight: "700", color: COLORS.primaryDark, marginTop: 6 },
   listCard: { marginTop: 10, borderRadius: RADIUS.md, borderWidth: 1, borderColor: COLORS.border, backgroundColor: COLORS.white, paddingHorizontal: 12 },
   row: { flexDirection: "row", alignItems: "center", gap: 12, paddingVertical: 12 },
   rowLine: { borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: COLORS.border },
-  rank: { width: 18, fontSize: 15, fontWeight: "800", color: COLORS.subtle, textAlign: "center" },
+  rank: { width: 18, fontSize: 14, fontWeight: "700", color: COLORS.subtle, textAlign: "center" },
   nameRow: { flexDirection: "row", alignItems: "center", gap: 4 },
-  name: { fontSize: 16, fontWeight: "700", color: COLORS.ink, flexShrink: 1 },
+  name: { fontSize: 15, fontWeight: "700", color: COLORS.ink, flexShrink: 1 },
   countryRow: { flexDirection: "row", alignItems: "center", gap: 5, marginTop: 2 },
   meta: { fontSize: 13, color: COLORS.muted, flexShrink: 1 },
-  facts: { flexDirection: "row", flexWrap: "wrap", gap: 5, marginTop: 7 },
-  fact: { flexDirection: "row", alignItems: "center", gap: 4, height: 22, paddingHorizontal: 7, borderRadius: 11, backgroundColor: COLORS.surface },
-  factHot: { backgroundColor: COLORS.primarySoft },
-  factText: { fontSize: 11, fontWeight: "600", color: COLORS.muted },
-  factTextHot: { color: COLORS.primaryDark },
-  dot: { width: 6, height: 6, borderRadius: 3, backgroundColor: COLORS.subtle },
-  dotHot: { backgroundColor: COLORS.primary },
+  activeRow: { flexDirection: "row", alignItems: "center", gap: 5, marginTop: 4 },
+  dotHot: { width: 6, height: 6, borderRadius: 3, backgroundColor: COLORS.primary },
+  activeText: { fontSize: 12, fontWeight: "600", color: COLORS.primaryDark },
   empty: { alignItems: "center", gap: 10, paddingVertical: 40 },
   emptyText: { fontSize: 15, color: COLORS.muted, textAlign: "center", paddingHorizontal: 20 },
 });

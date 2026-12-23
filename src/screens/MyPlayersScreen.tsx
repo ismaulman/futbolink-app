@@ -6,7 +6,7 @@ import { Ionicons } from "@expo/vector-icons";
 import { LinearGradient } from "expo-linear-gradient";
 import { useMemo } from "react";
 import { ActivityIndicator, ScrollView, StyleSheet, View } from "react-native";
-import Animated, { FadeInDown } from "react-native-reanimated";
+import Animated, { FadeIn } from "react-native-reanimated";
 import { useTranslation } from "react-i18next";
 import Avatar from "../components/Avatar";
 import Text from "../components/AppText";
@@ -77,7 +77,7 @@ export default function MyPlayersScreen(props: Props) {
       <Text style={rs.subtitle}>{players.length ? t("rh.agencySub", { count: fitOffers.length }) : t("rh.agencySubEmpty")}</Text>
 
       {players.length > 0 && (
-        <Animated.View entering={FadeInDown.delay(60).duration(420)}>
+        <Animated.View entering={FadeIn.duration(180)}>
           <LinearGradient colors={[COLORS.primary, COLORS.brand]} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={styles.stats}>
             <Stat value={players.length} label={t("rh.statPlayers")} />
             <Stat value={free} label={t("rh.statFree")} />
@@ -95,7 +95,7 @@ export default function MyPlayersScreen(props: Props) {
       {roster === null ? (
         <ActivityIndicator color={COLORS.primary} style={{ marginTop: 40 }} />
       ) : players.length === 0 ? (
-        <Animated.View entering={FadeInDown.delay(100).duration(450)}>
+        <Animated.View entering={FadeIn.duration(180)}>
           <View style={styles.ask}>
             <View style={styles.askIcon}>
               <Ionicons name="person-add" size={24} color={COLORS.white} />
@@ -128,7 +128,7 @@ export default function MyPlayersScreen(props: Props) {
       ) : (
         <>
           <SectionHead title={t("rh.myPlayers")} action={t("rh.addPlayerShort")} onAction={props.onQuickAdd} />
-          <Animated.View entering={FadeInDown.delay(100).duration(420)} style={[rs.card, styles.list]}>
+          <Animated.View entering={FadeIn.duration(180)} style={[rs.card, styles.list]}>
             {players.map((p, i) => {
               const fits = fitsBy[p.id]?.length ?? 0;
               const left = monthsLeft(p.contractUntil);
