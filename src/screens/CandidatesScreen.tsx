@@ -34,6 +34,9 @@ type Props = {
   canRequestRepresentation: boolean;
   onOpenPlayer: (player: Player) => void;
   onToggle: (playerId: string, field: "interested" | "shortlisted") => void;
+  // Staff que recluta: enviar propuesta directo desde la lista de postulantes.
+  onSendProposal?: (p: { id: string; name: string; imgUrl: string | null }) => void;
+  proposalIds?: string[];
   onRequestRepresentation: (playerId: string) => void;
   onOpenOffer: (offer: Offer) => void;
   onEditOffer: () => void;
@@ -104,6 +107,8 @@ const STATUS_FILTER_KEY: Record<ApplicationStatus, string> = {
 // Postulantes de una oferta: métricas, filtros por estado, compatibilidad y embudo,
 // como la pantalla de postulantes de la web.
 export default function CandidatesScreen({
+  onSendProposal,
+  proposalIds,
   offer,
   offerDetail,
   canRequestRepresentation,
@@ -380,9 +385,18 @@ export default function CandidatesScreen({
                         />
                       </Pressable>
                     )}
-                    <Pressable onPress={() => openRow(r)} hitSlop={8} accessibilityLabel={t("apps.viewProfile")}>
-                      <Ionicons name="person-circle-outline" size={23} color={COLORS.muted} />
-                    </Pressable>
+                    {onSendProposal && (
+                      <PressableScale
+                        onPress={() => !proposalIds?.includes(r.id) && onSendProposal({ id: r.id, name: r.name, imgUrl: r.photo ?? null })}
+                        style={[styles.proposeBtn, proposalIds?.includes(r.id) && styles.proposeBtnDone]}
+                        accessibilityLabel={t("player.sendProposal")}
+                      >
+                        <Ionicons name={proposalIds?.includes(r.id) ? "checkmark" : "paper-plane-outline"} size={15} color={proposalIds?.includes(r.id) ? COLORS.primaryDark : COLORS.white} />
+                        <Text style={[styles.proposeText, proposalIds?.includes(r.id) && { color: COLORS.primaryDark }]}>
+                          {proposalIds?.includes(r.id) ? t("apps.proposalSentShort") : t("apps.proposeShort")}
+                        </Text>
+                      </PressableScale>
+                    )}
                     <PressableScale
                       onPress={() => interest(r)}
                       scaleTo={0.85}
@@ -513,6 +527,9 @@ const styles = StyleSheet.create({
   actions: { flexDirection: "row", alignItems: "center", gap: 14 },
   metaRow: { flexDirection: "row", alignItems: "center", gap: 5, marginTop: 2 },
   message: { fontSize: 13, color: COLORS.ink, lineHeight: 19, marginTop: 10, padding: 10, borderRadius: RADIUS.md, backgroundColor: COLORS.surface, fontStyle: "italic" },
+  proposeBtn: { flexDirection: "row", alignItems: "center", gap: 5, height: 34, paddingHorizontal: 12, borderRadius: 17, backgroundColor: COLORS.primary },
+  proposeBtnDone: { backgroundColor: COLORS.primarySoft },
+  proposeText: { fontSize: 13, fontWeight: "700", color: COLORS.white },
   likeBtn: { flexDirection: "row", alignItems: "center", gap: 6, height: 34, paddingHorizontal: 12, borderRadius: RADIUS.pill, borderWidth: 1, borderColor: COLORS.border, backgroundColor: COLORS.white },
   likeBtnOn: { backgroundColor: COLORS.primaryDark, borderColor: COLORS.primaryDark },
   likeText: { fontSize: 13, fontWeight: "600", color: COLORS.muted },

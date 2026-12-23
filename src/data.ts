@@ -644,6 +644,10 @@ export type Candidate = {
   interested: boolean; // "Me interesa"
   inReview: boolean; // el ofertante abrió la lista de postulantes
   shortlisted: boolean; // candidato preseleccionado dentro de esta oferta
+  // Con cuenta real llegan con la oferta (para mostrar las caras de los nuevos en el inicio).
+  name?: string;
+  photo?: string | null;
+  position?: string;
 };
 
 export type MyOffer = {

@@ -233,10 +233,12 @@ export default function App() {
   const [prefs, setPrefs] = useState<NotificationPrefs>(INITIAL_PREFS);
   const [sentProposals] = useState(INITIAL_SENT_PROPOSALS);
   const [liveProposals, setLiveProposals] = useState<import("./src/proposals").SentProposal[] | null>(null);
+  // Con cuenta real: las propuestas reales (al entrar y cada vez que se abre "Mis propuestas").
   useEffect(() => {
-    if (overlay !== "proposals" || !session) return;
+    if (!session || (overlay !== "proposals" && overlay !== null)) return;
     api.fetchMyProposals((k, o) => i18n.t(k, o)).then(setLiveProposals).catch(() => setLiveProposals([]));
-  }, [overlay, session]);
+  }, [overlay === "proposals", session?.userId]);
+  const myProposals = session ? (liveProposals ?? []) : sentProposals;
   const [reports, setReports] = useState<ScoutReport[]>(INITIAL_REPORTS);
   const [reportPlayerId, setReportPlayerId] = useState<string | null>(null);
   const [reportTarget, setReportTarget] = useState<ReportTarget | null>(null);
@@ -340,6 +342,9 @@ export default function App() {
               viewed: c.status === "PROFILE_VIEWED" || c.status === "INTERESTED",
               interested: c.status === "INTERESTED",
               shortlisted: false,
+              name: c.name,
+              photo: c.photo,
+              position: c.position,
             })),
           })),
         );
@@ -1239,7 +1244,7 @@ export default function App() {
           .map(fromDemo);
   const unreadThreads = visibleThreads.filter((th) => th.unread).length;
   const unreadNotifs = notifications.filter((n) => n.audience === myAudience && !n.read).length;
-  const proposalsMyTurn = sentProposals.filter((p) => p.status === "OPEN" && p.turn === "SENDER").length;
+  const proposalsMyTurn = myProposals.filter((p) => p.status === "OPEN" && p.turn === "SENDER").length;
   const freshByOffer = myOffers
     .filter((m) => m.status !== "CLOSED")
     .map((m) => ({ m, n: m.candidates.filter((c) => !c.viewed && !c.interested).length }))
@@ -1733,6 +1738,16 @@ export default function App() {
           null
         }
         canRequestRepresentation={user.role === "agency"}
+        proposalIds={proposalIds}
+        onSendProposal={
+          user.role === "agency"
+            ? undefined
+            : (p) => {
+                if (session) return setProposalFor(p);
+                feedback.sent();
+                setProposalIds((c) => (c.includes(p.id) ? c : [...c, p.id]));
+              }
+        }
         onOpenPlayer={openCandidate}
         onToggle={toggleCandidate}
         onRequestRepresentation={(playerId) =>
@@ -2306,6 +2321,12 @@ export default function App() {
         }}
         onOpenPlayer={openShowPlayer}
         onMoreLike={(position, kind) => openMatch({ position, profileKind: kind })}
+        onOpenProposals={() => setOverlay("proposals")}
+        onOpenThread={(id) => {
+          setOverlay("messages");
+          setOpenThreadId(id);
+          if (session) syncThread(id, false);
+        }}
         onOpenMarket={user.intent === "BOTH" ? () => changeTab("mercado") : undefined}
         onUpgrade={() => setOverlay("plan")}
       />
@@ -2442,7 +2463,7 @@ export default function App() {
             key: "proposals",
             icon: "paper-plane-outline",
             title: t("proposals.title"),
-            meta: t("proposals.toolHint", { count: sentProposals.filter((p) => p.status === "OPEN" && p.turn === "SENDER").length }),
+            meta: t("proposals.toolHint", { count: myProposals.filter((p) => p.status === "OPEN" && p.turn === "SENDER").length }),
             onPress: () => setOverlay("proposals"),
           },
           {

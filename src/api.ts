@@ -1118,13 +1118,16 @@ const appStatus = (s: any): AppStatus => APP_STATUS[String(s ?? "PENDING")] ?? "
 // Panel del ofertante: estado de los postulantes de cada oferta en un solo pedido.
 export async function fetchMyDashboard() {
   const r = await request<any>("GET", "/jobs/my/with-candidates");
-  const out: Record<string, { playerId: string; hoursAgo: number; status: AppStatus }[]> = {};
+  const out: Record<string, { playerId: string; hoursAgo: number; status: AppStatus; name: string; photo: string | null; position: string; age: number | null; country: string }[]> = {};
   const alerted: Record<string, number> = r?.alertedByJob ?? {};
   for (const [jobId, list] of Object.entries<any[]>(r?.candidatesByJob ?? {})) {
     const seen = new Set<string>();
     out[jobId] = (list ?? [])
       .filter((a) => a?.player?.id && !seen.has(a.player.id) && (seen.add(a.player.id), true))
-      .map((a) => ({ playerId: a.player.id, hoursAgo: hoursSince(a.appliedAt), status: appStatus(a.status) }));
+      .map((a) => {
+        const u = searchUserFrom(a.player);
+        return { playerId: a.player.id, hoursAgo: hoursSince(a.appliedAt), status: appStatus(a.status), name: u.name, photo: u.imgUrl, position: u.isPlayer ? u.position : u.puesto, age: u.age, country: u.nationality };
+      });
   }
   return { byJob: out, alerted };
 }

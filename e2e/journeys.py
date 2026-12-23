@@ -243,7 +243,7 @@ async def recorrido(pw, run):
 
             if staff:
                 async def applicants(pg):
-                    await s.click("Ver postulantes")
+                    await s.click("Revisar")
                     await pg.wait_for_timeout(700)
                 await s.step("staff: abre los postulantes de un puesto", applicants, must_see="Delantero Centro – Eccellenza")
             else:
@@ -409,4 +409,33 @@ async def buscador(pw, run):
         await s.step("filtro rápido de edad", edad, must_see="Sub-21")
 
 
-ALL = [jugador, club, agencia, recorrido, perfil_jugador, carga_rapida, representacion, buscador]
+async def seguimiento(pw, run):
+    """Staff: su búsqueda con los postulantes nuevos primero, propuesta desde postulantes y "¿se concretó?"."""
+    async with Session(pw, run, "Seguimiento", "club") as s:
+        pg = s.page
+
+        async def inicio(pg):
+            await s.tab("inicio")
+            await pg.wait_for_timeout(700)
+        await s.step("inicio: la búsqueda con los postulantes nuevos", inicio, must_see=["Puestos a cubrir", "Revisar", "2 postulantes nuevos"])
+
+        async def propuestas(pg):
+            await pg.get_by_text("Tus propuestas", exact=True).first.scroll_into_view_if_needed()
+            await pg.wait_for_timeout(400)
+        await s.step("Tus propuestas: enviadas, aceptadas y fichajes", propuestas, must_see=["Tus propuestas", "¿Se concretó el fichaje de Matteo Rossi?", "Sí, se fichó", "Todavía no"])
+
+        async def si(pg):
+            await s.click("Sí, se fichó")
+            await pg.wait_for_timeout(500)
+        await s.step("responder Sí: queda como caso de éxito", si, must_see="Cuando Matteo Rossi también lo confirme")
+
+        async def postulantes(pg):
+            await pg.evaluate("window.scrollTo(0,0)")
+            await s.click("Revisar")
+            await pg.wait_for_timeout(700)
+            await pg.get_by_label("Enviar propuesta").first.click()
+            await pg.wait_for_timeout(500)
+        await s.step("postulantes: enviar propuesta desde la lista", postulantes, must_see="Enviada")
+
+
+ALL = [jugador, club, agencia, recorrido, perfil_jugador, carga_rapida, representacion, buscador, seguimiento]

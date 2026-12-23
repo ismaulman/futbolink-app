@@ -238,9 +238,21 @@ async def recruit_live(pw, run):
            for i, n in enumerate(["Marco Testa", "Pietro Galli", "Nico Russo"])]
     leagues = [{"id": "lgA", "name": "Serie D", "division": "Cuarta división"}, {"id": "lgB", "name": "Eccellenza", "division": "Quinta división"}]
 
+    props = [
+        {"id": "th1", "status": "ACCEPTED", "stage": "AGREED", "createdAt": "2026-12-01T10:00:00Z", "player": {"id": "pp1", "name": "Bruno Sosa"}, "offer": {"type": "CONTRACT", "organization": {"name": "Club Prueba"}}, "negotiation": {}},
+        {"id": "th2", "status": "OPEN", "stage": "SENT", "createdAt": "2026-12-10T10:00:00Z", "player": {"id": "pp2", "name": "Iván Rojas"}, "offer": {"type": "CONTRACT"}, "negotiation": {}},
+    ]
+    posted = []
+
     async def handler(route):
         url = route.request.url.split("railway.app", 1)[-1]
         J = lambda o: route.fulfill(status=200, content_type="application/json", body=json.dumps(o))
+        if url.startswith("/messages/proposals/mine"): return await J(props)
+        if url.startswith("/messages/threads/th1/signing") and route.request.method == "POST":
+            posted.append(route.request.post_data)
+            return await J({"stage": "WAITING"})
+        if url.startswith("/messages/threads/th1"):
+            return await J({"thread": {"id": "th1", "kind": "PROPOSAL", "status": "ACCEPTED", "signing": {"stage": "TALKS", "mine": None, "other": None, "canAnswer": True, "signedAt": None, "publish": {"mine": None, "other": None}}}, "messages": []})
         if url.startswith("/recruit-entitlements/me"):
             return await J({"plan": {"tier": "PRO"}, "capabilities": {"canSearch": True, "maxResults": None, "allowedFilters": ["age", "nationality", "pasaporteUe", "leagueExperience", "availability", "contract"],
                                                                       "canSeeCompatibility": True, "canViewContacts": True, "canUseShortlist": True, "canReceiveAlerts": True}})
@@ -275,6 +287,19 @@ async def recruit_live(pw, run):
             await pg.get_by_label("Delantero Centro", exact=True).first.click()
             await pg.wait_for_timeout(1600)
         await s.step("Recruit Match: al tocar la posición busca sola", pick, must_see=["Bruno Sosa", "91% compatible", "Iván Rojas", "Sin club"])
+
+        async def seguimiento(pg):
+            await pg.evaluate("window.__e2e.open(null)")
+            await pg.evaluate("window.__e2e.tab('inicio')")
+            await pg.wait_for_timeout(1500)
+            await pg.get_by_text("Tus propuestas", exact=True).first.scroll_into_view_if_needed()
+        await s.step("Inicio: Tus propuestas y ¿se concretó?", seguimiento, must_see=["enviadas", "aceptada", "¿Se concretó el fichaje de Bruno Sosa?"])
+
+        async def si(pg):
+            await pg.get_by_text("Sí, se fichó", exact=True).first.click()
+            await pg.wait_for_timeout(800)
+            assert posted and '"YES"' in posted[0], f"no se mandó YES: {posted}"
+        await s.step("Responder Sí se guarda en el servidor", si, must_see="Cuando Bruno Sosa también lo confirme")
 
 
 async def org_pages(pw, run):

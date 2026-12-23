@@ -65,8 +65,8 @@ export default function PublishedSheet({
           ) : null}
 
           <View style={styles.actions}>
-            <Button title={t("publish.pubGoPanel")} variant="outline" onPress={onOpenPanel} style={{ flex: 1 }} />
-            <Button title={t("common.close")} onPress={onClose} style={{ flex: 1 }} />
+            <Button title={t("common.close")} variant="outline" onPress={onClose} style={{ flex: 1 }} />
+            <Button title={t("publish.pubSeeMine")} onPress={onOpenPanel} style={{ flex: 1.4 }} />
           </View>
         </Animated.View>
       </View>

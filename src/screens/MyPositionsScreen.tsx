@@ -11,6 +11,8 @@ import * as api from "../api";
 import Text from "../components/AppText";
 import { OfferLogo } from "../components/OfferCard";
 import NearbyLeague from "../components/NearbyLeague";
+import ProposalFollowUp from "../components/ProposalFollowUp";
+import Avatar from "../components/Avatar";
 import { PlayerStrip, recruitStyles as rs, SectionHead, TodoItem, TodoList, ToolGrid, ToolItem } from "../components/RecruitBits";
 import VerifiedBadge from "../components/VerifiedBadge";
 import { MOCK_PLAYERS, MyOffer, Offer, Player } from "../data";
@@ -47,6 +49,8 @@ type Props = {
   onMoreLike: (position: string, kind: "FOOTBALLER" | "STAFF") => void;
   onOpenMarket?: () => void; // staff que también se postula
   onUpgrade?: () => void; // ver la lista completa de la liga (plan con filtro de liga)
+  onOpenProposals?: () => void; // "Tus propuestas": ver todas
+  onOpenThread?: (threadId: string) => void;
 };
 
 // Demo: la liga del club y las de al lado, con jugadores inventados de la posición del puesto.
@@ -144,6 +148,10 @@ export default function MyPositionsScreen(props: Props) {
     props.onOpenPlayer(demo ? { ...x, su: undefined, demo } : x);
   };
 
+  // El aviso de postulantes nuevos ya está en cada búsqueda: no se repite en "Para hacer".
+  const todoRest = props.todo.filter((x) => x.key !== "fresh");
+  const nameOf = (c: MyOffer["candidates"][number]) => c.name || MOCK_PLAYERS.find((x) => x.id === c.playerId)?.name || "";
+  const photoOf = (c: MyOffer["candidates"][number]) => c.photo ?? MOCK_PLAYERS.find((x) => x.id === c.playerId)?.photo ?? null;
   const newTotal = open.reduce((n, m) => n + m.candidates.filter((c) => !c.viewed && !c.interested).length, 0);
 
   return (
@@ -156,11 +164,6 @@ export default function MyPositionsScreen(props: Props) {
         {puestos.length === 0 ? t("rh.staffSubEmpty") : newTotal > 0 ? t("rh.staffSubNew", { count: newTotal }) : t("rh.staffSub", { count: puestos.length })}
       </Text>
 
-      {props.todo.length > 0 && puestos.length > 0 && (
-        <Animated.View entering={FadeIn.duration(180)} style={{ marginTop: 16 }}>
-          <TodoList items={props.todo} />
-        </Animated.View>
-      )}
 
       {puestos.length === 0 ? (
         <Animated.View entering={FadeIn.duration(180)}>
@@ -200,7 +203,8 @@ export default function MyPositionsScreen(props: Props) {
         <>
           <SectionHead title={t("rh.myPuestos")} action={t("rh.newPuesto")} onAction={() => props.onNewPuesto()} />
           {puestos.map((p, i) => {
-            const fresh = p.m.candidates.filter((c) => !c.viewed && !c.interested).length;
+            const newOnes = p.m.candidates.filter((c) => !c.viewed && !c.interested).sort((a, b) => a.hoursAgo - b.hoursAgo);
+            const fresh = newOnes.length;
             const total = p.m.candidates.length;
             return (
               <Animated.View key={p.m.id} entering={FadeIn.duration(180)} style={[rs.card, styles.puesto]}>
@@ -220,15 +224,32 @@ export default function MyPositionsScreen(props: Props) {
                   <Ionicons name="chevron-forward" size={18} color={COLORS.subtle} />
                 </PressableScale>
 
-                <PressableScale onPress={() => props.onOpenPuesto(p.m)} style={styles.applicants}>
-                  {fresh > 0 ? (
-                    <View style={styles.newPill}>
-                      <Text style={styles.newPillText}>{t("rh.newApplicants", { count: fresh })}</Text>
+                {fresh > 0 ? (
+                  // Lo primero: los postulantes nuevos de esta búsqueda, con sus caras.
+                  <PressableScale onPress={() => props.onOpenPuesto(p.m)} scaleTo={0.98} style={styles.freshBox} accessibilityLabel={t("rh.newApplicants", { count: fresh })}>
+                    <View style={styles.faces}>
+                      {newOnes.slice(0, 4).map((c, k) => (
+                        <View key={c.playerId} style={[styles.face, k > 0 && { marginLeft: -12 }]}>
+                          <Avatar name={nameOf(c) || "?"} uri={photoOf(c) ?? undefined} size={38} />
+                        </View>
+                      ))}
                     </View>
-                  ) : null}
-                  <Text style={styles.applicantsText}>{total > 0 ? t("rh.applicants", { count: total }) : t("rh.noApplicants")}</Text>
-                  <Text style={styles.link}>{total > 0 ? t("rh.seeApplicants") : t("rh.seePuesto")}</Text>
-                </PressableScale>
+                    <View style={styles.flex}>
+                      <Text style={styles.freshTitle}>{t("rh.newApplicants", { count: fresh })}</Text>
+                      <Text style={styles.freshNames} numberOfLines={1}>
+                        {newOnes.map(nameOf).filter(Boolean).join(", ") || t("rh.applicants", { count: total })}
+                      </Text>
+                    </View>
+                    <View style={styles.reviewBtn}>
+                      <Text style={styles.reviewText}>{t("rh.review")}</Text>
+                    </View>
+                  </PressableScale>
+                ) : (
+                  <PressableScale onPress={() => props.onOpenPuesto(p.m)} style={styles.applicants}>
+                    <Text style={styles.applicantsText}>{total > 0 ? t("rh.applicants", { count: total }) : t("rh.noApplicants")}</Text>
+                    <Text style={styles.link}>{total > 0 ? t("rh.seeApplicants") : t("rh.seePuesto")}</Text>
+                  </PressableScale>
+                )}
 
                 {openId !== p.m.id && (nearby[p.m.id] || p.m.id in suggest) ? (
                   <PressableScale onPress={() => setOpenId(p.m.id)} style={styles.fitHead} accessibilityLabel={t("rh.showPlayers")}>
@@ -259,8 +280,15 @@ export default function MyPositionsScreen(props: Props) {
               </Animated.View>
             );
           })}
+          {todoRest.length > 0 && (
+            <View style={{ marginTop: 16 }}>
+              <TodoList items={todoRest} />
+            </View>
+          )}
         </>
       )}
+
+      {props.onOpenProposals && <ProposalFollowUp live={live} onOpenAll={props.onOpenProposals} onOpenThread={props.onOpenThread} />}
 
       <SectionHead title={t("rh.tools")} />
       <ToolGrid items={props.tools} />
@@ -298,6 +326,13 @@ const styles = StyleSheet.create({
   dot: { width: 7, height: 7, borderRadius: 4, backgroundColor: COLORS.primary },
   dotPending: { backgroundColor: COLORS.warning },
   meta: { fontSize: 13, color: COLORS.muted },
+  freshBox: { flexDirection: "row", alignItems: "center", gap: 10, marginTop: 12, padding: 10, borderRadius: RADIUS.sm, backgroundColor: COLORS.primarySoft },
+  faces: { flexDirection: "row" },
+  face: { borderRadius: 21, borderWidth: 2, borderColor: COLORS.primarySoft },
+  freshTitle: { fontSize: 14, fontWeight: "700", color: COLORS.primaryDark },
+  freshNames: { fontSize: 12, color: COLORS.muted, marginTop: 1 },
+  reviewBtn: { height: 34, paddingHorizontal: 14, borderRadius: 17, backgroundColor: COLORS.primary, justifyContent: "center" },
+  reviewText: { fontSize: 13, fontWeight: "700", color: COLORS.white },
   applicants: { flexDirection: "row", alignItems: "center", gap: 8, marginTop: 12, paddingTop: 12, borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: COLORS.border },
   newPill: { paddingHorizontal: 9, height: 24, borderRadius: 12, backgroundColor: COLORS.primary, justifyContent: "center" },
   newPillText: { fontSize: 12, fontWeight: "700", color: COLORS.white },
