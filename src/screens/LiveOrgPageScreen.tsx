@@ -365,30 +365,6 @@ export default function LiveOrgPageScreen(props: Props) {
                   ))}
                 </ScrollView>
               )}
-              {(!!page.website || Object.keys(page.socialMedia).length > 0) && (
-                <View style={{ marginTop: 18 }}>
-                  {!!page.website && (
-                    <PressableScale onPress={() => openUrl(page.website)} style={styles.linkRow}>
-                      <Ionicons name="globe-outline" size={18} color={COLORS.primaryDark} />
-                      <Text style={styles.linkText} numberOfLines={1}>
-                        {page.website.replace(/^https?:\/\//, "")}
-                      </Text>
-                      <Ionicons name="open-outline" size={16} color={COLORS.subtle} />
-                    </PressableScale>
-                  )}
-                  {Object.entries(page.socialMedia)
-                    .filter(([, v]) => typeof v === "string" && v.trim())
-                    .map(([k, v]) => (
-                      <PressableScale key={k} onPress={() => openUrl(/^https?:/.test(v) ? v : k === "instagram" ? `instagram.com/${v.replace(/^@/, "")}` : v)} style={styles.linkRow}>
-                        <Ionicons name={(k === "x" ? "logo-twitter" : `logo-${k}`) as any} size={18} color={COLORS.primaryDark} />
-                        <Text style={styles.linkText} numberOfLines={1}>
-                          {v}
-                        </Text>
-                        <Ionicons name="open-outline" size={16} color={COLORS.subtle} />
-                      </PressableScale>
-                    ))}
-                </View>
-              )}
             </View>
           )}
         </Animated.View>

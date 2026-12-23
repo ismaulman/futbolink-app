@@ -367,7 +367,7 @@ async def representacion(pw, run):
         async def perfil(pg):
             await pg.get_by_label("Gol Sports Management").first.click()
             await pg.wait_for_timeout(800)
-        await s.step("perfil del agente con cartera y contacto", perfil, must_see=["Gol Sports Management", "Representa a 34 jugadores", "Contacto", "Pedir representación"])
+        await s.step("perfil del agente con cartera y contacto", perfil, must_see=["Gol Sports Management", "Representa a 34 jugadores", "el contacto es con la solicitud", "Pedir representación"])
 
         async def pedir(pg):
             await s.click("Pedir representación")

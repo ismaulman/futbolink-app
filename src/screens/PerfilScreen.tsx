@@ -234,15 +234,6 @@ export default function PerfilScreen({ user, profile, appliedCount, onEdit, onSe
             </View>
           )}
 
-          {Object.entries(profile.socials).some(([, v]) => !!v) && (
-            <View style={styles.socials}>
-              {SOCIAL_NETWORKS.filter((n) => !!profile.socials[n.key]).map((n) => (
-                <View key={n.key} style={styles.socialDot}>
-                  <Ionicons name={n.icon as keyof typeof Ionicons.glyphMap} size={18} color={COLORS.ink} />
-                </View>
-              ))}
-            </View>
-          )}
 
           {profile.extraPhotos.length > 0 && (
             <View style={styles.extraPhotos}>

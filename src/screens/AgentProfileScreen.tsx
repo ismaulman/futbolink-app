@@ -254,29 +254,9 @@ export default function AgentProfileScreen({ agentId, live, userId, isPlayer, my
             )}
           </View>
 
+          {/* Sin contacto, web ni redes: todo pasa por la solicitud de representación. */}
           <View style={styles.block}>
-            <Text style={styles.blockTitle}>{t("ag.contact")}</Text>
-            {contacts.map((c) => (
-              <PressableScale key={c.key} onPress={() => open(c.url)} style={styles.contactRow} accessibilityLabel={c.label}>
-                <View style={styles.contactIcon}>
-                  <Ionicons name={c.icon} size={18} color={COLORS.primaryDark} />
-                </View>
-                <Text style={styles.contactText} numberOfLines={1}>
-                  {c.label}
-                </Text>
-                <Ionicons name="open-outline" size={16} color={COLORS.subtle} />
-              </PressableScale>
-            ))}
-            {socials.length > 0 && (
-              <View style={styles.socials}>
-                {socials.map(([k, v]) => (
-                  <PressableScale key={k} onPress={() => open(socialUrl(k, v))} style={styles.socialBtn} accessibilityLabel={k}>
-                    <Ionicons name={SOCIAL_ICON[k]} size={20} color={COLORS.ink} />
-                  </PressableScale>
-                ))}
-              </View>
-            )}
-            <Text style={styles.contactNote}>{contacts.length ? t("ag.contactNote") : t("ag.contactOnlyRequest")}</Text>
+            <Text style={styles.contactNote}>{t("ag.contactOnlyRequest")}</Text>
           </View>
         </View>
       </ScrollView>

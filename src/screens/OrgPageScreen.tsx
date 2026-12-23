@@ -79,35 +79,7 @@ export default function OrgPageScreen({ page, portfolioPlayerIds, onEdit, onBack
           </Text>
         )}
 
-        {(page.website || page.contactEmail || page.phone || socials.length > 0) && (
-          <>
-            <Text style={styles.section}>{t("org.contact")}</Text>
-            {page.website !== "" && (
-              <Pressable onPress={() => Linking.openURL(page.website)} style={styles.line}>
-                <Ionicons name="globe-outline" size={18} color={COLORS.ink} />
-                <Text style={styles.lineText}>{page.website}</Text>
-              </Pressable>
-            )}
-            {page.contactEmail !== "" && (
-              <View style={styles.line}>
-                <Ionicons name="mail-outline" size={18} color={COLORS.ink} />
-                <Text style={styles.lineText}>{page.contactEmail}</Text>
-              </View>
-            )}
-            {page.phone !== "" && (
-              <View style={styles.line}>
-                <Ionicons name="call-outline" size={18} color={COLORS.ink} />
-                <Text style={styles.lineText}>{page.phone}</Text>
-              </View>
-            )}
-            {socials.map((key) => (
-              <View key={key} style={styles.line}>
-                <Ionicons name={SOCIAL_ICON[key]} size={18} color={COLORS.ink} />
-                <Text style={styles.lineText}>{page[key]}</Text>
-              </View>
-            ))}
-          </>
-        )}
+        {/* Sin contacto, web ni redes en las páginas: todo se hace dentro de FutboLink. */}
 
         {page.type === "AGENCY" && (
           <>
